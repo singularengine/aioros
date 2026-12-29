@@ -1366,3 +1366,20 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a content control whose theme's template is a red border at `Opacity="0.5"` holding a blue border inset by 10 px
 - **When** Avalonia renders it at 140 by 140 and the page is written and shown in Chromium at the same size
 - **Then** the red border's element carries the `ao` class, the middle of the blue border is the desktop's color within 4 on each channel, and at most 1% of the pixels differ.
+
+### LAYOUT-263: A repeater or panel laid out by the app's own code keeps the height it arranged inside a padded border
+
+*Precedent: `ItemsRepeater` clips its items at its bounds (Avalonia.Controls.ItemsRepeater 12.0.0 overrides `ClipToBoundsProperty`'s default), and Avalonia gives it the height its layout's `MeasureOverride` returns, whatever its parent. The web wrote that height, but a border's stretched child also took `flex:1 1 0%;min-height:0`, so in a parent sized by its content the repeater collapsed to 0 px and, once it clipped (LAYOUT-260), hid every item; the Patchwork quilt in the lab showed only its sashing. A panel that arranges its children in its own `ArrangeOverride` (LAYOUT-121) collapsed the same way.*
+
+- **Given** a stack holding a border with a 10 px padding around a 300 px wide repeater laid out by a two-column layout of the app's, bound to three items, a second such border around a 300 px wide masonry panel of the app's holding a 40, a 60 and a 50 px tall border, the first and third with a text, and a text below both
+- **When** the page is written and laid out in Chromium at 400 by 300 beside Avalonia's render
+- **Then** the first and third items' texts, the panel's two texts and the text below sit where Avalonia places them, within 2 px.
+
+### LAYOUT-264: A scroll viewer that does not scroll down holds its content to its own height
+
+*Precedent: Avalonia's `ScrollContentPresenter.MeasureOverride` measures its child with the viewport's height where `CanVerticallyScroll` is false, which a `VerticalScrollBarVisibility` of `Disabled` makes it (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ScrollContentPresenter.cs`), as LAYOUT-236 does across. The web grew such a viewer's content to its own height (`flex:1 0 auto`), so a page in a viewer that does not scroll down was taller than the window; once the viewer clipped (LAYOUT-260), what lay below the window was cut and an inner viewer never scrolled (Wavelength's transcript in the lab).*
+
+- **Given** a scroll viewer whose vertical bar is `Disabled`, holding a dock panel with a text docked at the bottom and, filling the rest, a scroll viewer around a 600 px tall border
+- **When** the page is written and laid out in Chromium at 400 by 300 beside Avalonia's render
+- **Then** the docked text sits where Avalonia places it, at the window's bottom, within 2 px.
+

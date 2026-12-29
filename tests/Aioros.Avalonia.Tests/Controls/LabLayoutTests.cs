@@ -26,7 +26,7 @@ public sealed class LabLayoutTests(EngineFixture fixture)
             </ItemsControl>
             """, new Kitchen());
 
-        Assert.Contains("position:relative;isolation:isolate;height:90px;", html, StringComparison.Ordinal);
+        Assert.Contains("position:relative;isolation:isolate;height:90px;min-height:90px;", html, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:0px;top:0px;width:150px;height:40px;", html, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:150px;top:0px;width:150px;height:60px;", html, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:0px;top:40px;width:150px;height:50px;", html, StringComparison.Ordinal);

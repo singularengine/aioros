@@ -40,7 +40,7 @@ internal static partial class FieldLooks
             ? new Frame(field.Background, field.BorderBrush, field.BorderThickness, field.CornerRadius, field.Padding)
             : new Frame(rest?.Background ?? part.Background, rest?.Border ?? part.BorderBrush, part.BorderThickness, part.CornerRadius, field.Padding));
         normal = frame is { } own && CssValues.Paint(own.Background) is null && part is not null ? own with { Background = rest?.Background ?? part.Background } : normal;
-        var style = context.Box(owner, parent);
+        var style = context.Box(owner, parent).Replace("overflow:clip;", string.Empty);
         BoxStyles.Font(style, field.FontSize, field.FontWeight, field.Foreground);
         style.Append(LineHeight(field));
         BoxStyles.Fill(style, normal.Background, normal.Border, normal.Thickness, normal.Radius, normal.Padding);

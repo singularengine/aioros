@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -54,6 +55,40 @@ public sealed class EffectiveValueTests(EngineFixture fixture)
         });
 
         Assert.Equal(["Below the edge:0", "Below its edge:0"], scrolled);
+    }
+
+    [Fact]
+    [Trait("AC", "TEXT-238")]
+    public async Task AMultiLineTextBoxScrollsItsTextInsideItsClipAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel Margin="10"><TextBox AcceptsReturn="True" TextWrapping="Wrap" Height="80" Width="200" Text="One&#10;Two&#10;Three&#10;Four&#10;Five&#10;Six&#10;Seven&#10;Eight" /></StackPanel>
+            """);
+
+        var scrolled = await BrowserLayout.EvaluateAsync(page, 400, 300, """
+            () => { const area = document.querySelector('textarea'); area.scrollTop = 40; return getComputedStyle(area).overflowY + ':' + (area.scrollTop > 0); }
+            """);
+
+        Assert.Equal("auto:true", scrolled);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-264")]
+    public async Task AViewerThatDoesNotScrollDownHoldsItsContentToItsHeightAsync()
+    {
+        const string Body = """
+            <ScrollViewer VerticalScrollBarVisibility="Disabled">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Bottom" Text="Footer" />
+                <ScrollViewer><StackPanel><Border Height="600" /><TextBlock Text="Far below" /></StackPanel></ScrollViewer>
+              </DockPanel>
+            </ScrollViewer>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts.Single(static text => text.Text == "Footer");
+        var web = (await BrowserLayout.TextsAsync(page, EngineFixture.Body(page), 400, 300, [])).Single(static text => text.Text == "Footer");
+
+        Assert.True(Math.Abs(desktop.Y - web.Y) <= 2, $"the desktop at {desktop.Y:0}, the web at {web.Y:0}");
     }
 
     [Fact]

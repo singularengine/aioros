@@ -225,7 +225,7 @@ internal static class RepeaterWriters
     /// <summary>
     /// A repeater laid out by a layout of the app's (a <c>VirtualizingLayout</c> or <c>NonVirtualizingLayout</c> of its
     /// own), whose <c>MeasureOverride</c> and <c>ArrangeOverride</c> the browser cannot run: written as a panel of the app's
-    /// that arranges its children (LAYOUT-121), each element where the layout arranged it at the page's size; a bound
+    /// that arranges its children (LAYOUT-121), each element where the layout arranged it at the page's size and the repeater held to the height it arranged (LAYOUT-263); a bound
     /// repeater's items are the engine's to place for each render, and one without a width of its own warns that its
     /// places do not follow another width (LAYOUT-142).
     /// </summary>
@@ -233,7 +233,8 @@ internal static class RepeaterWriters
     {
         var name = repeater.Layout!.GetType().Name;
         Panels.ArrangedPanels.LaidOut(repeater);
-        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{CssValues.Px(repeater.Bounds.Height)};");
+        var height = CssValues.Px(repeater.Bounds.Height);
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{height};min-height:{height};");
         style.Append(double.IsNaN(repeater.Width) && repeater.HorizontalAlignment != HorizontalAlignment.Stretch ? $"width:{CssValues.Px(repeater.Bounds.Width)};" : string.Empty);
         if (context.Plan.Planning && LocalBindings.IsBound(repeater, ItemsRepeater.ItemsSourceProperty))
         {

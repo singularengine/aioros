@@ -122,15 +122,7 @@ internal static class ShapeWriters
     {
         if (DrawnAsSvg(shape))
         {
-            if (Resized(shape))
-            {
-                WriteResized(context, shape, parent);
-            }
-            else
-            {
-                WriteGeometry(context, shape, parent);
-            }
-
+            WriteSvgBox(context, shape, parent);
             return;
         }
 
@@ -154,6 +146,28 @@ internal static class ShapeWriters
         context.Plan.Literal("></div>");
     }
 
+    private static void WriteSvgBox(HtmlContext context, Shape shape, ParentKind parent)
+    {
+        if (RoundedShapes.Follows(shape))
+        {
+            RoundedShapes.Write(context, (Rectangle)shape, parent);
+            return;
+        }
+
+        if (Resized(shape))
+        {
+            WriteResized(context, shape, parent);
+            return;
+        }
+
+        if (RoundedShapes.Unfollowed(shape) is { } unfollowed)
+        {
+            context.Plan.Warn(unfollowed);
+        }
+
+        WriteGeometry(context, shape, parent);
+    }
+
     /// <summary>Whether a sized box shape is drawn as SVG, for a paint or dashes its element's background and border cannot draw.</summary>
     private static bool DrawnAsSvg(Shape shape) =>
         (SvgPaints.IsGradient(shape.Fill) || SvgPaints.IsGradient(shape.Stroke) || shape.StrokeDashArray is { Count: > 0 } || shape.Fill is IImageBrush { Opacity: < 1 } || shape.Stroke is IImageBrush)
@@ -164,6 +178,9 @@ internal static class ShapeWriters
         shape is Ellipse or Rectangle { RadiusX: 0, RadiusY: 0 }
         && ((!SvgPaints.IsGradient(shape.Stroke) && shape.StrokeDashArray is not { Count: > 0 } && (LocalBindings.IsBound(shape, Layoutable.WidthProperty) || LocalBindings.IsBound(shape, Layoutable.HeightProperty)))
             || Styled(shape, Layoutable.WidthProperty) || Styled(shape, Layoutable.HeightProperty));
+
+    /// <summary>Whether a shape's width or height comes from a style (MEDIA-280, MEDIA-284).</summary>
+    public static bool Styled(Shape shape) => Styled(shape, Layoutable.WidthProperty) || Styled(shape, Layoutable.HeightProperty);
 
     /// <summary>Whether a shape's size comes from a style, which a container query or a state may change on the web where the drawing must follow it (MEDIA-280).</summary>
     private static bool Styled(Shape shape, AvaloniaProperty property) =>

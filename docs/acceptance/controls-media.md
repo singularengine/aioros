@@ -745,3 +745,11 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a 160 by 50 rectangle filled, and a 100 by 40 ellipse stroked 8 px wide, by a converter's diagonal gradient that differs for each model, on a canvas in a `Viewbox` that only shrinks
 - **When** the page is planned with one model and written from the plan for both, beside Avalonia's renders
 - **Then** the plan is reusable and writes what Avalonia writes for both models, and the web's pixels are the desktop's within 1% for each.
+
+### MEDIA-284: A rounded rectangle painted as SVG follows the size a style gives it
+
+*Precedent: a `Rectangle` builds its rounded geometry from its arranged size, its radii in pixels (Avalonia 12.2.1 `src/Avalonia.Controls/Shapes/Rectangle.cs:46`, `CreateDefiningGeometry`), so a container query's size redraws it with the same corners. MEDIA-280 drew a square box shape at a style's size by stretching a 100 by 100 drawing over its box, which would stretch a rounded rectangle's corners; the rounded one stayed an `<svg>` of the compiled size. Its corners are now the box's border radius, which clips the stretched fill, and its solid stroke the box's border, as a box shape draws them; a gradient or dashed stroke on such a rectangle has no stretched drawing, and is reported with its place. Found in the review of the lab's Burner and Chisel fixes.*
+
+- **Given** a container whose query below 500 px gives the rectangles classed `s` 70 by 80 instead of the style's 120 by 130: one with radii of 14, a vertical gradient fill and a 3 px black stroke, one with radii of 10 by 20 and a radial gradient fill; and, on another page, one with radii of 14 and a gradient stroke
+- **When** the pages are planned and the first laid out in Chromium at 400 and at 600 px beside Avalonia's renders
+- **Then** the first plan is reusable without a warning and the web's pixels are the desktop's within 2% at both widths; the second page warns, at the rectangle's file and line, that a rounded rectangle whose size a style gives is drawn at its compiled size.

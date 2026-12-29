@@ -1223,4 +1223,20 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a grid `340px auto 1fr` and a grid `1fr auto 360px`, each 806 px wide with a separator between its tracks
 - **When** the first separator is dragged 50 px right and pressed End, and the second is pressed Right four times and Home
-- **Then** the first fixed track is 380 then 430 px wide, the star track the rest, and End takes the fixed track to 800 px; the second fixed track grows to 480 px as its separator moves left, and Home gives it the whole 800 px.
+- **Then** the first fixed track is 380 then 430 px wide, the star track the rest, its separator's hidden field holding 380 after the keys (LAYOUT-250), and End takes the fixed track to 800 px; the second fixed track grows to 480 px as its separator moves left, and Home gives it the whole 800 px.
+
+### LAYOUT-250: A separator beside a fixed track posts that track's width
+
+*Precedent: Avalonia's `GridSplitter` ends a drag with the fixed definition's new pixel `Width` (Avalonia 12.2.1 `src/Avalonia.Controls/GridSplitter.cs:655-694`, `SetLengths`), which the page's later layout and commands read. The web's engine builds the page again for every post, so a width only the browser holds is lost to the server: a later answer the engine renders whole, a navigation back to the page or a command that reads the column gets the XAML's width. Between two star tracks the separator posts its share (LAYOUT-86); beside a fixed track it now posts that track's pixels.*
+
+- **Given** a 806 px wide grid `340,6,*` whose separator raises its drag's end into the model, and the same grid `*,6,360`
+- **When** each page is written, a post gives the first separator's field `420` and the second's `300`, and another post gives each the width the page shows
+- **Then** each separator holds a hidden field with its fixed track's width, `340` and `360`; the posts set the fixed definition to 420 and to 300 pixels, the star track keeping the rest, and raise the drag's end once each; the answers write the new widths in the grid's tracks; a post of the width already shown changes nothing and raises nothing.
+
+### LAYOUT-251: A layout transform that scales places its child as Avalonia arranges it in a larger slot
+
+*Precedent: `LayoutTransformControl.ArrangeOverride` arranges its child in the largest rectangle whose transform fits the slot and centers the transformed rectangle in it (Avalonia 12.2.1 `src/Avalonia.Controls/LayoutTransformControl.cs:62-91`, `ComputeLargestTransformedSize` and `finalRect`), and the child's render transform is about its own corner (`:201-202`); for a scale the rectangle is the slot over the scale, so a child of a fixed size sits at its alignment's offset in that room, unscaled, and is drawn scaled from there, and a child that stretches fills the slot. The web drew the scaled child at the box's top left at its own size. A rotation or a skew needs the largest rectangle the browser cannot compute, and is reported.*
+
+- **Given** three 400 by 160 grids each holding a stretched layout transform: one scaling a 100 by 50 border by 1.5, one the same with the border aligned right and bottom, one scaling a border with no size and a 10 px margin by 2 across and 0.5 down; and, on another page, one rotating a 120 by 40 border by 90 degrees
+- **When** the pages are written and the first laid out in Chromium beside Avalonia's render
+- **Then** the web's pixels are the desktop's within 1% and the first page has no warning: the first border sits 83 px from the left and 28 px from the top, the second 167 px and 57 px, the third fills its slot; the rotated page warns, with the control's place, that it rotates its child and stretches in its slot.

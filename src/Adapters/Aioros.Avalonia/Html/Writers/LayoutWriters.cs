@@ -135,6 +135,13 @@ internal static class LayoutWriters
             return;
         }
 
+        if (ScaledTransforms.Scales(matrix))
+        {
+            ScaledTransforms.WriteConstant(context, control, child, style, matrix);
+            return;
+        }
+
+        WarnWhenStretched(context, control);
         var bounds = new Rect(inner).TransformToAABB(matrix);
         var size = bounds.Size;
         var placed = matrix * Matrix.CreateTranslation(-bounds.X, -bounds.Y);
@@ -143,6 +150,15 @@ internal static class LayoutWriters
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, transform)}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
+    }
+
+    /// <summary>Reports a rotation or a skew in a slot it may not fill, whose arrange the browser cannot compute (LAYOUT-251).</summary>
+    private static void WarnWhenStretched(HtmlContext context, LayoutTransformControl control)
+    {
+        if ((control.HorizontalAlignment == HorizontalAlignment.Stretch && double.IsNaN(control.Width)) || (control.VerticalAlignment == VerticalAlignment.Stretch && double.IsNaN(control.Height)))
+        {
+            context.Plan.Warn($"{(SourcePositions.Of(control, []) is { } at ? at + ": " : string.Empty)}a LayoutTransformControl that rotates or skews its child and stretches in its slot: where the slot is larger than the transformed child, Avalonia arranges the child in the largest rectangle the transform fits in the slot, which the browser cannot compute, so the web draws the child at the corner of its transformed bounds: size or align the control");
+        }
     }
 
     /// <summary>
@@ -229,19 +245,7 @@ internal static class LayoutWriters
             context.Plan.Fail("LayoutTransformControl's ScaleTransform is bound around a child without a fixed Width and Height, or with a negative scale, whose laid out size the plan cannot compute");
         }
 
-        var inner = child.DesiredSize;
-        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;");
-        context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\" style=\"width:calc({CssValues.Px(inner.Width)}*");
-        context.Plan.Value(scale, ScaleTransform.ScaleXProperty, ValueFormat.CssNumber);
-        context.Plan.Literal($");height:calc({CssValues.Px(inner.Height)}*");
-        context.Plan.Value(scale, ScaleTransform.ScaleYProperty, ValueFormat.CssNumber);
-        context.Plan.Literal($")\"><div class=\"{context.Sheet.Class(null, transform)}\" style=\"transform:scale(");
-        context.Plan.Value(scale, ScaleTransform.ScaleXProperty, ValueFormat.CssNumber);
-        context.Plan.Literal(",");
-        context.Plan.Value(scale, ScaleTransform.ScaleYProperty, ValueFormat.CssNumber);
-        context.Plan.Literal(")\">");
-        context.Write(child, ParentKind.Single);
-        context.Plan.Literal("</div></div>");
+        ScaledTransforms.WriteBound(context, control, child, scale, style);
     }
 
     public static void WriteDrawing(HtmlContext context, Control control, ParentKind parent)

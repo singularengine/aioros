@@ -12,6 +12,8 @@ public sealed class Splitting : Aioros.Pages.IPageModel
     public int Completed { get; set; }
 
     public double Stars { get; set; }
+
+    public double Fixed { get; set; }
 }
 
 public sealed class SyncedSplitter : GridSplitter
@@ -25,6 +27,7 @@ public sealed class SyncedSplitter : GridSplitter
         {
             model.Seen = grid.ColumnDefinitions[0].ActualWidth;
             model.Stars = grid.Bounds.Width - Bounds.Width;
+            model.Fixed = grid.ColumnDefinitions.Where((column, index) => column.Width.IsAbsolute && index != Grid.GetColumn(this)).Select(static column => column.ActualWidth).FirstOrDefault();
             model.Completed++;
         }
     }

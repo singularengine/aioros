@@ -35,7 +35,7 @@ const doc = document,
     const v = Math.round(z.t[z.b] / z.n * 1e3) / 10,
       f = fieldOf(s);
     s.setAttribute("aria-valuenow", v);
-    if (f) f.value = v;
+    if (f) f.value = z.r < 0 ? v : Math.round(z.t[z.r] * 10) / 10;
   }),
   resize = (s, v, f) => {
     const z = splitOf(s),

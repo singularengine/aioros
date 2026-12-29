@@ -119,7 +119,7 @@ public sealed class ModelDrivenControlTests(EngineFixture fixture)
         var planned = await FollowsAsync(Body, 240, 140);
         var unsized = await fixture.CompileAsync("""<LayoutTransformControl><LayoutTransformControl.LayoutTransform><ScaleTransform ScaleX="{Binding Zoom}" ScaleY="{Binding Zoom}" /></LayoutTransformControl.LayoutTransform><Border Background="Red" /></LayoutTransformControl>""", First);
 
-        Assert.Contains("width:calc(200px*0.75);height:calc(100px*0.75)", EngineFixture.Body(planned, Studio.Other), StringComparison.Ordinal);
+        Assert.Contains("min-width:calc(200px*0.75);min-height:calc(100px*0.75)", EngineFixture.Body(planned, Studio.Other), StringComparison.Ordinal);
         Assert.Contains("transform:scale(0.75,0.75)", EngineFixture.Body(planned, Studio.Other), StringComparison.Ordinal);
         Assert.False(unsized.Reusable);
         Assert.Contains("without a fixed Width and Height", unsized.Failure, StringComparison.Ordinal);

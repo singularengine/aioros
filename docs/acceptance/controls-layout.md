@@ -1367,13 +1367,13 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** Avalonia renders it at 140 by 140 and the page is written and shown in Chromium at the same size
 - **Then** the red border's element carries the `ao` class, the middle of the blue border is the desktop's color within 4 on each channel, and at most 1% of the pixels differ.
 
-### LAYOUT-263: A repeater or panel laid out by the app's own code keeps the height it arranged inside a padded border
+### LAYOUT-263: A repeater or panel laid out by the app's own code keeps the size it arranged inside a padded border
 
-*Precedent: `ItemsRepeater` clips its items at its bounds (Avalonia.Controls.ItemsRepeater 12.0.0 overrides `ClipToBoundsProperty`'s default), and Avalonia gives it the height its layout's `MeasureOverride` returns, whatever its parent. The web wrote that height, but a border's stretched child also took `flex:1 1 0%;min-height:0`, so in a parent sized by its content the repeater collapsed to 0 px and, once it clipped (LAYOUT-260), hid every item; the Patchwork quilt in the lab showed only its sashing. A panel that arranges its children in its own `ArrangeOverride` (LAYOUT-121) collapsed the same way.*
+*Precedent: `ItemsRepeater` clips its items at its bounds (Avalonia.Controls.ItemsRepeater 12.0.0 overrides `ClipToBoundsProperty`'s default), and Avalonia gives it the height its layout's `MeasureOverride` returns, whatever its parent. The web wrote that height, but a border's stretched child also took `flex:1 1 0%;min-height:0`, so in a parent sized by its content the repeater collapsed to 0 px and, once it clipped (LAYOUT-260), hid every item; the Patchwork quilt in the lab showed only its sashing. A panel that arranges its children in its own `ArrangeOverride` (LAYOUT-121) collapsed the same way, and a stretched one with no width collapsed across in a parent sized by its content (the quilt's border was half its width).*
 
-- **Given** a stack holding a border with a 10 px padding around a 300 px wide repeater laid out by a two-column layout of the app's, bound to three items, a second such border around a 300 px wide masonry panel of the app's holding a 40, a 60 and a 50 px tall border, the first and third with a text, and a text below both
-- **When** the page is written and laid out in Chromium at 400 by 300 beside Avalonia's render
-- **Then** the first and third items' texts, the panel's two texts and the text below sit where Avalonia places them, within 2 px.
+- **Given** a stack holding a border with a 10 px padding around a 300 px wide repeater laid out by a two-column layout of the app's, bound to three items, a second such border around a 300 px wide masonry panel of the app's holding a 40, a 60 and a 50 px tall border, the first and third with a text, a horizontal stack holding a third such border around a stretched repeater with no width and that layout, and a text after it, and a text below all three
+- **When** the page is written and laid out in Chromium at 400 by 400 beside Avalonia's render
+- **Then** the first and third items' texts, the panel's two texts, the text after the third border and the text below sit where Avalonia places them, within 2 px.
 
 ### LAYOUT-264: A scroll viewer that does not scroll down holds its content to its own height
 

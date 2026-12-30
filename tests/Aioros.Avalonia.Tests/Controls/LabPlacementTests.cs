@@ -227,7 +227,7 @@ public sealed class LabPlacementTests(EngineFixture fixture)
             <ItemsRepeater ItemsSource="{Binding Items}"><ItemsRepeater.Layout><m:TwoColumns /></ItemsRepeater.Layout></ItemsRepeater>
             """, new Meters(0.25));
 
-        Assert.Contains("position:relative;isolation:isolate;height:80px;min-height:80px;", html, StringComparison.Ordinal);
+        Assert.Contains("position:relative;isolation:isolate;height:80px;min-height:80px;min-width:300px;", html, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:0px;top:0px;width:150px;height:40px;", html, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:150px;top:0px;width:150px;height:40px;", html, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:0px;top:40px;width:150px;height:40px;", html, StringComparison.Ordinal);
@@ -250,9 +250,18 @@ public sealed class LabPlacementTests(EngineFixture fixture)
               <Border Padding="10" Background="Gray">
                 <m:Masonry Width="300"><Border Height="40"><TextBlock Text="First" /></Border><Border Height="60" /><Border Height="50"><TextBlock Text="Third" /></Border></m:Masonry>
               </Border>
+              <StackPanel Orientation="Horizontal">
+                <Border Padding="10" Background="Gray">
+                  <ItemsRepeater ItemsSource="{Binding Items}">
+                    <ItemsRepeater.Layout><m:TwoColumns /></ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate><DataTemplate x:DataType="m:Meter"><TextBlock Text="{Binding Level, StringFormat='Level {0}'}" /></DataTemplate></ItemsRepeater.ItemTemplate>
+                  </ItemsRepeater>
+                </Border>
+                <TextBlock Text="After" />
+              </StackPanel>
               <TextBlock Text="Below" />
             </StackPanel>
-            """, 400, 300, new Meters(0.25, 0.5, 0.75), "0.25", "0.75", "First", "Third", "Below");
+            """, 400, 400, new Meters(0.25, 0.5, 0.75), "0.25", "0.75", "First", "Third", "Level 0.5", "After", "Below");
 
     [Fact]
     [Trait("AC", "LAYOUT-143")]

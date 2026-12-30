@@ -34,6 +34,23 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
     public Task ACanvasShapesCarryTheirPlaceInADesignRenderAsync() =>
         HoldsAsync("""{"control":"Line","parent":"canvas","width":1600,"source":"bound"}""", """{"control":"Polygon","parent":"canvas","width":390,"source":"local"}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-275")]
+    public Task AnAlignedControlTallerThanItsCellIsHeldToTheCellAsync() =>
+        HoldsAsync(
+            """{"control":"StackPanel","parent":"<Panel>{child}</Panel>","width":390,"height":300,"xaml":"<StackPanel {a} Orientation=\"Horizontal\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" Margin=\"0,100,0,0\"><Grid Width=\"100\" Height=\"100\"><StackPanel VerticalAlignment=\"Center\"><TextBlock Height=\"50\" Text=\"A1\" /><TextBlock Height=\"50\" Text=\"A2\" /><TextBlock Height=\"50\" Text=\"A3\" /></StackPanel></Grid></StackPanel>"}""",
+            """{"control":"CheckBox","parent":"grid","width":1600,"content":"long","source":"theme","sets":["MaxWidth=90"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-276")]
+    public Task AMinimumHeightWinsOverAMaximumBelowItInAControlThatSizesItsOwnHeightAsync() =>
+        HoldsAsync("""{"control":"ComboBox","parent":"grid-auto","width":1600,"sets":["MaxHeight=24"]}""", """{"control":"ComboBox","parent":"grid","width":390,"content":"long","source":"style","sets":["MaxHeight=24"]}""");
+
+    [Fact]
+    [Trait("AC", "BUTTONS-352")]
+    public Task AChoiceTallerThanItsMarksRowKeepsItsMarkAtTheTopAsync() =>
+        HoldsAsync("""{"control":"CheckBox","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Width=150"]}""", """{"control":"RadioButton","parent":"grid-auto","width":1600,"sets":["MinHeight=70"]}""");
+
     private async Task HoldsAsync(params string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();

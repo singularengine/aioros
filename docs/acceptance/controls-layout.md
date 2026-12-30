@@ -1427,3 +1427,19 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
 - **Then** the decorator's box and the text's sit where Avalonia places them, the text 14 px from the left and 6 px from the top, within 2 px.
 
+### LAYOUT-275: An aligned control taller than its cell is held to the cell
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` arranges a control that is not stretched at the smaller of its desired size and its slot, and only its own `Height` makes it taller (`LayoutHelper.ApplyLayoutConstraints`); its content past the slot is drawn over or clipped, as LAYOUT-230 places it. A grid item in CSS grows to its content.*
+
+- **Given** a centered stack of three 50 px texts in a 100 px tall grid, and a check box with a long wrapped label and a `MaxWidth` of 90 from a theme in a 120 px tall cell
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the stack's box and the check box's are as tall as their cells, and every text sits where Avalonia places it, within 2 px.
+
+### LAYOUT-276: A minimum height wins over a maximum below it in a control that sizes its own height
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` applies `MaxHeight` and then `MinHeight`, so the minimum wins, as CSS 2's `min-height` wins over `max-height` (CSS 2.1 §10.7); a combo box's writer sizes its height itself and wrote no minimum, so a `MaxHeight` below Fluent's 32 px shrank it.*
+
+- **Given** a combo box with a `MaxHeight` of 24, set locally in an auto grid cell and from a style in a grid cell at 390 px
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the combo box is 32 px tall and its text sits where Avalonia places it, within 2 px.
+

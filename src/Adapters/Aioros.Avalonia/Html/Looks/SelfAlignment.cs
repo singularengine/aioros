@@ -14,7 +14,8 @@ internal static class SelfAlignment
     /// stretched control with a <c>MaxHeight</c> and no height as tall as its slot less its margins, up to its maximum,
     /// centered in it (LAYOUT-206), where CSS would leave it at the start of its area; a centered control without a height
     /// of its own taller than its cell starts at its top, as Avalonia arranges it at the smaller of its slot and its
-    /// desired height (LAYOUT-230).
+    /// desired height (LAYOUT-230), and an aligned control without a height of its own is no taller than its cell, as
+    /// Avalonia arranges it at the smaller of its desired height and its slot (LAYOUT-275).
     /// </summary>
     public static void InCell(StringBuilder style, Control control)
     {
@@ -31,6 +32,7 @@ internal static class SelfAlignment
         if (Vertical(control) is { } align)
         {
             style.Append(CultureInfo.InvariantCulture, $"align-self:{(align == "center" && double.IsNaN(control.Height) ? "safe " : string.Empty)}{align.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
+            style.Append(double.IsNaN(control.Height) && !double.IsFinite(control.MaxHeight) ? "max-height:100%;" : string.Empty);
         }
         else
         {

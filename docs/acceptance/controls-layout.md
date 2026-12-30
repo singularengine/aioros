@@ -628,6 +628,14 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** the page is planned
 - **Then** no AIOROS108 warning is reported, and the grid writes its thirtieth bottle.
 
+### LAYOUT-264: A value read again as a new instance is the same case
+
+*Precedent: a case is compared by the values it is written for, and a binding reads a value again on each render: a flag a class is bound to (`Classes.urgent`) is boxed again, so two reads of one value are two instances, and a case compared by reference took the same item's write in two query states for two cases, leaving its texts and marks unmatched. Values are compared by `Equals`, as Avalonia compares a property's old and new value before raising its change. Found by the container query comparison of the lab's Tumbler, whose call-outs, bordered by a class bound to their urgency, kept their page on the engine at 390 px.*
+
+- **Given** a width container whose query below 900 px resets the width of a page that holds a list of two call-outs, each bordered by a class bound to its urgency, with a link to its customer and a wrapping text of its problem
+- **When** the page is planned
+- **Then** the plan reproduces Avalonia's render without a warning.
+
 ### LAYOUT-263: A value a plan writes a control for is compared for that value
 
 *Precedent: the plan writes a control once per value of a binding it learns (`LearnedValues`, a brush a converter gives a wine's style), the values gathered from the controls in the order the visual tree holds them, which a recycled grid orders otherwise in a trace at another width. Matched by the order of its writes, a control's write for one value met another value's, and the comparison saw a brush change that only the order of the values did. Each write is matched by the case the plan's expansions write it for, each expanded property with its value, as the plan picks a case by its value on each render. Found by the container query comparison of the lab's Cellar, whose wine dots and detail border, coloured by a style converter, were reported at 390 px where the web matched the desktop.*

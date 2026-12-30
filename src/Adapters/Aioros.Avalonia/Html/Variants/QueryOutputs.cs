@@ -139,7 +139,7 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     /// (<paramref name="written"/>): the values a plan writes the control for, each state's writes for one value compared
     /// with the final write's for that value (LAYOUT-263).
     /// </summary>
-    public void Enter(Control control, string written)
+    public void Enter(Control control, WriteCase written)
     {
         if (Recording(out var parent))
         {
@@ -161,7 +161,7 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     }
 
     /// <summary>Records a control the write leaves out where it is hidden, holding its place among its parent's elements and its own writes.</summary>
-    public void Skipped(Control control, string written)
+    public void Skipped(Control control, WriteCase written)
     {
         if (Recording(out var parent))
         {
@@ -564,7 +564,7 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
         return count;
     }
 
-    private sealed class Entry(Control control, (int Depth, int Count, int Offset)? mark, int depth, (object Id, string Case) identity)
+    private sealed class Entry(Control control, (int Depth, int Count, int Offset)? mark, int depth, (object Id, WriteCase Case) identity)
     {
         public Control Control => control;
 

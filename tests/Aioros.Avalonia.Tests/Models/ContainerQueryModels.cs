@@ -36,3 +36,15 @@ public sealed class GroupedRack
 
     public Bottle Selected { get; set; }
 }
+
+/// <summary>Tumbler's call-out: a customer and a problem, the urgent ones marked by a class bound to a flag.</summary>
+public sealed record CallOut(string Customer, string Problem, bool Urgent)
+{
+    public string Href => $"/job/{Customer.Length}";
+}
+
+/// <summary>Tumbler's day of call-outs.</summary>
+public sealed class CallOuts
+{
+    public IReadOnlyList<CallOut> Jobs { get; } = [new("Mr T. Hale", "Locked out, keys left inside", true), new("Ms R. Okafor", "Snapped key in the back door", false)];
+}

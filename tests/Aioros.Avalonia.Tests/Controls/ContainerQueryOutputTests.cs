@@ -349,6 +349,41 @@ public sealed partial class ContainerQueryOutputTests(EngineFixture fixture)
         Assert.Empty(page.Warnings);
     }
 
+    [Fact]
+    [Trait("AC", "LAYOUT-264")]
+    public async Task AValueMadeAgainOnEachReadIsTheSameCaseAsync()
+    {
+        const string Body = """
+            <Border Container.Name="shell" Container.Sizing="Width">
+              <Border.Styles>
+                <Style Selector="StackPanel.page"><Setter Property="Width" Value="860" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:900">
+                  <Style Selector="StackPanel.page"><Setter Property="Width" Value="NaN" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel Orientation="Horizontal">
+              <StackPanel Classes="page">
+                <ItemsControl ItemsSource="{Binding Jobs}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="m:CallOut">
+                      <Border Classes="job" Classes.urgent="{Binding Urgent}">
+                        <StackPanel Spacing="2">
+                          <HyperlinkButton NavigateUri="{Binding Href}" Content="{Binding Customer}" />
+                          <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+              </StackPanel>
+            </Border>
+            """;
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, new Aioros.Avalonia.Tests.Models.CallOuts());
+
+        Assert.Empty(page.Warnings);
+    }
+
     [GeneratedRegex("class=\"(?:[^\"]* )?(q[0-9a-f]{8})[ \"]")]
     private static partial Regex Owned();
 }

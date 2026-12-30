@@ -31,19 +31,14 @@ internal sealed class PlannedVisibility(HtmlContext context, Action<Control, Par
 
     /// <summary>
     /// The case the plan's expansions around the control write it for: each expanded property with the value it is
-    /// written with, so the writes of one control for one value are told from its writes for another (LAYOUT-263).
+    /// written with, so the writes of one control for one value are told from its writes for another (LAYOUT-263, LAYOUT-264).
     /// </summary>
-    public string Case() =>
-        string.Join('|', _expanding.Select(static entry => $"{entry.Item2.Name}={Valued(entry.Item1.GetValue(entry.Item2))}").Order(StringComparer.Ordinal));
+    public WriteCase Case() =>
+        new([.. _expanding.Select(static entry => (entry.Item2.Name, Valued(entry.Item1.GetValue(entry.Item2))))
+            .OrderBy(static entry => entry.Name, StringComparer.Ordinal)]);
 
-    private static string Valued(object? value) => value switch
-    {
-        null => string.Empty,
-        string text => text,
-        global::Avalonia.Media.ISolidColorBrush brush => brush.Color.ToString(),
-        IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
-        _ => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value).ToString(System.Globalization.CultureInfo.InvariantCulture),
-    };
+    /// <summary>A value as the case compares it: a solid brush by its colour, as a converter may make a new brush for each value.</summary>
+    private static object? Valued(object? value) => value is global::Avalonia.Media.ISolidColorBrush brush ? brush.Color : value;
 
     /// <summary>Writes the control as the plan records it, or false when it is written as any control is.</summary>
     public bool Write(Control control, ParentKind parent)

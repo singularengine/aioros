@@ -3200,7 +3200,7 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 ### ENGINE-999: A state in a nested list's item names its place in the keyed item
 
 - **Given** a list of turns keyed by `Id`, each holding a list without identity of parts of two types under a bound visibility, the tool part's template a toggle button bound two way to `IsOpen`
-- **When** the page is planned from a turn with one tool part and rendered for turns with none, two and three
+- **When** the page is planned from a turn with one tool part and rendered for turns with none, two and three, and planned from a first turn that hides its parts (a question before the agent's turn)
 - **Then** the plan stays reusable and writes what the engine writes for each: every toggle's state in its own part, numbered within the part and named with its turn's key and the part's index in the turn (`_s0~1a2b3c4d….2`), as ASP.NET MVC names a nested collection's fields (`Items[2].Name`) and Phoenix's `inputs_for` its nested forms
 - **When** the browser posts the page with two tool parts as it was written, the second toggle checked
 - **Then** both paths restore each state into its own part and open the second part alone

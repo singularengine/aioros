@@ -28,6 +28,7 @@ public sealed partial class NestedItemStatesTests(EngineFixture fixture)
     public async Task AStateInANestedListsItemNamesItsPlaceInTheKeyedItemAsync()
     {
         var page = await fixture.PlansLikeAvaloniaAsync(Turns, NestedTurns.With(1), NestedTurns.With(0), NestedTurns.With(2), NestedTurns.With(3));
+        await fixture.PlansLikeAvaloniaAsync(Turns, NestedTurns.AfterAQuestion(1), NestedTurns.AfterAQuestion(0), NestedTurns.AfterAQuestion(2));
         var body = EngineFixture.Body(page, NestedTurns.With(2));
         var states = StateName().Matches(body).Select(static match => match.Value).ToList();
         var written = Hidden().Matches(body).ToImmutableDictionary(static match => match.Groups[1].Value, static match => match.Groups[2].Value);

@@ -29,6 +29,10 @@ public sealed class NestedTurns(params NestedTurn[] turns)
     public static NestedTurns With(int tools) =>
         new(new NestedTurn("a", true, new NestedText("hi")), new NestedTurn("b", true, [new NestedText("x"), .. Enumerable.Range(0, tools).Select(static tool => new NestedTool("Ran " + tool))]));
 
+    /// <summary>A question, whose parts are hidden, before a turn with a text and this many tool parts.</summary>
+    public static NestedTurns AfterAQuestion(int tools) =>
+        new(new NestedTurn("q", false), new NestedTurn("b", true, [new NestedText("x"), .. Enumerable.Range(0, tools).Select(static tool => new NestedTool("Ran " + tool))]));
+
     public IEnumerable<bool> Opened => Turns.SelectMany(static turn => turn.Parts).OfType<NestedTool>().Select(static tool => tool.IsOpen);
 }
 

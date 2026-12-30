@@ -753,3 +753,11 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a container whose query below 500 px gives the rectangles classed `s` 70 by 80 instead of the style's 120 by 130: one with radii of 14, a vertical gradient fill and a 3 px black stroke, one with radii of 10 by 20 and a radial gradient fill; and, on another page, one with radii of 14 and a gradient stroke
 - **When** the pages are planned and the first laid out in Chromium at 400 and at 600 px beside Avalonia's renders
 - **Then** the first plan is reusable without a warning and the web's pixels are the desktop's within 2% at both widths; the second page warns, at the rectangle's file and line, that a rounded rectangle whose size a style gives is drawn at its compiled size.
+
+### MEDIA-285: A hidden shape's effect is defined in its drawing as the plan defines it
+
+*Precedent: found in the lab's Cpanel, whose routes canvas (`Path`s with a `DropShadowEffect`, each shown by the flight's target) left `/reparto` to the engine at some warm-ups: the plan writes a shape whose visibility is bound inside a condition and its paints' definitions in the drawing's `<defs>` for every model, while the engine left the hidden shape out with its definitions, so the two differed whenever the live flight hid every shape with an effect. An unused SVG definition draws nothing (SVG 2, the `defs` element), so the engine defines what a hidden shape's paints need as the plan does.*
+
+- **Given** a `Canvas` holding a `Rectangle` and a `Path` with a `DropShadowEffect` whose visibility is bound to `Show`
+- **When** the page is planned with `Show` true and rendered with it false, and planned with it false
+- **Then** each plan is reusable and writes the engine's HTML for both values: the shadow's `feDropShadow` filter in the drawing's `<defs>` for both, and the path, referencing it, only while `Show` is true.

@@ -38,7 +38,7 @@ internal static class DockAreas
     {
         var columns = Tracks(panel, Dock.Left, Dock.Right, ViewportShells.Claimant(panel, down: false));
         var rows = Tracks(panel, Dock.Top, Dock.Bottom, ViewportShells.Claimant(panel, down: true));
-        style.Append(CultureInfo.InvariantCulture, $"display:grid;min-width:0;grid-template-columns:{columns};grid-template-rows:{rows};");
+        style.Append(CultureInfo.InvariantCulture, $"display:grid;{SelfAlignment.Floor(panel)}grid-template-columns:{columns};grid-template-rows:{rows};");
         if (panel is DockPanel dock)
         {
             style.Append(CultureInfo.InvariantCulture, $"column-gap:{CssValues.Px(dock.HorizontalSpacing)};row-gap:{CssValues.Px(dock.VerticalSpacing)};");

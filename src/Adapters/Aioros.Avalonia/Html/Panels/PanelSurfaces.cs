@@ -31,6 +31,10 @@ internal static class PanelSurfaces
         {
             Presented(presenter, style);
         }
+        else if (control is Decorator { Padding: var padding } && padding != default && !BoundStyles.Padding(control))
+        {
+            style.Append("padding:").Append(BoxStyles.Edges(padding)).Append(';');
+        }
         else if (control is Panel panel && !BoundStyles.Inlined(panel, Panel.BackgroundProperty) && CssValues.Paint(panel.Background, BoxStyles.Sized(panel)) is { } background)
         {
             style.Append("background:").Append(background).Append(';');
@@ -60,7 +64,7 @@ internal static class PanelSurfaces
 
     public static void LayoutUniform(UniformGrid uniform, StringBuilder style)
     {
-        style.Append("display:grid;min-width:0;");
+        style.Append(CultureInfo.InvariantCulture, $"display:grid;{SelfAlignment.Floor(uniform)}");
         style.Append(uniform.Rows == 1 && uniform.Columns == 0
             ? "grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);"
             : $"grid-template-columns:repeat({Math.Max(1, uniform.Columns)},minmax(0,1fr));");
@@ -77,6 +81,11 @@ internal static class PanelSurfaces
         if (control is ContentPresenter presenter)
         {
             return !Framed(presenter);
+        }
+
+        if (control is Decorator { Padding: var padding } and not Border && (padding != default || BoundStyles.Padding(control)))
+        {
+            return false;
         }
 
         return control is not Border border || (CssValues.Paint(border.Background) is null && border.BorderThickness == default

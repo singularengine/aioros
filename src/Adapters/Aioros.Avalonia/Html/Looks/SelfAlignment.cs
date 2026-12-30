@@ -22,17 +22,44 @@ internal static class SelfAlignment
         {
             style.Append(CultureInfo.InvariantCulture, $"justify-self:{justify.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
         }
+        else if (double.IsFinite(control.MaxWidth) && double.IsNaN(control.Width) && !LocalBindings.IsBound(control, Layoutable.MaxWidthProperty) && !BoundStyles.Margin(control))
+        {
+            var sides = control.Margin.Left + control.Margin.Right;
+            style.Append(sides == 0 ? "justify-self:center;width:100%;" : $"justify-self:center;width:calc(100% - {CssValues.Px(sides)});");
+        }
 
         if (Vertical(control) is { } align)
         {
             style.Append(CultureInfo.InvariantCulture, $"align-self:{(align == "center" && double.IsNaN(control.Height) ? "safe " : string.Empty)}{align.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
         }
-        else if (double.IsFinite(control.MaxHeight) && double.IsNaN(control.Height) && !LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) && !BoundStyles.Margin(control))
+        else
         {
-            var sides = control.Margin.Top + control.Margin.Bottom;
-            style.Append(sides == 0 ? "align-self:center;height:100%;" : $"align-self:center;height:calc(100% - {CssValues.Px(sides)});");
+            style.Append(Capped(control));
         }
     }
+
+    /// <summary>
+    /// A stretched control with a <c>MaxHeight</c> and no height of its own, in a row or a cell: as tall as its slot less
+    /// its margins, up to its maximum, centered in it, as Avalonia's <c>Layoutable.ArrangeCore</c> centers a stretched
+    /// control its maximum keeps smaller than its slot; empty otherwise.
+    /// </summary>
+    public static string Capped(Control control)
+    {
+        if (control.VerticalAlignment != VerticalAlignment.Stretch || !double.IsFinite(control.MaxHeight) || !double.IsNaN(control.Height) || LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) || BoundStyles.Margin(control))
+        {
+            return string.Empty;
+        }
+
+        var sides = control.Margin.Top + control.Margin.Bottom;
+        return sides == 0 ? "align-self:center;height:100%;" : $"align-self:center;height:calc(100% - {CssValues.Px(sides)});";
+    }
+
+    /// <summary>
+    /// The least width of a panel's element: the control's own <c>MinWidth</c>, or none, where a flex or grid item's
+    /// automatic minimum would hold it to its content, as Avalonia measures a panel no wider than its slot.
+    /// </summary>
+    public static string Floor(Control control) =>
+        control.MinWidth > 0 ? $"min-width:{CssValues.Px(control.MinWidth)};" : "min-width:0;";
 
     public static string? Horizontal(Control control) =>
         control.HorizontalAlignment == HorizontalAlignment.Stretch && !double.IsNaN(control.Width) ? "center" : Horizontal(control.HorizontalAlignment);

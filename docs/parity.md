@@ -40,6 +40,8 @@ A baseline per app is kept in `bench/compat/baselines`. With `--check`, a metric
 
 The Control Gallery shows these numbers itself at `/parity`, with both renders side by side.
 
+Below the pages, the conformance matrix compares each control alone (`eng/conformance.sh`): every control marked done in [controls](controls.md), in each parent, width, content and value source the matrix declares, with the layout properties combined pairwise, and every element its XAML declares compared on both renders by box, visible box, visibility, text lines and trimming, text boxes and colors. Each tolerance states its reason (an edge within 2 px for Avalonia's layout rounding, a wrapped line within one space). CI runs the gate, one case per value; a divergence the web cannot remove is a limit with its reason, and one the framework has yet to fix is listed in `tests/Aioros.Avalonia.Tests/Conformance/open.json`, which may only shrink.
+
 ## Known differences
 
 - **Glyph edges.** Skia and Chromium antialias text differently, so thin dark text can differ slightly in light themes.
@@ -54,6 +56,7 @@ The Control Gallery shows these numbers itself at `/parity`, with both renders s
 - **An opacity mask on a box that draws nothing around several children.** Avalonia maps a mask's relative points to the bounds of what the masked visual and its children draw (MEDIA-281), which the browser cannot know before it lays them out; the web maps them to the box. A box that draws nothing around one text moves the mask to the text, sized to its lines, and a box with a background or a child that covers it maps both alike; any other such mask is a build warning naming the control, which suggests a background or masking what it holds (the lab's Rummage).
 - **A layout transform that rotates in a larger slot.** A `LayoutTransformControl` that rotates or skews its child and stretches is arranged by Avalonia in the largest rectangle its transform fits in the slot, which the browser cannot compute; the web draws the child at the corner of its transformed bounds and the build warns at the control's place. A scale is placed as Avalonia places it (LAYOUT-251).
 - **A rounded rectangle with a gradient or dashed stroke at a style's size.** It is drawn at its compiled size and the build warns at its place; with no stroke or a solid one it follows the style's size (MEDIA-284).
+- **The segments of a native date or time field.** A `DatePicker`, `TimePicker` or `CalendarDatePicker` is the browser's date or time input, which draws its day, month, hour and minute in its own shadow tree and in the visitor's locale, where Avalonia draws its own texts; the value is the same, the segments' text and places are the browser's (the conformance matrix's `native-date-fields` limits).
 - **Generic font families.** A family list ending in `monospace` or `serif` resolves to the visitor's font of that kind on the web; Avalonia has no generic families and falls back to its default sans (the lab's Ticker), so the web is the closer one here.
 
 ## Summary

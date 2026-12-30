@@ -46,7 +46,6 @@ internal sealed class ContainerWriter(HtmlContext context)
     public void Write(Control control, ParentKind parent)
     {
         var style = context.Box(control, parent);
-        style.Append(control.MinHeight > 0 && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
         var (classes, kind) = PanelLayouts.Of(control, style, context.Sheet);
         Judge(control, kind);
 

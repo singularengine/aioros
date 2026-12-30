@@ -92,6 +92,10 @@ internal static class BoundStyles
 
         Add(LocalBindings.IsBound(control, Layoutable.HeightProperty), "height", Layoutable.HeightProperty, ValueFormat.CssNumber, "px");
         Add(LocalBindings.IsBound(control, Layoutable.WidthProperty), "width", Layoutable.WidthProperty, ValueFormat.CssNumber, "px");
+        Add(LocalBindings.IsBound(control, Layoutable.MinWidthProperty), "min-width", Layoutable.MinWidthProperty, ValueFormat.CssNumber, "px");
+        Add(LocalBindings.IsBound(control, Layoutable.MaxWidthProperty), "max-width", Layoutable.MaxWidthProperty, ValueFormat.CssNumber, "px");
+        Add(LocalBindings.IsBound(control, Layoutable.MinHeightProperty), "min-height", Layoutable.MinHeightProperty, ValueFormat.CssNumber, "px");
+        Add(LocalBindings.IsBound(control, Layoutable.MaxHeightProperty), "max-height", Layoutable.MaxHeightProperty, ValueFormat.CssNumber, "px");
         var background = Background(control);
         if (background is not null && Bound(control, background))
         {
@@ -175,7 +179,8 @@ internal static class BoundStyles
 
     /// <summary>The bound declarations of the control's whole box (its size, margin, opacity and transform), or of the rest, for a control whose whole box is an element of its own.</summary>
     public static List<InlineSlot> Outer(List<InlineSlot> slots, bool outer) =>
-        [.. slots.Where(slot => (slot.Name is "height" or "width" or "margin" or "opacity" or "transform") == outer)];
+        [.. slots.Where(slot => (slot.Name is "height" or "width" or "min-width" or "max-width" or "min-height" or "max-height" or "margin" or "opacity" or "transform") == outer)];
+
 
     public static void Write(HtmlContext context, Control control, List<InlineSlot> slots)
     {
@@ -325,6 +330,7 @@ internal static class BoundStyles
     private static AvaloniaProperty? FramePart(Control control, AvaloniaProperty border, AvaloniaProperty templated) => control switch
     {
         Border when Inline(control) => border,
+        Decorator when Inline(control) && border == Decorator.PaddingProperty => border,
         ComboBox when templated == TemplatedControl.PaddingProperty => null,
         TemplatedControl when Frames(control) => templated,
         _ => null,

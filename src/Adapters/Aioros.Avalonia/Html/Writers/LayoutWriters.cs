@@ -44,7 +44,7 @@ internal static class LayoutWriters
             GroupBoxGutter + group.Padding.Bottom - border.Bottom);
         var style = context.Box(group, parent);
         style.Append(group.Margin == default ? "margin:0;" : string.Empty);
-        style.Append("min-width:0;display:flex;flex-direction:column;");
+        style.Append(CultureInfo.InvariantCulture, $"{SelfAlignment.Floor(group)}display:flex;flex-direction:column;");
         BoxStyles.Fill(style, group.Background, group.BorderBrush, border, group.CornerRadius, padding);
         context.Plan.Literal("<fieldset");
         context.Root(group, null, style);

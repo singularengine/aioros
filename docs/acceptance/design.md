@@ -219,3 +219,12 @@ A `UserControl` with an `x:Class` that lives in a class library the app referenc
 - **Given** a library control showing a pushed text, and its file on disk
 - **When** the tool posts `{ "source": "../Library/Panel.axaml" }` to `/_aioros/design/revert`
 - **Then** the pages show the file's current text and it answers as a push does.
+
+### DESIGN-34: A canvas's shapes carry their place in a design render
+
+*Precedent: every control's element carries its place (`DesignMarks`), which the canvas's single drawing skipped for the shapes it holds, so a tool could not find a line, path or polygon on a canvas.*
+
+- **Given** a line on a canvas whose case is bound, and a polygon on a canvas at 390 px
+- **When** the page is rendered for design and laid out in Chromium beside Avalonia's render
+- **Then** each shape's element carries its place in the XAML and its box is the desktop's, within 2 px.
+

@@ -54,7 +54,7 @@ internal static class ContentSizedStars
             : definition.Width.IsAuto ? "max-content" : BoxStyles.Tracks([definition.Width])));
 
     public static string Contribution(Grid grid) =>
-        $"contain:inline-size;contain-intrinsic-inline-size:{CssValues.Px(grid.DesiredSize.Width - grid.Margin.Left - grid.Margin.Right)};min-width:0;";
+        $"contain:inline-size;contain-intrinsic-inline-size:{CssValues.Px(grid.DesiredSize.Width - grid.Margin.Left - grid.Margin.Right)};{SelfAlignment.Floor(grid)}";
 
     private static double Minimum(Grid grid, int column) =>
         grid.Children.Where(child => child.IsVisible && Grid.GetColumn(child) == column && Grid.GetColumnSpan(child) == 1)

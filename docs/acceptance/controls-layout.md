@@ -744,6 +744,12 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** an items control whose item template is a panel holding a border and a button whose class `cta` the item binds (`Classes.cta="{Binding On}"`), which a style `Button.cta` gives `RenderTransform`, the first item's class on and the second's off (Neon's featured plan)
 - **When** the page is compiled for one model and rendered for another
 - **Then** the plan is reusable, the same HTML as a page compiled with each model, and the border is lifted in every item: a style a bound class would apply counts for every item, whichever value its model gives.
+- **Given** an items control whose item template is a grid of a border and a text, the border holding a `Panel` whose class `live` the item binds (`Classes.live="{Binding On}"`) and, in it, an `Ellipse.ping` that `Panel > Ellipse.ping` hides and `Panel.live > Ellipse.ping` shows and scales with key frames, the first item's class on and the second's off (Cpanel's session dots)
+- **When** the page is compiled for one model and rendered for another
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and the grid's children are lifted (`z-index:0`) in every item: an element a style a bound class would apply shows counts as shown for every item, whichever value its model gives.
+- **Given** an items control whose item template is a grid of an `Ellipse.hd` and a text, the ellipse's class `on` bound to the item (`Classes.on="{Binding On}"`) and `Ellipse.hd.on` giving it a `DropShadowEffect`, the first item's class on and the second's off (Cpanel's handoff rows)
+- **When** the page is compiled for one model and rendered for another
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and the grid's children are lifted (`z-index:0`) in every item: an effect or an opacity mask a style a bound class would apply counts for every item, as a transform does.
 
 ### LAYOUT-116: A header stacked below its breakpoint only grows taller
 
@@ -1382,4 +1388,72 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** a scroll viewer whose vertical bar is `Disabled`, holding a dock panel with a text docked at the bottom and, filling the rest, a scroll viewer around a 600 px tall border
 - **When** the page is written and laid out in Chromium at 400 by 300 beside Avalonia's render
 - **Then** the docked text sits where Avalonia places it, at the window's bottom, within 2 px, the inner viewer is the page's only element that scrolls (`overflow-y:auto`, its scroll height above its client height), and the document does not scroll.
+
+## Conformance matrix
+
+What the generated per-control comparison found in the box of a control (`tests/Aioros.Avalonia.Tests/Conformance`, [conformance](conformance.md)); each test is one of its cases.
+
+### LAYOUT-270: Any control's minimum height holds its box
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` clamps every control's desired size between its `MinHeight` and `MaxHeight`; the web wrote `min-height` only from the writers of a few controls, and a text's own one-line floor replaced it.*
+
+- **Given** a text with a `MinHeight` of 70 in an auto grid cell
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the text's box is 70 px tall on both, within 2 px.
+
+### LAYOUT-271: Bound size limits hold the box as the model gives them
+
+*Precedent: a bound `Width` and `Height` are inline slots the plan fills (`BoundStyles.Slots`); a bound `MinWidth`, `MaxWidth`, `MinHeight` or `MaxHeight` had none, and the class kept the value of the render it was compiled from or nothing.*
+
+- **Given** a button in a vertical stack whose `MaxHeight` of 24 is bound, and a border in a left-aligned stack whose `MinHeight` of 70 is bound
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the button is 24 px tall and the border 70 px, as on the desktop, within 2 px.
+
+### LAYOUT-272: A panel's minimum width wins over its width
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` takes the larger of `MinWidth` and the clamped `Width`, as CSS 2's `min-width` wins over `width` (CSS 2.1 §10.4); the panels' layouts wrote `min-width:0` after the box, which dropped the control's own.*
+
+- **Given** a grid with a `Width` of 150 and a `MinWidth` of 260 from a style, in a vertical stack
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the grid is 260 px wide and centered as on the desktop, within 2 px.
+
+### LAYOUT-273: A stretched control held below its row by its maximum height is centered in it
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` centers a stretched control its size limits keep smaller than its slot, as LAYOUT-206 does in a grid cell; in a horizontal stack the web left it at the row's top.*
+
+- **Given** a long text with a `MaxHeight` of 24 from a theme, in a horizontal stack 120 px tall
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the text is 24 px tall and 48 px from the stack's top on both, within 2 px.
+
+### LAYOUT-274: A decorator's padding insets its child
+
+*Precedent: Avalonia's `Decorator.MeasureOverride` and `ArrangeOverride` deflate the child's slot by `Padding`; the web wrote a decorator with only a padding as its child alone and dropped the padding.*
+
+- **Given** a decorator with a `Padding` of 14,6 around a long text, from a theme in a grid cell and from a style in a vertical stack
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the decorator's box and the text's sit where Avalonia places them, the text 14 px from the left and 6 px from the top, within 2 px.
+
+### LAYOUT-275: An aligned control taller than its cell is held to the cell
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` arranges a control that is not stretched at the smaller of its desired size and its slot, and only its own `Height` makes it taller (`LayoutHelper.ApplyLayoutConstraints`); its content past the slot is drawn over or clipped, as LAYOUT-230 places it. A grid item in CSS grows to its content.*
+
+- **Given** a centered stack of three 50 px texts in a 100 px tall grid, and a check box with a long wrapped label and a `MaxWidth` of 90 from a theme in a 120 px tall cell
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the stack's box and the check box's are as tall as their cells, and every text sits where Avalonia places it, within 2 px.
+
+### LAYOUT-276: A minimum height wins over a maximum below it in a control that sizes its own height
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` applies `MaxHeight` and then `MinHeight`, so the minimum wins, as CSS 2's `min-height` wins over `max-height` (CSS 2.1 §10.7); a combo box's writer sizes its height itself and wrote no minimum, so a `MaxHeight` below Fluent's 32 px shrank it.*
+
+- **Given** a combo box with a `MaxHeight` of 24, set locally in an auto grid cell and from a style in a grid cell at 390 px
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the combo box is 32 px tall and its text sits where Avalonia places it, within 2 px.
+
+### LAYOUT-277: A stretched control with a maximum width keeps its margins in an auto column
+
+*Precedent: Avalonia's `Grid` sizes an auto column to its child's desired width, margins included (`Layoutable.MeasureCore` adds them), and `ArrangeCore` centers a stretched control its `MaxWidth` keeps narrower than the slot; a CSS grid item's `auto` margins add nothing to an auto track (CSS Grid §6.1, §11.5), so the track held only the maximum and the control lost its margins from its width.*
+
+- **Given** a text with a `MaxWidth` of 90 and a `Margin` of `10,4` in a grid's auto column, set locally and bound
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the text is 90 px wide, 10 px from the column's left edge, within 2 px.
 

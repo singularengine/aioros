@@ -49,7 +49,7 @@ internal static class PanelLayouts
                 style.Append("position:relative;isolation:isolate;");
                 return (string.Empty, ParentKind.Canvas);
             case Panel docked when DockAreas.Docks(docked):
-                style.Append(DockAreas.Requeried(docked) ? "display:grid;min-width:0;grid-template:minmax(0,1fr)/minmax(0,1fr);" : string.Empty);
+                style.Append(DockAreas.Requeried(docked) ? $"display:grid;{SelfAlignment.Floor(docked)}grid-template:minmax(0,1fr)/minmax(0,1fr);" : string.Empty);
                 if (!DockAreas.Requeried(docked))
                 {
                     DockAreas.Layout(docked, style);
@@ -61,7 +61,7 @@ internal static class PanelLayouts
                 return (string.Empty, ParentKind.Arranged);
             case Panel panel:
                 Realize(panel);
-                style.Append("display:grid;min-width:0;grid-template:minmax(0,1fr)/minmax(0,1fr);");
+                style.Append(CultureInfo.InvariantCulture, $"display:grid;{SelfAlignment.Floor(panel)}grid-template:minmax(0,1fr)/minmax(0,1fr);");
                 return (string.Empty, ParentKind.Overlay);
             default:
                 return ("c", ParentKind.Single);
@@ -88,7 +88,7 @@ internal static class PanelLayouts
     {
         var shared = SharedSizes.Of(grid);
         var sized = shared is null && ContentSizedStars.Apply(grid);
-        style.Append(sized ? $"display:grid;{ContentSizedStars.Contribution(grid)}" : "display:grid;min-width:0;");
+        style.Append(sized ? $"display:grid;{ContentSizedStars.Contribution(grid)}" : $"display:grid;{SelfAlignment.Floor(grid)}");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-columns:{(sized ? ContentSizedStars.Tracks(grid) : null) ?? (shared ?? Tracks(grid.ColumnDefinitions.Select(static definition => (definition.Width, LocalBindings.IsBound(definition, ColumnDefinition.WidthProperty))), "c"))};");
         style.Append(CultureInfo.InvariantCulture, $"grid-template-rows:{Tracks(grid.RowDefinitions.Select(static definition => (definition.Height, LocalBindings.IsBound(definition, RowDefinition.HeightProperty))), "r")};");
 

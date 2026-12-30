@@ -1039,9 +1039,52 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </ItemsControl>
             """, new Telemetry(), Telemetry.Other);
 
+        const string Dots = """
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.Styles>
+                <Style Selector="Panel > Ellipse.ping"><Setter Property="IsVisible" Value="False" /></Style>
+                <Style Selector="Panel.live > Ellipse.ping">
+                  <Setter Property="IsVisible" Value="True" />
+                  <Style.Animations>
+                    <Animation Duration="0:0:1.6" IterationCount="Infinite">
+                      <KeyFrame Cue="0%"><Setter Property="ScaleTransform.ScaleX" Value="1" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="ScaleTransform.ScaleX" Value="2.4" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Toggled">
+                  <Grid ColumnDefinitions="Auto,*">
+                    <Border Width="34" Height="34" Background="Gray">
+                      <Panel Width="8" Height="8" Classes.live="{Binding On}"><Ellipse Classes="ping" Fill="Green" /><Ellipse Fill="Green" /></Panel>
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """;
+        var dots = await fixture.PlansLikeAvaloniaAsync(Dots, new Chips(new Toggled("a", true), new Toggled("b", false)), new Chips(new Toggled("c", false)), new Chips(new Toggled("d", true)));
+        var glows = await fixture.PlansLikeAvaloniaAsync("""
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.Styles>
+                <Style Selector="Ellipse.hd"><Setter Property="Width" Value="7" /><Setter Property="Height" Value="7" /><Setter Property="Stroke" Value="Gray" /></Style>
+                <Style Selector="Ellipse.hd.on"><Setter Property="Fill" Value="Cyan" /><Setter Property="Effect"><DropShadowEffect OffsetX="0" OffsetY="0" BlurRadius="10" Color="#22D3EE" /></Setter></Style>
+              </ItemsControl.Styles>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="m:Toggled">
+                  <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10"><Ellipse Classes="hd" Classes.on="{Binding On}" /><TextBlock Grid.Column="1" Text="{Binding Name}" /></Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            """, new Chips(new Toggled("a", true), new Toggled("b", false)), new Chips(new Toggled("c", false)), new Chips(new Toggled("d", true)));
+
         Assert.Contains("z-index:0;", turned.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("z-index:0;", still.Css, StringComparison.Ordinal);
         Assert.Contains("z-index:var(--aioros-focus);", featured.Css, StringComparison.Ordinal);
+        Assert.Contains("z-index:0;", dots.Css, StringComparison.Ordinal);
+        Assert.Contains("z-index:0;", glows.Css, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,0 +1,23 @@
+[
+  {
+    "id": "native-date-fields-datepicker",
+    "control": "DatePicker",
+    "path": "text.missing",
+    "reason": "A DatePicker, TimePicker or CalendarDatePicker is a native date or time input on the web, which draws its day, month, hour and minute segments in the browser's own shadow tree, so the page has no text node for them to measure; the value is shown, in the visitor's locale.",
+    "doc": "docs/parity.md#known-differences"
+  },
+  {
+    "id": "native-date-fields-timepicker",
+    "control": "TimePicker",
+    "path": "text.missing",
+    "reason": "A DatePicker, TimePicker or CalendarDatePicker is a native date or time input on the web, which draws its day, month, hour and minute segments in the browser's own shadow tree, so the page has no text node for them to measure; the value is shown, in the visitor's locale.",
+    "doc": "docs/parity.md#known-differences"
+  },
+  {
+    "id": "native-date-fields-calendardatepicker",
+    "control": "CalendarDatePicker",
+    "path": "text.missing",
+    "reason": "A DatePicker, TimePicker or CalendarDatePicker is a native date or time input on the web, which draws its day, month, hour and minute segments in the browser's own shadow tree, so the page has no text node for them to measure; the value is shown, in the visitor's locale.",
+    "doc": "docs/parity.md#known-differences"
+  }
+]

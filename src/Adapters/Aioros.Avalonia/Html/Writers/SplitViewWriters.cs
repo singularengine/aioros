@@ -26,13 +26,14 @@ internal static class SplitViewWriters
         var id = Web.GetId(split) ?? "pane";
         var breakpoint = Web.GetCollapseBelow(split);
         var background = CssValues.Brush(split.PaneBackground) ?? "transparent";
-        var pane = "pv" + CssValues.Hash($"{breakpoint}|{background}");
-        context.Sheet.AddRule(pane, CompositeWriters.PaneCss(pane, Length, breakpoint, background));
+        var width = split.OpenPaneLength;
+        var pane = "pv" + CssValues.Hash($"{width}|{breakpoint}|{background}");
+        context.Sheet.AddRule(pane, CompositeWriters.PaneCss(pane, width, breakpoint, background));
         var placement = split.PanePlacement;
         var dismiss = split.UseLightDismissOverlayMode ? ThemeResources.Css(split, "SplitViewLightDismissOverlayBackground", "transparent") : "transparent";
-        var key = string.Create(CultureInfo.InvariantCulture, $"{pane}|{split.CompactPaneLength}|{placement}|{dismiss}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"{pane}|{split.DisplayMode}|{split.CompactPaneLength}|{placement}|{dismiss}");
         var state = "ps" + CssValues.Hash(key);
-        context.Sheet.AddRule(state, $".{state}{{display:none}}\n");
+        context.Sheet.AddRule(state, StateCss(state, pane, split, breakpoint, dismiss));
         var style = context.Box(split, parent);
         style.Append(placement switch
         {
@@ -42,8 +43,6 @@ internal static class SplitViewWriters
             _ => "display:flex;flex-direction:row;",
         });
         style.Append(Overlays(split) ? "position:relative;" : string.Empty);
-        style.Append(CultureInfo.InvariantCulture, $"--aioros-pane:{CssValues.Px(split.OpenPaneLength)};");
-        style.Append(Nested(state, StateCss(state, pane, split, breakpoint, dismiss)));
         context.Plan.Literal($"<div class=\"{context.Classes(split, null, style)}\"><label class=\"{state}\"{(MayOverlay(split) ? " data-aioros-dismiss" : string.Empty)}{(Posted(split) ? " data-change" : string.Empty)}><input type=\"checkbox\" hidden");
         if (Posted(split))
         {
@@ -68,18 +67,13 @@ internal static class SplitViewWriters
         context.Plan.Literal("</div></div>");
     }
 
-    /// <summary>
-    /// The open pane's length, the split view's <c>--aioros-pane</c>: part of the split view's own look, so a container
-    /// query's setter on <c>OpenPaneLength</c> is written under its <c>@container</c> as any look is (NAVIGATION-147).
-    /// </summary>
-    private const string Length = "var(--aioros-pane)";
-
     /// <summary>Whether the pane opens over the content, closed by a click outside it.</summary>
     public static bool Overlays(SplitView split) => split.DisplayMode is SplitViewDisplayMode.Overlay or SplitViewDisplayMode.CompactOverlay;
 
     /// <summary>
-    /// Whether the pane opens over the content in its own mode or in one a container query's setter gives it, written
-    /// under that query's <c>@container</c> as the rest of the split view's look (NAVIGATION-154).
+    /// Whether the pane opens over the content in its own mode or in one a container query's setter gives it: the split
+    /// view then marks its dismiss layer and isolates its content in every state, its state's rules varied under the
+    /// query's <c>@container</c> as any rule a container query changes (NAVIGATION-154, <see cref="Variants.QueryOutputs"/>).
     /// </summary>
     public static bool MayOverlay(SplitView split) =>
         Overlays(split) || split.GetVisualAncestors().OfType<Control>().SelectMany(ContainerQueries.All)
@@ -87,13 +81,6 @@ internal static class SplitViewWriters
 
     private static IEnumerable<Setter> Setters(StyleBase style) =>
         style.Setters.OfType<Setter>().Concat(style.Children.OfType<StyleBase>().SelectMany(Setters));
-
-    /// <summary>
-    /// The pane's state rules as rules nested in the split view's own look (<c>&amp;&gt;.state</c>), so the look a container
-    /// query gives the split view, its <c>DisplayMode</c> among it, carries the rules of that mode (NAVIGATION-154).
-    /// </summary>
-    private static string Nested(string state, string css) =>
-        css.Replace($":has(>.{state})", "\u0001", StringComparison.Ordinal).Replace($".{state}", $"&>.{state}", StringComparison.Ordinal).Replace("\u0001", "&", StringComparison.Ordinal);
 
     /// <summary>Whether a post carries the pane's state: a pane the browser closes over the content in a mode it may take, whose <c>IsPaneOpen</c> is bound to write back.</summary>
     public static bool Posted(SplitView split) =>
@@ -134,7 +121,7 @@ internal static class SplitViewWriters
         var vertical = placement is SplitViewPanePlacement.Top or SplitViewPanePlacement.Bottom;
         var size = vertical ? "height" : "width";
         var compact = CssValues.Px(split.CompactPaneLength);
-        var length = Length;
+        var length = CssValues.Px(split.OpenPaneLength);
         var (inset, edge) = placement switch
         {
             SplitViewPanePlacement.Right => ("0 0 0 auto", "right"),
@@ -174,7 +161,7 @@ internal static class SplitViewWriters
             ? $".{state}:not(:has(>:checked))~.{pane}{{display:flex;position:sticky;top:0;inset:auto;height:auto;align-self:stretch;max-height:100vh;transform:none;box-shadow:none;transition:none;width:{length};flex:0 0 {length};overflow:hidden}}.{state}:has(>:checked)~.c{{margin-{edge}:{length}}}"
             : string.Empty;
         var side = right ? $".{state}~.{pane}{{inset:0 0 0 auto;transform:translateX(100%)}}.{state}~.{pane}:popover-open{{transform:none}}" : string.Empty;
-        var placed = $"position:absolute;inset:{(right ? "0 0 0 auto" : "0 auto 0 0")};height:auto;width:{Length};max-width:100%";
+        var placed = $"position:absolute;inset:{(right ? "0 0 0 auto" : "0 auto 0 0")};height:auto;width:{CssValues.Px(split.OpenPaneLength)};max-width:100%";
         var layer = Overlays(split) ? $".{state}:has(>:checked){{display:block;position:absolute;inset:0;z-index:2;background:{dismiss}}}" : string.Empty;
         var starting = right ? $"@starting-style{{.{state}~.{pane}:popover-open{{transform:translateX(100%)}}}}\n" : string.Empty;
         return $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{:has(>.{state}){{position:relative}}{side}.{state}:has(>:checked)~.{pane}{{display:flex;transform:none;z-index:3;{placed}}}{strip}{layer}}}\n{starting}";

@@ -180,7 +180,7 @@ internal static class TextWriters
         style.Append(extra);
         context.Plan.Literal($"<{tag}{AutomationSemantics.Attributes(context, text, tag)}");
         context.Root(text, Shimmers.Mark(text, context.Sheet, baseClass), style);
-        context.Plan.Literal(Panels.WrappedTexts.Mark(text) + ">");
+        context.Plan.Literal(Panels.WrappedTexts.Mark(context, text) + ">");
         WriteContent(context, text, format);
         context.Plan.Literal($"</{tag}>");
     }

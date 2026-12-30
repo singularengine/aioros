@@ -552,6 +552,106 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 - **When** the plan is compiled from a model whose list is empty and rendered for a model whose list holds two lines
 - **Then** the plan and the plans file write what Avalonia renders: each line's text carries the rule hiding it under `@container`, as the stand-in item the plan learned the template from is traced in each state of the query and written as the same control (found in [#42](https://github.com/singularengine/aioros/issues/42)).
 
+### LAYOUT-252: A rule a container query changes is written under the query's container rule
+
+*Precedent: CSS Containment Level 3 evaluates every `@container` rule against the container's current size (§ 6.1, "Container Queries"), and Avalonia's `ContainerQuery` applies its setters whenever the container's arranged width meets the query (Avalonia 12.2.1 `src/Avalonia.Base/Styling/ContainerQuery.cs`), so every output a setter changes must follow the width, not only the root's look. The traces recorded only the style text `Root` writes; a writer's rule (`AddRule`), keyed by a name of its own, stayed at the compile width, as a split view's pane length and display mode (NAVIGATION-147, NAVIGATION-154) did before they were moved into the look one by one. Every control's output is now recorded in each state of the queries around it and compared with its final write.*
+
+- **Given** a width container named `card` whose style gives a `SelectableTextBlock.s` a blue selection brush and whose `ContainerQuery Name="card" Query="max-width:500"` gives it a red one
+- **When** the page is planned and laid out in Chromium at 400 and at 800 px
+- **Then** the plan is reusable without a warning, the text's element carries a class of its own (`q…`) in place of the selection rule's, written under `@container a-card (max-width:500px)` with the red background and under `@container a-card not (max-width:500px)` with the blue one, and Chromium's `::selection` background of the text is red at 400 px and blue at 800 px.
+
+### LAYOUT-253: A drawing whose size alone a container query changes takes each size from a rule
+
+*Precedent: CSS sizes an `<svg>` by its `width` and `height` properties over its presentation attributes (SVG 2 § 8.2, "The width and height properties"), and a drawing stretched over its viewBox (`preserveAspectRatio="none"`) scales with them, as Avalonia's `Path` with `Stretch="Fill"` stretches its geometry over the size a setter gives it (`src/Avalonia.Controls/Shapes/Shape.cs`, `CalculateSizeAndTransform`). Found in the review of the lab's Burner, whose drawings kept their compile-width size on the web.*
+
+- **Given** a width container whose style gives a `Path.s` stretched to fill, 40 px high, a width of 120 px, and whose query below 500 px gives it 70 px
+- **When** the page is planned and laid out in Chromium at 400 and at 800 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, the drawing's `<svg>` carries a class written under the query's `@container` rules with each state's size, and its width is 70 px at 400 px and 120 px at 800 px on both targets.
+
+### LAYOUT-254: An attribute a container query changes is reported at its element
+
+*Precedent: CSS cannot change an element's attributes under `@container` (CSS Containment Level 3 § 6, which queries style rules only), so what a writer writes as an attribute in one state only cannot follow the container's width on the web; the build says so where the XAML can be changed, as Razor and the XAML compilers name the element they reject (ENGINE-996).*
+
+- **Given** a width container whose style gives a rounded `Rectangle.s` with a gradient stroke 120 by 130 and whose query below 500 px gives it 70 by 80, drawn as SVG with the geometry of its size
+- **When** the page is planned
+- **Then** its warnings hold `AIOROS108` with the rectangle's file, line and column, naming the query (`max-width:500`), the container (`card`), the first attribute that differs (`viewBox`) and the `Rectangle`, and saying that the web keeps what it writes at the compile width.
+
+### LAYOUT-255: A text a container query changes is reported at its element
+
+- **Given** a width container whose style gives a `ToggleSwitch` the on content `Yes` and whose query below 500 px gives it `Y`
+- **When** the page is planned
+- **Then** its warnings hold `AIOROS108` with the toggle switch's file, line and column, naming the query and saying that it changes the text the `ToggleSwitch` writes.
+
+### LAYOUT-256: Elements a container query changes are reported at their element
+
+- **Given** a width container whose style gives a `ContentControl.s` a content template of one text and whose query below 500 px gives it a template of a panel of two texts
+- **When** the page is planned
+- **Then** its warnings hold `AIOROS108` with the content control's file, line and column, naming the query and saying that it changes the elements the `ContentControl` writes.
+
+### LAYOUT-257: A wrapper a container query gives a box keeps its element at every width
+
+*Precedent: a wrapper that adds nothing to its only child is written as the child alone (`ContainerWriter.PassThrough`), so a `Border` whose padding only a container query gives was an element in the query's state and nothing at the compile width, and the web, which writes the compile width's elements, lost the padding where the query holds. An empty box adds nothing to its child, as CSS lays out a block with no padding, border or margin around it, so the wrapper keeps its element in every state once any state gives it a box. Found by the container query comparison of the lab's Jury, whose page frame's padding comes from a query.*
+
+- **Given** a width container whose query below 700 px gives a `Border.frame` holding one text a padding of 40, which it has none of otherwise
+- **When** the page is planned and laid out in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, the border is an element at both widths, and the text starts 40 px in at 500 px and at 0 at 900 px on both targets.
+
+### LAYOUT-258: A text a container query sizes by its content takes its widest line at that width
+
+*Precedent: the fit module narrows a wrapping text in a box sized by its content to its widest line, as Avalonia's `TextBlock` desires it (LAYOUT-235), by a mark the writer gives the text where its box is sized by its content. A container query that sizes the box by its content at one width only gave the mark in that state alone, an attribute CSS cannot vary under `@container`. The fit module lets a marked text stretch again to the room its box takes (LAYOUT-235), so the mark is written in every state once one state gives it. Found by the container query comparison of the lab's Bothy, whose booking form is sized by its text below 600 px only.*
+
+- **Given** a width container whose query below 700 px resets the width of a left-aligned bordered card, 300 px otherwise, to `NaN`, the card holding a text wrapping at 200 px and a right-aligned text "End" under it, and a second card the other way round, sized by its content above 700 px and 300 px wide below, ending in "Close"
+- **When** the page is planned and laid out with the fit module in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, and "End" and "Close" end where the desktop ends them at both widths, within 2 px.
+
+### LAYOUT-259: A field a container query sizes by its text takes its text's width at that width
+
+*Precedent: a text field without a width of its own is sized to its text by a class (`fs`, `field-sizing:content`), as Avalonia measures a text box by its text (TEXT-237), a width the field's class sets winning over it. A container query that resets a field's width at one width only gave the class in that state alone, which CSS cannot vary under `@container`; as a width of the field's own overrides the class, the class is written in every state once one state gives it. Found by the container query comparison of the lab's Claim, whose claimant field is 280 px wide above 600 px and sized by its text below.*
+
+- **Given** a width container whose query below 700 px resets a text box's width, 280 px otherwise, to `NaN`, the box holding "Ada" in a horizontal stack before a text "After"
+- **When** the page is planned and laid out in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, and "After" starts where the desktop starts it at both widths, within 2 px.
+
+### LAYOUT-260: A stack a container query turns keeps its children at their size either way
+
+*Precedent: a stack panel's children keep their size along its orientation, as Avalonia's `StackPanel` measures each with an unbounded length, by a class of the stack's orientation (`hs` across, `ks` down) whose rule was kept under another name, so the comparison saw a class with no rule of its own change between the states. Named after its class, as the sheet's other rules are, the class is a rule the query varies like any other. Found by the container query comparison of the lab's Jack, whose choices turn from a row to a column below 600 px.*
+
+- **Given** a width container whose query below 700 px turns a horizontal stack of "One" and "Two" vertical
+- **When** the page is planned and laid out in Chromium at 500 and at 900 px, beside Avalonia's renders
+- **Then** the plan is reusable without a warning, and "Two" is where the desktop places it at both widths, within 2 px: under "One" at 500 px, beside it at 900 px.
+
+### LAYOUT-261: A row a container query recycles is compared for its own item
+
+*Precedent: a data grid recycles its row containers for other items as it lays its rows out again (Avalonia's `DataGridRowsPresenter` reuses a row the viewport no longer shows), and the writer lays a grid out tall enough for its rows on each write (`DataGridWriters.Realized`), so a trace at another width, whose rows wrap their details to other heights, can give an item another row container than the final write gives it, and the two writes of one container differ in their item, not in the query. A list's item containers are named by their index while a panel around is written, so a trace and the final write meet an item's controls under one name; the grid's rows are named by their index the same way. Found by the container query comparison of the lab's Piste, whose rows were seen swapping their text between widths.*
+
+- **Given** a width container whose query below 900 px resets the width of a data grid, 640 px otherwise, that lists thirty bottles without a binding, each row's details a text that wraps when the grid is narrow
+- **When** the page is planned
+- **Then** no AIOROS108 warning is reported, and the grid writes its thirtieth bottle.
+
+### LAYOUT-264: A value read again as a new instance is the same case
+
+*Precedent: a case is compared by the values it is written for, and a binding reads a value again on each render: a flag a class is bound to (`Classes.urgent`) is boxed again, so two reads of one value are two instances, and a case compared by reference took the same item's write in two query states for two cases, leaving its texts and marks unmatched. Values are compared by `Equals`, as Avalonia compares a property's old and new value before raising its change. Found by the container query comparison of the lab's Tumbler, whose call-outs, bordered by a class bound to their urgency, kept their page on the engine at 390 px.*
+
+- **Given** a width container whose query below 900 px resets the width of a page that holds a list of two call-outs, each bordered by a class bound to its urgency, with a link to its customer and a wrapping text of its problem
+- **When** the page is planned
+- **Then** the plan reproduces Avalonia's render without a warning.
+
+### LAYOUT-263: A value a plan writes a control for is compared for that value
+
+*Precedent: the plan writes a control once per value of a binding it learns (`LearnedValues`, a brush a converter gives a wine's style), the values gathered from the controls in the order the visual tree holds them, which a recycled grid orders otherwise in a trace at another width. Matched by the order of its writes, a control's write for one value met another value's, and the comparison saw a brush change that only the order of the values did. Each write is matched by the case the plan's expansions write it for, each expanded property with its value, as the plan picks a case by its value on each render. Found by the container query comparison of the lab's Cellar, whose wine dots and detail border, coloured by a style converter, were reported at 390 px where the web matched the desktop.*
+
+- **Given** a width container whose query below 900 px resets the width of a sortable data grid of thirty bottles in a collection view grouped by style, the first selected, with details under the selected row, each row's dot and a detail border above coloured through a converter of the bottle's style
+- **When** the page is planned
+- **Then** the plan is reusable without a warning.
+
+### LAYOUT-262: A popover after one a container query hides keeps its own name
+
+*Precedent: the plan names each popover, menu and tooltip by its place in the page (`m1`, `m2`), and a control that refers to its popover writes that name (`popovertarget`, `aria-describedby`, `anchor-name`). A popover a container query hides in one state is not written there, so the popovers after it are numbered from another place in that state, and the comparison saw the control's names change, which only the plan's numbering does. Each state's names are left out of the comparison, and the web keeps the final write's names, which its popovers carry. Found by the container query comparison of the lab's Rota, whose split button and "Pass it on" tooltip follow a list of people hidden below 760 px.*
+
+- **Given** a width container whose query below 700 px hides a border with a tooltip, followed by a button with a tooltip
+- **When** the page is planned
+- **Then** the plan is reusable without a warning, and the button names the tooltip written after it.
+
 ## Aspect ratio
 
 ### LAYOUT-94: An aligned ratio takes its slot up to its max width

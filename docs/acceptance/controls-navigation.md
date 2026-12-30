@@ -659,7 +659,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 ### NAVIGATION-147: A split view's pane length follows a container query
 
-*Precedent: `OpenPaneLength` is a styled property (Avalonia 12.2.1 `src/Avalonia.Controls/SplitView/SplitView.cs:65-68`), so a `ContainerQuery`'s setter gives it while the query holds (`src/Avalonia.Base/Styling/ContainerQuery.cs`), and Fluent's template binds the open pane's width to it (`src/Avalonia.Themes.Fluent/Controls/SplitView.xaml:374`). Found in the lab's Allot, whose pane narrowed from 260 to 150 px below 760 px on the desktop and stayed 260 px on the web.*
+*Precedent: `OpenPaneLength` is a styled property (Avalonia 12.2.1 `src/Avalonia.Controls/SplitView/SplitView.cs:65-68`), so a `ContainerQuery`'s setter gives it while the query holds (`src/Avalonia.Base/Styling/ContainerQuery.cs`), and Fluent's template binds the open pane's width to it (`src/Avalonia.Themes.Fluent/Controls/SplitView.xaml:374`). Found in the lab's Allot, whose pane narrowed from 260 to 150 px below 760 px on the desktop and stayed 260 px on the web. The pane's rule, named for its length, is varied under the query's `@container` as any rule a container query changes (LAYOUT-252).*
 
 - **Given** a width container holding an inline split view whose open pane is 260 px by a style and 150 px by a container query below 760 px
 - **When** Avalonia renders it at 600 and 1000 px and the page is written and laid out in Chromium at both widths
@@ -722,7 +722,7 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 
 ### NAVIGATION-154: A split view's display mode follows a container query
 
-*Precedent: `DisplayMode` is a styled property (Avalonia 12.2.1 `src/Avalonia.Controls/SplitView/SplitView.cs:48`), so a `ContainerQuery`'s setter gives it while the query holds (`src/Avalonia.Base/Styling/ContainerQuery.cs`), and the template's `:overlay` and `:inline` pseudo-classes, which the mode sets (`SplitView.UpdateVisualStateForDisplayMode`, `SplitView.cs:519`, called on its change at `:333`), place the pane over the content or beside it. Found in the lab's Baize, whose pane, set to `Overlay` by a container query at 390 px, lay over the full-width grid on the desktop and stayed inline on the web beside a 90 px content column: the pane's state rules were keyed on the mode at the compile width.*
+*Precedent: `DisplayMode` is a styled property (Avalonia 12.2.1 `src/Avalonia.Controls/SplitView/SplitView.cs:48`), so a `ContainerQuery`'s setter gives it while the query holds (`src/Avalonia.Base/Styling/ContainerQuery.cs`), and the template's `:overlay` and `:inline` pseudo-classes, which the mode sets (`SplitView.UpdateVisualStateForDisplayMode`, `SplitView.cs:519`, called on its change at `:333`), place the pane over the content or beside it. Found in the lab's Baize, whose pane, set to `Overlay` by a container query at 390 px, lay over the full-width grid on the desktop and stayed inline on the web beside a 90 px content column: the pane's state rules were keyed on the mode at the compile width. They are varied under the query's `@container` as any rule a container query changes (LAYOUT-252), the state's rules naming the pane's class of the same state.*
 
 - **Given** a width container holding an open split view with a 200 px pane, `Inline` by a style and `Overlay` by a container query below 500 px
 - **When** Avalonia renders it at 400 and 1000 px and the page is written and laid out in Chromium at both widths

@@ -310,8 +310,15 @@ internal static class TextInputWriters
     /// box, a masked one and a number box's text (TEXT-107), rather than at the browser's twenty characters; its width is
     /// <c>auto</c>, which <c>field-sizing</c> needs and the page's base style's <c>stretch</c> is not, so a field that is not
     /// stretched is as wide as its text and a stretched one still fills its slot (TEXT-237), a width the box's class sets winning.
+    /// A field a container query gives a width of its own in another state only keeps the class in every state (LAYOUT-259).
     /// </summary>
-    private static string? Sized(HtmlContext context, Control field) => double.IsNaN(field.Width) ? Rule(context, "fs", "input.fs{field-sizing:content}input:where(.fs){width:auto}\n") : null;
+    private static string? Sized(HtmlContext context, Control field) =>
+        double.IsNaN(field.Width) || (context.Flags.Framed && context.Flags.Outputs.Elsewhere(field, static text => Variants.QueryOutputs.Classes(text).Contains(SizedClass)))
+            ? Rule(context, SizedClass, "input.fs{field-sizing:content}input:where(.fs){width:auto}\n")
+            : null;
+
+    /// <summary>The class that sizes a field to its text.</summary>
+    public const string SizedClass = "fs";
 
     private static string Rule(HtmlContext context, string name, string css)
     {

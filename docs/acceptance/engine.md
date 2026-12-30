@@ -3177,3 +3177,19 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a page whose second `Run` in a `TextBlock` is bound through an indexer of a text, `Name[0]`, which the plan cannot follow
 - **When** the page is compiled from its XAML file
 - **Then** it is not reusable, its failure names `Run.Text` at the `Run`'s line and column, not the `TextBlock`'s, and every failure it records has a place.
+
+## Self-check streams
+
+### ENGINE-997: The self-check reads a stream at the same instant on both sides
+
+*Precedent: Avalonia's `StreamNode` shows each value its subscription gives for the binding's life (Avalonia 12.2.1 `src/Avalonia.Base/Data/Core/ExpressionNodes/StreamNode.cs`), from the page's mount, while the plan reads a stream as it is subscribed at the time of the render (`StreamReads`), so a value given between the mount and the check made the two differ: batch 10's verify saw the lab's Quorum answered by the engine once, Avalonia writing a later value of a feed that changes every 1.6 s than the plan ("8%"). `BindingExpressionBase.UpdateTarget` subscribes the binding's stream again (`BindingExpression.UpdateTarget` sets each node's source anew), so the check renews the page's stream bindings first and compares like with like.*
+
+- **Given** a model whose observable gives 0 as it is subscribed and the next count every 1.6 s of a fake `TimeProvider`, and a page whose text shows it with `{Binding Feed^, StringFormat='{}{0}%'}`
+- **When** the page is mounted, the clock advanced by 1.7 s, so that Avalonia's binding shows `1%`, and the page compiled
+- **Then** the plan is reusable and writes `0%`, what the stream gives as it is subscribed, as Avalonia's render does.
+
+### ENGINE-998: A stream that gives a value during the self-check has it checked again
+
+- **Given** a model whose hot observable gives every subscriber its current count, advanced every 1.6 s of a fake `TimeProvider`, and whose label's first read after it is armed advances the clock by 1.7 s, and a page whose texts show the count and the label
+- **When** the page is mounted, the model armed and the page compiled, so that the count changes while the plan is checked
+- **Then** the plan is reusable and writes `1`, the count both sides read once the check is made again.

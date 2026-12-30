@@ -510,6 +510,7 @@ The compiler catches what would otherwise show up in production. Each diagnostic
 | `AIOROS014` | A process-wide messenger or service locator |
 | `AIOROS024` | `[Cached]` on a loader that reads the user or the cookies |
 | `AIOROS033` | A list with fields in its items and no identity, warned at build from the page's XAML and again by the warm-up |
+| `AIOROS108` | A container query that changes what CSS cannot vary under `@container` (an attribute, a text, the elements a control writes), at the element's XAML place with the query: the web keeps what the page writes at the compile width. Reported by `aioros build` and the warm-up's log, as `AIOROS010` is |
 | `AIOROS040` | Page state serialized by hand through `a:Web.State`, which `a:Web.Keep` keeps: a named property the element or its style binds, in any binding, or an attached property of the app (a binding set in code-behind is out of the build's sight) |
 | `AIOROS041`, `AIOROS043` | A member in `a:Web.Keep` (or, for `AIOROS041`, in `a:Web.Forget`) that does not exist, or has a type the snapshot cannot hold |
 | `AIOROS044` | State of a page's view-model graph the snapshot cannot hold across posts, at its declaration, unless every page that reaches it names it in `a:Web.Forget` |

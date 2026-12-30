@@ -57,3 +57,80 @@ public sealed class ExitPolls(string? poll, string? pending)
 
     public Task<string> Pending { get; } = pending is null ? new TaskCompletionSource<string>().Task : Task.FromResult(pending);
 }
+
+public sealed class TickingFeed(TimeProvider time)
+{
+    public IObservable<int> Feed { get; } = new Ticks(time);
+
+    private sealed class Ticks(TimeProvider time) : IObservable<int>
+    {
+        public IDisposable Subscribe(IObserver<int> observer)
+        {
+            ArgumentNullException.ThrowIfNull(observer);
+            var count = 0;
+            observer.OnNext(count);
+            return time.CreateTimer(_ => observer.OnNext(++count), null, TimeSpan.FromSeconds(1.6), TimeSpan.FromSeconds(1.6));
+        }
+    }
+}
+
+public sealed class Turnout : IDisposable
+{
+    private readonly Microsoft.Extensions.Time.Testing.FakeTimeProvider _time;
+    private readonly ITimer _ticks;
+    private bool _armed;
+
+    public Turnout(Microsoft.Extensions.Time.Testing.FakeTimeProvider time)
+    {
+        _time = time;
+        _ticks = time.CreateTimer(_ => Count.Next(), null, TimeSpan.FromSeconds(1.6), TimeSpan.FromSeconds(1.6));
+    }
+
+    public HotCount Count { get; } = new();
+
+    public string Label
+    {
+        get
+        {
+            if (_armed)
+            {
+                _armed = false;
+                _time.Advance(TimeSpan.FromSeconds(1.7));
+            }
+
+            return "Turnout";
+        }
+    }
+
+    public void Arm() => _armed = true;
+
+    public void Dispose() => _ticks.Dispose();
+}
+
+public sealed class HotCount : IObservable<int>
+{
+    private readonly List<IObserver<int>> _observers = [];
+    private int _count;
+
+    public void Next()
+    {
+        _count++;
+        foreach (var observer in _observers.ToList())
+        {
+            observer.OnNext(_count);
+        }
+    }
+
+    public IDisposable Subscribe(IObserver<int> observer)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        _observers.Add(observer);
+        observer.OnNext(_count);
+        return new Leaving(this, observer);
+    }
+
+    private sealed class Leaving(HotCount counter, IObserver<int> observer) : IDisposable
+    {
+        public void Dispose() => counter._observers.Remove(observer);
+    }
+}

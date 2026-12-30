@@ -94,6 +94,58 @@ public sealed class PlanBuilder
         return _scopes.Peek().ToImmutable();
     }
 
+    /// <summary>Where the text and nodes added from now on start, for <see cref="Rewrite"/>: the scope, its node count and the literal text pending.</summary>
+    public (int Depth, int Count, int Offset) Mark() => (_scopes.Count, _scopes.Peek().Count, _pending?.Length ?? _literal.Length);
+
+    /// <summary>
+    /// Rewrites the literal text added since <paramref name="mark"/> in the same scope, the text pending included; how many
+    /// literals changed, or -1 when the scope is no longer the one marked.
+    /// </summary>
+    public int Rewrite((int Depth, int Count, int Offset) mark, Func<string, string> rewrite)
+    {
+        ArgumentNullException.ThrowIfNull(rewrite);
+        if (_scopes.Count != mark.Depth)
+        {
+            return -1;
+        }
+
+        var nodes = _scopes.Peek();
+        var changed = 0;
+        for (var index = mark.Count; index < nodes.Count; index++)
+        {
+            if (nodes[index] is LiteralNode literal && Rewritten(literal.Text, index == mark.Count ? mark.Offset : 0, rewrite) is { } text)
+            {
+                nodes[index] = new LiteralNode(text);
+                changed++;
+            }
+        }
+
+        var from = nodes.Count == mark.Count ? mark.Offset : 0;
+        if (_pending is not null && Rewritten(_pending, from, rewrite) is { } pending)
+        {
+            _pending = pending;
+            changed++;
+        }
+        else if (_literal.Length > 0 && Rewritten(_literal.ToString(), from, rewrite) is { } literalText)
+        {
+            _literal.Clear().Append(literalText);
+            changed++;
+        }
+
+        return changed;
+    }
+
+    private static string? Rewritten(string text, int from, Func<string, string> rewrite)
+    {
+        if (from >= text.Length)
+        {
+            return null;
+        }
+
+        var tail = rewrite(text[from..]);
+        return string.Equals(tail, text[from..], StringComparison.Ordinal) ? null : text[..from] + tail;
+    }
+
     private void Flush()
     {
         if (_pending is not null)

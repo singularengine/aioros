@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev">
+  <Border Container.Name="shell" Container.Sizing="Width" Padding="24">
+    <Border.Styles>
+      <ContainerQuery Name="shell" Query="max-width:700">
+        <Style Selector="Border.frame"><Setter Property="Padding" Value="8" /></Style>
+      </ContainerQuery>
+    </Border.Styles>
+    <Border Classes="frame">
+      <a:Outlet PageTransition="{x:Null}" />
+    </Border>
+  </Border>
+</UserControl>

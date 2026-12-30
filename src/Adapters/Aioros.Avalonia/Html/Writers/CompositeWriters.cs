@@ -12,8 +12,7 @@ internal static class CompositeWriters
 {
     public static string PaneCss(string pane, double width, double breakpoint, string background) => PaneCss(pane, CssValues.Px(width), breakpoint, background);
 
-    /// <summary>The pane's rules at a width given as CSS, a split view's custom property its own look sets (NAVIGATION-147).</summary>
-    public static string PaneCss(string pane, string width, double breakpoint, string background) =>
+    private static string PaneCss(string pane, string width, double breakpoint, string background) =>
         $".{pane}{{background:{background};color:inherit;margin:0;border:0;padding:0;flex-direction:column;overflow:auto;width:{width}}}\n" +
         $"@media (min-width:{CssValues.Px(breakpoint)}){{.{pane}{{display:flex;position:sticky;top:0;height:auto;align-self:stretch;max-height:100vh;flex:0 0 {width};inset:auto}}}}\n" +
         $"@media (max-width:{CssValues.Num(breakpoint - 0.02)}px){{.{pane}{{position:fixed;inset:0 auto 0 0;height:100dvh;width:min({width},85vw);transform:translateX(-100%);" +

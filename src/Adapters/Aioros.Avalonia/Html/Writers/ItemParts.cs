@@ -66,7 +66,7 @@ internal static class ItemParts
         && BindingModes.WritesToSource(binding);
 
     /// <summary>The mark of a list whose wrap panel the fit module narrows to its widest line (<see cref="Panels.WrappedTexts.Items"/>).</summary>
-    public static string Shrinks(ItemsControl list) => Panels.WrappedTexts.Items(list, list.ItemsPanelRoot);
+    public static string Shrinks(HtmlContext context, ItemsControl list) => Panels.WrappedTexts.Items(context, list, list.ItemsPanelRoot);
 
     public static string Input(HtmlContext context, bool multiple)
     {

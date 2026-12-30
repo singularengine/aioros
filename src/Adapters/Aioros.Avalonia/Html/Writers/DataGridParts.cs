@@ -97,6 +97,19 @@ internal static class DataGridParts
     /// foreground, font and least height), its texts (the property's name, the key and the count of items) as its template
     /// shows them.
     /// </summary>
+    /// <summary>
+    /// Names each row by its index while a panel around is being written, as a list's item containers are named
+    /// (<see cref="Variants.BrowserFlags.Name"/>): the grid recycles its rows for other items as a trace lays it out at another
+    /// width, so a trace and the final write meet each item's cells under the same name (LAYOUT-261).
+    /// </summary>
+    public static void Name(HtmlContext context, DataGrid grid, List<DataGridRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            context.Flags.Name(grid, row, "r", row.Index);
+        }
+    }
+
     public static Dictionary<DataGridRow, string> Groups(DataGrid grid, List<DataGridRow> rows, int columns)
     {
         var headers = new Dictionary<DataGridRow, string>();

@@ -464,6 +464,52 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
         Assert.DoesNotContain("Earth", html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("AC", "BUTTONS-356")]
+    public async Task AToggleSwitchWithoutAHeaderKeepsItsTrackCenteredOnItsTextsAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="10" Spacing="6" HorizontalAlignment="Left">
+              <Grid ColumnDefinitions="Auto"><ToggleSwitch IsChecked="True" OnContent="In" OffContent="Out" /></Grid>
+              <ToggleSwitch IsChecked="True" OnContent="On shift" OffContent="Off" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = await fixture.CaptureInAsync(Body, new CaptureOptions("light", 300, 120));
+        var shown = desktop.Texts.Select(static text => text.Text).ToHashSet(StringComparer.Ordinal);
+        var web = (await BrowserLayout.TextsAsync(page, 300, 120)).Where(text => shown.Contains(text.Text)).ToList();
+        var shot = await BrowserLayout.ScreenshotAsync(page, 300, 120);
+        var (desktopTracks, webTracks) = (Tracks(desktop.Png, 120), Tracks(shot, 120));
+
+        Assert.Equal(2, desktopTracks.Count);
+        Assert.Equal(desktopTracks.Count, webTracks.Count);
+        Assert.All(desktopTracks.Zip(webTracks), pair => Assert.True(Math.Abs(pair.First.Top - pair.Second.Top) <= 1 && Math.Abs(pair.First.Bottom - pair.Second.Bottom) <= 1, $"desktop {pair.First}, web {pair.Second}"));
+        Assert.Equal(desktop.Texts.Select(static text => text.Text), web.Select(static text => text.Text));
+        Assert.All(desktop.Texts.Zip(web), pair => Assert.True(Math.Abs(pair.First.X - pair.Second.X) <= 2 && Math.Abs(pair.First.Y - pair.Second.Y) <= 2, $"{pair.First} {pair.Second}"));
+    }
+
+    private static List<(int Top, int Bottom)> Tracks(byte[] png, int height)
+    {
+        var tracks = new List<(int Top, int Bottom)>();
+        for (var y = 0; y < height; y++)
+        {
+            var (r, _, b) = Pixels.At(png, 18, y);
+            if (b > 150 && r < 100)
+            {
+                if (tracks.Count > 0 && tracks[^1].Bottom == y - 1)
+                {
+                    tracks[^1] = (tracks[^1].Top, y);
+                }
+                else
+                {
+                    tracks.Add((y, y));
+                }
+            }
+        }
+
+        return tracks;
+    }
+
     private static string Rules(CompiledPage page, string html, int index)
     {
         var classes = Regex.Matches(html, "<label[^>]* class=\"([^\"]+)\"")[index].Groups[1].Value.Split(' ');

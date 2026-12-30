@@ -24,7 +24,11 @@ internal sealed record MarkLook(Size Size, StateLook States, string? Transition,
     /// <summary>The content's color in each combination of the control's states where a style changes it (<c>CheckBox:checked</c> setting <c>Foreground</c>, which the content inherits).</summary>
     public StateLook? Colors { get; init; }
 
-    /// <summary>Whether the template holds the mark at its top, as Fluent's check box and radio button hold theirs in a 32 px row, so a taller control keeps the mark there and centers only its content.</summary>
+    /// <summary>
+    /// Whether the template holds the mark at its top apart from its content, as Fluent's check box and radio button hold
+    /// theirs in a 32 px row, so a taller control keeps the mark there and centers only its content; a top-aligned part
+    /// that also holds content presenters, as a toggle switch's holds its on and off texts, moves with them (BUTTONS-356).
+    /// </summary>
     public bool Topped { get; init; }
 }
 
@@ -92,7 +96,8 @@ internal static class MarkLooks
     }
 
     private static bool Topped(Control mark, TemplatedControl control) =>
-        mark.GetVisualAncestors().TakeWhile(ancestor => ancestor != control).OfType<Layoutable>().Any(static ancestor => ancestor.VerticalAlignment == VerticalAlignment.Top);
+        mark.GetVisualAncestors().TakeWhile(ancestor => ancestor != control).OfType<Layoutable>()
+            .Any(static ancestor => ancestor.VerticalAlignment == VerticalAlignment.Top && !ancestor.GetVisualDescendants().OfType<ContentPresenter>().Any());
 
     private static string? KnobTransition(global::Avalonia.Animation.Transitions moves) =>
         moves.OfType<global::Avalonia.Animation.TransitionBase>().FirstOrDefault(move => move.Property == Canvas.LeftProperty) is { } move

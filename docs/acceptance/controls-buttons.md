@@ -870,3 +870,11 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the on text's top is 31 px below the switch's top, as on the desktop, within 2 px.
 
+### BUTTONS-356: A toggle switch without a header keeps its track centered on its on and off texts
+
+*Precedent: Fluent's `ToggleSwitch` template holds the track and the on and off content presenters in one grid aligned to the top, its rows 6 px, the track's and 6 px, with the presenters spanning all three (Avalonia 12 `Themes.Fluent/Controls/ToggleSwitch.xaml`), so the whole row is held at the top and the texts stay centered on the track; BUTTONS-352 holds only a mark whose top-aligned part leaves the content outside, as `CheckBox.xaml` and `RadioButton.xaml` do. The lab's Muster and Hail showed the track 3 px below its text.*
+
+- **Given** a checked toggle switch with on and off texts and no header, in an auto grid cell and in a vertical stack
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** each track's filled rows are the rows Avalonia fills, within 1 px, so the track stays centered on its on text, and the texts are where Avalonia places them, within 2 px.
+

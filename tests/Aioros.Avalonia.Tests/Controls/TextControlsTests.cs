@@ -804,6 +804,29 @@ public sealed class TextControlsTests(EngineFixture fixture)
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(light.Css, "@keyframes ashm"));
     }
     [Fact]
+    [Trait("AC", "TEXT-239")]
+    public async Task ABoundShimmerKeepsThePagesPlanAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <TextBlock a:Web.Shimmer="{Binding Flag}" Text="Working" />
+              <ContentControl a:Web.Shimmer="{Binding Flag}" Content="{Binding Text}" />
+              <TextBlock Text="Plain" />
+            </StackPanel>
+            """;
+        var planned = await fixture.PlansLikeAvaloniaAsync(Body, Tile.On, Tile.Off);
+
+        static string Classes(string html, string text) => System.Text.RegularExpressions.Regex.Match(html, "class=\"([^\"]*)\"[^>]*>" + text).Groups[1].Value;
+        var on = EngineFixture.Body(planned, Tile.On);
+        var off = EngineFixture.Body(planned, Tile.Off);
+        Assert.Contains("shm", Classes(on, "Working").Split(' '));
+        Assert.Contains("shm", Classes(on, "alpha").Split(' '));
+        Assert.DoesNotContain("shm", Classes(off, "Working").Split(' '));
+        Assert.DoesNotContain("shm", Classes(off, "beta").Split(' '));
+        Assert.DoesNotContain("shm", Classes(on, "Plain").Split(' '));
+    }
+
+    [Fact]
     [Trait("AC", "TEXT-55")]
     public async Task AnUnderlineMovedByItsStrokeOffsetIsWrittenAtTheSameDistanceAsync()
     {

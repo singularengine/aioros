@@ -272,6 +272,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 *Precedent: the shadcn package 4.21.5's `shimmer` utility (`dist/tailwind.css`), CSS Backgrounds 4's `background-clip: text`.*
 
+### TEXT-239: A bound shimmer keeps the page's plan
+
+- **Given** a `TextBlock` and a `ContentControl` whose `a:Web.Shimmer` is bound to the model's flag, and a `TextBlock` that never shimmers
+- **When** the page is compiled for a model whose flag is on and rendered from its plan for that model and for one whose flag is off
+- **Then** the page is reusable, the plan writes what the engine writes for each model, and the bound elements carry the `shm` class only while the flag is on, the plain text never, as a working session's line in the lab's Cpanel shimmers while its agent works and stops when it waits.
+
 ### TEXT-55: An underline moved by its stroke offset is written at the same distance
 
 - **Given** 16 px inlines whose underlines are moved 3 px by their `StrokeOffset` in pixels, one 2 px thick and one 4 px thick, a 16 px `TextBlock` whose own 2 px underline is moved the same, a `TextBlock` struck through, an `Underline` inline left at the font's recommended place, and a `HyperlinkButton` styled with an underline of the font's thickness moved a quarter of its 16 px font by `StrokeOffset` in `FontRenderingEmSize`

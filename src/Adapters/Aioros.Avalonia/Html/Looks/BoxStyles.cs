@@ -44,7 +44,7 @@ internal static class BoxStyles
             style.Append(CultureInfo.InvariantCulture, $"max-width:{bound};");
         }
 
-        style.Append(control.MinHeight > 0 && !SizesOwnHeight(control) && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
+        style.Append(control.MinHeight > 0 && (!SizesOwnHeight(control) || double.IsFinite(control.MaxHeight)) && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
         style.Append(double.IsFinite(control.MaxHeight) && !LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) ? $"max-height:{CssValues.Px(control.MaxHeight)};" : string.Empty);
         Effects(style, control, animated);
         Placement(style, control, parent);
@@ -55,7 +55,8 @@ internal static class BoxStyles
 
     /// <summary>
     /// Whether the control's writer holds its height to its minimum itself, from its parts' looks (a check mark, a field's
-    /// line, a button's frame), so the box leaves <c>MinHeight</c> to it.
+    /// line, a button's frame), so the box leaves <c>MinHeight</c> to it unless a <c>MaxHeight</c> could cap it, which the
+    /// minimum wins over, as in Avalonia's <c>MeasureCore</c>.
     /// </summary>
     private static bool SizesOwnHeight(Control control) =>
         control is Button or SplitButton or ButtonSpinner or CheckBox or RadioButton or ComboBox or TextBox or DatePicker or TimePicker or Slider or GridSplitter or ListBoxItem or TreeViewItem;

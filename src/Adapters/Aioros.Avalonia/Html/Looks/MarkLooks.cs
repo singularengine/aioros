@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
@@ -22,6 +23,9 @@ internal sealed record MarkLook(Size Size, StateLook States, string? Transition,
 {
     /// <summary>The content's color in each combination of the control's states where a style changes it (<c>CheckBox:checked</c> setting <c>Foreground</c>, which the content inherits).</summary>
     public StateLook? Colors { get; init; }
+
+    /// <summary>Whether the template holds the mark at its top, as Fluent's check box and radio button hold theirs in a 32 px row, so a taller control keeps the mark there and centers only its content.</summary>
+    public bool Topped { get; init; }
 }
 
 internal static class MarkLooks
@@ -84,8 +88,11 @@ internal static class MarkLooks
         var colors = presenter is null || !InheritedValues.Own(presenter, ContentPresenter.ForegroundProperty) ? null : StateLooks.Resolve(control, states, () => new Dictionary<string, string>(StringComparer.Ordinal) { ["color"] = CssValues.Brush(presenter.Foreground) ?? "inherit" });
         var rest = colors is { Rules.Count: > 0 } ? colors.Rest["color"] : color;
 
-        return new MarkLook(rect.Size, look, transition, gap, above, margin, line, rest, noOutline, above ? 0 : (2 * rect.Top) + rect.Height) { Colors = colors };
+        return new MarkLook(rect.Size, look, transition, gap, above, margin, line, rest, noOutline, above ? 0 : (2 * rect.Top) + rect.Height) { Colors = colors, Topped = Topped(elements[0], control) };
     }
+
+    private static bool Topped(Control mark, TemplatedControl control) =>
+        mark.GetVisualAncestors().TakeWhile(ancestor => ancestor != control).OfType<Layoutable>().Any(static ancestor => ancestor.VerticalAlignment == VerticalAlignment.Top);
 
     private static string? KnobTransition(global::Avalonia.Animation.Transitions moves) =>
         moves.OfType<global::Avalonia.Animation.TransitionBase>().FirstOrDefault(move => move.Property == Canvas.LeftProperty) is { } move
@@ -274,8 +281,15 @@ internal static class MarkLooks
             : string.Empty;
 
     /// <summary>The CSS of the input that draws the mark: its size and its look at rest.</summary>
+    private static string Margin(MarkLook look) => look switch
+    {
+        { Topped: true, Above: false, Height: > 0 } => $"{CssValues.Px((look.Height - look.Size.Height) / 2)} 0 0 0;align-self:flex-start",
+        { Margin: var margin } when margin == default => "0",
+        _ => $"{CssValues.Px(look.Margin.Top)} 0 {CssValues.Px(look.Margin.Bottom)} 0",
+    };
+
     public static string InputCss(MarkLook look) =>
-        $"appearance:none;-webkit-appearance:none;display:inline-block;box-sizing:border-box;margin:{(look.Margin == default ? "0" : $"{CssValues.Px(look.Margin.Top)} 0 {CssValues.Px(look.Margin.Bottom)} 0")};flex:0 0 auto;width:{CssValues.Px(look.Size.Width)};height:{CssValues.Px(look.Size.Height)};border-style:solid;background-repeat:no-repeat;background-origin:border-box;cursor:inherit;"
+        $"appearance:none;-webkit-appearance:none;display:inline-block;box-sizing:border-box;margin:{Margin(look)};flex:0 0 auto;width:{CssValues.Px(look.Size.Width)};height:{CssValues.Px(look.Size.Height)};border-style:solid;background-repeat:no-repeat;background-origin:border-box;cursor:inherit;"
         + string.Concat(look.States.Rest.Select(entry => $"{entry.Key}:{entry.Value};"))
         + (look.Transition is null ? string.Empty : $"transition:{look.Transition};")
         + (look.NoOutline ? "outline:none;" : string.Empty);

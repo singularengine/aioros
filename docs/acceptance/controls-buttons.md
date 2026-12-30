@@ -835,3 +835,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** a button a style sets `Focusable="False"` on, beside one that keeps its default
 - **When** the page is written
 - **Then** the first button is written `tabindex="-1"` and the second with no `tabindex`.
+
+## Conformance matrix
+
+### BUTTONS-352: A check box or radio button taller than its mark's row keeps its mark at the top
+
+*Precedent: Fluent's `CheckBox` and `RadioButton` templates hold the mark in a 32 px tall grid aligned to the top, and center only the content presenter (Avalonia 12 `Themes.Fluent/Controls/CheckBox.xaml`, `RadioButton.xaml`); the web centered the mark with the content.*
+
+- **Given** a check box with a long label 150 px wide in a vertical stack, and a radio button with a `MinHeight` of 70 in an auto grid cell
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the mark sits 6 px from the control's top as on the desktop, so the color inside the control's left edge at its middle is the desktop's, and the boxes and texts are where Avalonia places them, within 2 px.
+

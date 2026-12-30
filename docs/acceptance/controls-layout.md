@@ -744,6 +744,9 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** an items control whose item template is a panel holding a border and a button whose class `cta` the item binds (`Classes.cta="{Binding On}"`), which a style `Button.cta` gives `RenderTransform`, the first item's class on and the second's off (Neon's featured plan)
 - **When** the page is compiled for one model and rendered for another
 - **Then** the plan is reusable, the same HTML as a page compiled with each model, and the border is lifted in every item: a style a bound class would apply counts for every item, whichever value its model gives.
+- **Given** an items control whose item template is a grid of a border and a text, the border holding a `Panel` whose class `live` the item binds (`Classes.live="{Binding On}"`) and, in it, an `Ellipse.ping` that `Panel > Ellipse.ping` hides and `Panel.live > Ellipse.ping` shows and scales with key frames, the first item's class on and the second's off (Cpanel's session dots)
+- **When** the page is compiled for one model and rendered for another
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and the grid's children are lifted (`z-index:0`) in every item: an element a style a bound class would apply shows counts as shown for every item, whichever value its model gives.
 
 ### LAYOUT-116: A header stacked below its breakpoint only grows taller
 

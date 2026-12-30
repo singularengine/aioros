@@ -281,6 +281,14 @@ internal static partial class MotionStyles
     public static bool Transforms(Control control) =>
         Nested(Flatten(Sources(control)).OfType<Style>()).Any(style => Moves(style) && style.Selector?.ToString() is { } selector && SelectorText.Matches(States().Replace(selector, string.Empty), control, bound: true));
 
+    /// <summary>
+    /// Whether one of the app's styles shows the control in any of its states, or would with a class the model binds on it,
+    /// so a control that another style hides lifts its siblings as a shown one does, the same for every item of a list.
+    /// </summary>
+    public static bool Shows(Control control) =>
+        Nested(Flatten(Sources(control)).OfType<Style>()).Any(style => style.Setters.OfType<Setter>().Any(static setter => setter.Property == Visual.IsVisibleProperty && setter.Value is true)
+            && style.Selector?.ToString() is { } selector && SelectorText.Matches(States().Replace(selector, string.Empty), control, bound: true));
+
     private static bool Moves(Style style) =>
         style.Setters.OfType<Setter>().Any(setter => setter.Property == Visual.RenderTransformProperty)
         || style.Animations.OfType<Animation>().SelectMany(animation => animation.Children).SelectMany(frame => frame.Setters.OfType<Setter>())

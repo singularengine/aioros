@@ -387,7 +387,13 @@ internal static class BoxStyles
                 .Concat(Application.Current?.DataTemplates ?? [])).OfType<DataTemplate>();
 
     private static bool Raised(Control held, bool inItem) =>
-        held.IsVisible && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
+        Shown(held) && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
+
+    /// <summary>
+    /// Whether the control shows, or would in another of its states: one that a style hides, and another style would show
+    /// with a class the model binds (a session's dot that pings only while it is live), counts as shown for every item.
+    /// </summary>
+    private static bool Shown(Control held) => held.IsVisible || MotionStyles.Shows(held);
 
     private static bool Set(Control held, AvaloniaProperty property) => held.GetDiagnostic(property).Priority is not BindingPriority.StyleTrigger and not BindingPriority.Animation;
 

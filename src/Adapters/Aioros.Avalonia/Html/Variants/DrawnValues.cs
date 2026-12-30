@@ -20,9 +20,12 @@ namespace Aioros.Avalonia.Html.Variants;
 /// </summary>
 internal static class DrawnValues
 {
-    /// <summary>The control's bound properties of its own type, which its drawing may read, or none.</summary>
+    /// <summary>
+    /// The control's bound properties of its own type, which its drawing may read, or none; none for a control a slot
+    /// writer writes on the web (a chart), whose writer draws each render's values (<see cref="Templating.WrittenSlots"/>).
+    /// </summary>
     public static ImmutableArray<AvaloniaProperty> Next(Control control, HashSet<(Control, AvaloniaProperty)> expanding) =>
-        Drawings.IsSelfDrawn(control) && !expanding.Any(entry => ReferenceEquals(entry.Item1, control))
+        Drawings.IsSelfDrawn(control) && !Templating.WrittenSlots.Handles(control) && !expanding.Any(entry => ReferenceEquals(entry.Item1, control))
             ? [.. AvaloniaPropertyRegistry.Instance.GetRegistered(control).Where(property => LibraryValues.FromLibrary(property) && LocalBindings.IsBound(control, property))]
             : [];
 

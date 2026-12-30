@@ -32,6 +32,11 @@ public sealed partial class SlotWriterTests(EngineFixture fixture)
 
         Assert.Contains(planned.Plan.Body, node => node is WriterNode);
         Assert.Matches("<div role=\"img\" aria-label=\"Sales\" class=\"[^\"]+\"><svg data-a=\"fill=#123\"><rect height=\"7\"/><rect height=\"8\"/></svg></div>", EngineFixture.Body(planned, new Barred([new Bar(7), new Bar(8)])));
+
+        var drawn = await fixture.PlansLikeAvaloniaAsync("""<m:DrawnBars Points="{Binding Bars}" HorizontalAlignment="Left" />""", new Barred([new Bar(1), new Bar(2)]), new Barred([new Bar(5)]));
+
+        Assert.Contains(drawn.Plan.Body, node => node is WriterNode);
+        Assert.Contains("<svg data-a=\"fill=#123\"><rect height=\"7\"/></svg>", EngineFixture.Body(drawn, new Barred([new Bar(7)])), StringComparison.Ordinal);
     }
 
     [Fact]

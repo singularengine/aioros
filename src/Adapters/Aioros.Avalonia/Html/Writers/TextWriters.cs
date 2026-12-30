@@ -154,7 +154,7 @@ internal static class TextWriters
     /// every text whose height is not set or capped, so its look is the same whatever text the model gives it.
     /// </summary>
     private static string Unwritten(TextBlock text) =>
-        double.IsNaN(text.Height) && double.IsPositiveInfinity(text.MaxHeight)
+        double.IsNaN(text.Height) && double.IsPositiveInfinity(text.MaxHeight) && text.MinHeight == 0
             ? text.Padding.Top + text.Padding.Bottom is var padding and > 0 ? $"min-height:calc(1lh + {CssValues.Px(padding)});" : "min-height:1lh;"
             : string.Empty;
 

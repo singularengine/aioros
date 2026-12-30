@@ -1383,3 +1383,47 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **When** the page is written and laid out in Chromium at 400 by 300 beside Avalonia's render
 - **Then** the docked text sits where Avalonia places it, at the window's bottom, within 2 px, the inner viewer is the page's only element that scrolls (`overflow-y:auto`, its scroll height above its client height), and the document does not scroll.
 
+## Conformance matrix
+
+What the generated per-control comparison found in the box of a control (`tests/Aioros.Avalonia.Tests/Conformance`, [conformance](conformance.md)); each test is one of its cases.
+
+### LAYOUT-270: Any control's minimum height holds its box
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` clamps every control's desired size between its `MinHeight` and `MaxHeight`; the web wrote `min-height` only from the writers of a few controls, and a text's own one-line floor replaced it.*
+
+- **Given** a text with a `MinHeight` of 70 in an auto grid cell
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the text's box is 70 px tall on both, within 2 px.
+
+### LAYOUT-271: Bound size limits hold the box as the model gives them
+
+*Precedent: a bound `Width` and `Height` are inline slots the plan fills (`BoundStyles.Slots`); a bound `MinWidth`, `MaxWidth`, `MinHeight` or `MaxHeight` had none, and the class kept the value of the render it was compiled from or nothing.*
+
+- **Given** a button in a vertical stack whose `MaxHeight` of 24 is bound, and a border in a left-aligned stack whose `MinHeight` of 70 is bound
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the button is 24 px tall and the border 70 px, as on the desktop, within 2 px.
+
+### LAYOUT-272: A panel's minimum width wins over its width
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` takes the larger of `MinWidth` and the clamped `Width`, as CSS 2's `min-width` wins over `width` (CSS 2.1 §10.4); the panels' layouts wrote `min-width:0` after the box, which dropped the control's own.*
+
+- **Given** a grid with a `Width` of 150 and a `MinWidth` of 260 from a style, in a vertical stack
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the grid is 260 px wide and centered as on the desktop, within 2 px.
+
+### LAYOUT-273: A stretched control held below its row by its maximum height is centered in it
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` centers a stretched control its size limits keep smaller than its slot, as LAYOUT-206 does in a grid cell; in a horizontal stack the web left it at the row's top.*
+
+- **Given** a long text with a `MaxHeight` of 24 from a theme, in a horizontal stack 120 px tall
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the text is 24 px tall and 48 px from the stack's top on both, within 2 px.
+
+### LAYOUT-274: A decorator's padding insets its child
+
+*Precedent: Avalonia's `Decorator.MeasureOverride` and `ArrangeOverride` deflate the child's slot by `Padding`; the web wrote a decorator with only a padding as its child alone and dropped the padding.*
+
+- **Given** a decorator with a `Padding` of 14,6 around a long text, from a theme in a grid cell and from a style in a vertical stack
+- **When** the page is written and laid out in Chromium at 1600 px beside Avalonia's render
+- **Then** the decorator's box and the text's sit where Avalonia places them, the text 14 px from the left and 6 px from the top, within 2 px.
+

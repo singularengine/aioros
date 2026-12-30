@@ -91,15 +91,18 @@ internal static class CanvasWriters
             if (context.Plan.Planning && context.Plan.BoundFlag(shape, Visual.IsVisibleProperty) is { } visible)
             {
                 context.Plan.Begin(context.Plan.Scope);
+                context.Plan.Mark = context.Plan.Design ? DesignMarks.Of(shape) : null;
                 WriteShape(context, shape, paints, area);
                 context.Plan.Add(new ConditionNode(visible.Getter, context.Plan.End()) { Source = visible.Spec });
             }
             else if (!hidden.Contains(shape))
             {
+                context.Plan.Mark = context.Plan.Design ? DesignMarks.Of(shape) : null;
                 WriteShape(context, shape, paints, area);
             }
         }
 
+        context.Plan.Mark = null;
         paints.Write(context.Plan);
         context.Plan.Literal("</svg>");
     }

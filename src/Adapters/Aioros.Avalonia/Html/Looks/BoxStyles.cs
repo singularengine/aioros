@@ -33,17 +33,18 @@ internal static class BoxStyles
             style.Append(Spans(control, parent) is { } slot ? $"width:{slot};" : string.Empty);
         }
 
-        if (control.MinWidth > 0)
+        if (control.MinWidth > 0 && !LocalBindings.IsBound(control, Layoutable.MinWidthProperty))
         {
             style.Append(CultureInfo.InvariantCulture, $"min-width:{CssValues.Px(control.MinWidth)};");
             style.Append(BoxOverhangs.Overhang(control, parent));
         }
 
-        if (Bounded(control, parent) is { } bound)
+        if (!LocalBindings.IsBound(control, Layoutable.MaxWidthProperty) && Bounded(control, parent) is { } bound)
         {
             style.Append(CultureInfo.InvariantCulture, $"max-width:{bound};");
         }
 
+        style.Append(control.MinHeight > 0 && !SizesOwnHeight(control) && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? $"min-height:{CssValues.Px(control.MinHeight)};" : string.Empty);
         style.Append(double.IsFinite(control.MaxHeight) && !LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) ? $"max-height:{CssValues.Px(control.MaxHeight)};" : string.Empty);
         Effects(style, control, animated);
         Placement(style, control, parent);
@@ -51,6 +52,13 @@ internal static class BoxStyles
         style.Append(Variants.ContainerQueries.Box(control));
         return style;
     }
+
+    /// <summary>
+    /// Whether the control's writer holds its height to its minimum itself, from its parts' looks (a check mark, a field's
+    /// line, a button's frame), so the box leaves <c>MinHeight</c> to it.
+    /// </summary>
+    private static bool SizesOwnHeight(Control control) =>
+        control is Button or SplitButton or ButtonSpinner or CheckBox or RadioButton or ComboBox or TextBox or DatePicker or TimePicker or Slider or GridSplitter or ListBoxItem or TreeViewItem;
 
     /// <summary>
     /// The control's whole box in its parent, for the element that holds the control and what Avalonia draws inside it
@@ -583,10 +591,7 @@ internal static class BoxStyles
 
     private static void InRow(StringBuilder style, Control control, ParentKind parent)
     {
-        if (SelfAlignment.Vertical(control) is { } align)
-        {
-            style.Append(CultureInfo.InvariantCulture, $"align-self:{align};");
-        }
+        style.Append(SelfAlignment.Vertical(control) is { } align ? $"align-self:{align};" : SelfAlignment.Capped(control));
 
         if (parent == ParentKind.Row && control is global::Avalonia.Controls.Presenters.ContentPresenter { Child: Control { Width: not double.NaN } })
         {

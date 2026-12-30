@@ -37,7 +37,7 @@ internal static class ControlStates
             ? Names(control).Select(name => Find(control, name)).OfType<AvaloniaProperty>().Where(static property => Parses(property.PropertyType))
             : [];
 
-    /// <summary>The travelling properties of the keyed list items under a control, each with its number inside its own item.</summary>
+    /// <summary>The travelling properties of the keyed list items under a control, each with its number inside its own item (<see cref="Html.Templating.ItemIdentity.ItemOf"/>).</summary>
     private static List<(Control Control, AvaloniaProperty Property, int Number)> Keyed(Control root)
     {
         var numbers = new Dictionary<Control, int>();
@@ -234,9 +234,9 @@ internal static class ControlStates
 
     private static string? TypeName(Type type) => TypeNames.GetValueOrDefault(type);
 
-    /// <summary>A keyed item's travelling property's input name: its number in the item and the item's key.</summary>
+    /// <summary>A keyed item's travelling property's input name: its number in the item, the item's key and its place in it.</summary>
     private static string Name(Control control, int number) =>
-        Prefix + number.ToString(CultureInfo.InvariantCulture) + ItemKeys.Suffix(Html.Templating.ItemIdentity.Around(control));
+        Prefix + number.ToString(CultureInfo.InvariantCulture) + ItemKeys.Suffix(Html.Templating.ItemIdentity.Around(control), Html.Templating.ItemIdentity.Place(control));
 
     /// <summary>Whether the post names a travelling state of a list item that does not stand where the page wrote it.</summary>
     public static bool Stale(Control root, IReadOnlyDictionary<string, string> form)

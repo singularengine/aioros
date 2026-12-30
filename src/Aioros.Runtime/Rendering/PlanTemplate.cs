@@ -164,6 +164,7 @@ public static class PlanDynamics
     {
         var json = walker.Json;
         var outerKey = output.ItemKey;
+        var outerPlace = output.ItemPlace;
         var mark = repeat.Listed ? output.EnterList() : default;
         json.WriteStartArray();
         switch (repeat.Get(scope.Current))
@@ -172,7 +173,7 @@ public static class PlanDynamics
                 var around = scope.Around();
                 for (var index = 0; index < list.Count; index++)
                 {
-                    repeat.Enter(ref output, outerKey, list[index]);
+                    repeat.Enter(ref output, outerKey, list[index], outerPlace, index);
                     json.WriteStartArray();
                     Walk(walker, ref output, repeat.Body, around.Item(scope, list[index]));
                     json.WriteEndArray();
@@ -180,9 +181,10 @@ public static class PlanDynamics
 
                 break;
             case IEnumerable items and not IList:
+                var at = 0;
                 foreach (var item in items)
                 {
-                    repeat.Enter(ref output, outerKey, item);
+                    repeat.Enter(ref output, outerKey, item, outerPlace, at++);
                     json.WriteStartArray();
                     Walk(walker, ref output, repeat.Body, scope.With(item));
                     json.WriteEndArray();
@@ -192,6 +194,7 @@ public static class PlanDynamics
         }
 
         output.ItemKey = outerKey;
+        output.ItemPlace = outerPlace;
         if (repeat.Listed)
         {
             output.LeaveList(mark);

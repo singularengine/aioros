@@ -101,7 +101,7 @@ public static class PlanStates
         var suffix = name[(2 + bare.Length)..];
         var modal = name[1] == 'm';
         return int.TryParse(bare, NumberStyles.None, CultureInfo.InvariantCulture, out var index)
-            ? log.States.FirstOrDefault(state => state.Index == index && state.Modal == modal && ItemKeys.Suffix(state.ItemKey) == suffix)
+            ? log.States.FirstOrDefault(state => state.Index == index && state.Modal == modal && state.Suffix == suffix)
             : null;
     }
 }

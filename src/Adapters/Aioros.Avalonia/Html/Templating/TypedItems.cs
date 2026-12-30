@@ -67,6 +67,6 @@ internal static class TypedItems
             cases.Add(new TypeCase(type, write(learned)));
         }
 
-        plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), [new TypeSwitchNode(cases.ToImmutable())]) { Source = SlotSpec.Bound(path) }, ItemIdentity.Path(items, null)));
+        plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), [new TypeSwitchNode(cases.ToImmutable())]) { Source = SlotSpec.Bound(path) }, ItemIdentity.Path(items, null), items));
     }
 }

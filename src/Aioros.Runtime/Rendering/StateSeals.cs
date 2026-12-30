@@ -122,6 +122,6 @@ public sealed record StateValueNode(string Name, ImmutableArray<IPlanNode> Body)
         var scratch = new System.Buffers.ArrayBufferWriter<byte>();
         var inner = new HtmlOutput(scratch);
         PlanValues.WriteAll(ref inner, Body.AsSpan(), scope);
-        output.WriteText(StateSeals.Sealed(Name + ItemKeys.Suffix(output.ItemKey), StateSeals.Decoded(System.Text.Encoding.UTF8.GetString(scratch.WrittenSpan))));
+        output.WriteText(StateSeals.Sealed(Name + ItemKeys.Suffix(output.ItemKey, output.ItemPlace), StateSeals.Decoded(System.Text.Encoding.UTF8.GetString(scratch.WrittenSpan))));
     }
 }

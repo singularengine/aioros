@@ -18,6 +18,9 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
 
     /// <summary>The key of the list item being written, carried by the names of its fields; none outside a keyed list.</summary>
     public UInt128? ItemKey { get; set; }
+
+    /// <summary>The place in its keyed item of the item of a list without identity being written (<c>.2</c>), which a state's name carries after the key.</summary>
+    public string? ItemPlace { get; set; }
     private Dictionary<string, (int Id, UInt128? ItemKey)>? _keyed;
     private uint _shape = ItemKeys.Basis;
     private bool _listSeen;
@@ -208,7 +211,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     }
 
     /// <summary>Records a travelling state's index, its binding and its scope for a post to restore (<see cref="StateNode"/>).</summary>
-    public readonly void RecordState(int index, SlotSpec field, object? scope, bool modal = false) => fields?.State(index, field, scope, ItemKey, modal);
+    public readonly void RecordState(int index, SlotSpec field, object? scope, bool modal = false) => fields?.State(index, field, scope, ItemKey, modal, ItemPlace);
 
     /// <summary>Starts a bound list, whose items count in the region's shape when they write a field or a button.</summary>
     public ListMark EnterList()

@@ -41,11 +41,11 @@ internal static class ItemIdentity
         };
     }
 
-    /// <summary>The repeat as a bound list of the page, with this identity.</summary>
-    public static RepeatNode Keyed(PlanRecorder plan, RepeatNode repeat, string? path)
+    /// <summary>The repeat as a bound list of the page, with this identity; the items of a list without one name their states by their index (<see cref="Place"/>).</summary>
+    public static RepeatNode Keyed(PlanRecorder plan, RepeatNode repeat, string? path, ItemsControl? list = null)
     {
         Warn(plan, path, repeat.Source?.Path, repeat.Body);
-        return repeat with { Listed = true, ItemKey = Spec(path), ItemKeyGetter = Getter(path) };
+        return repeat with { Listed = true, ItemKey = Spec(path), ItemKeyGetter = Getter(path), Placed = path is null && list is not null && Lists(list) && !IsContainer(list) };
     }
 
     /// <summary>The tree as a bound list of the page, with this identity.</summary>
@@ -94,6 +94,8 @@ internal static class ItemIdentity
     private static bool Nested(PlanRecorder plan, ItemsControl items) =>
         items.GetVisualParent() is Panel panel && panel.GetVisualParent() is ItemsPresenter { TemplatedParent: ItemsControl outer } && ListPlans.Applies(plan, outer);
 
+    private static bool IsContainer(ItemsControl items) => items.GetVisualParent() is Panel panel && panel.GetVisualParent() is ItemsPresenter { TemplatedParent: ItemsControl };
+
     /// <summary>The key of the keyed list items a control stands in, outermost first, or null outside any.</summary>
     public static UInt128? Around(Control control)
     {
@@ -107,14 +109,65 @@ internal static class ItemIdentity
         return key;
     }
 
-    /// <summary>The keyed list item a control stands in, its innermost one, or null outside any.</summary>
-    public static Control? ItemOf(Control control) => control.GetVisualAncestors().Prepend(control).OfType<Control>().FirstOrDefault(container => Item(container) is not null);
+    /// <summary>
+    /// The list item whose travelling states a control's belong to, or null outside any keyed one: its innermost keyed item,
+    /// or the innermost item of a list without identity inside it, whose index names them (<see cref="Place"/>).
+    /// </summary>
+    public static Control? ItemOf(Control control)
+    {
+        Control? placed = null;
+        foreach (var container in control.GetVisualAncestors().Prepend(control).OfType<Control>())
+        {
+            if (Item(container) is not null)
+            {
+                return placed ?? container;
+            }
+
+            placed ??= Index(container) is null ? null : container;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The place of a control in its innermost keyed list item: the index of each item of a list without identity between
+    /// them, outermost first (<c>.0.2</c>), as ASP.NET MVC names a nested collection's fields (<c>Items[0].Parts[2]</c>);
+    /// none outside a keyed item or directly in one.
+    /// </summary>
+    public static string? Place(Control control)
+    {
+        List<int>? indexes = null;
+        foreach (var container in control.GetVisualAncestors().Prepend(control).OfType<Control>())
+        {
+            if (Item(container) is not null)
+            {
+                return indexes is null ? null : string.Concat(Enumerable.Reverse(indexes).Select(static index => ItemKeys.Placed(null, index)));
+            }
+
+            if (Index(container) is { } index)
+            {
+                (indexes ??= []).Add(index);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The index of an item of a bound list without identity that is no hierarchy's (<see cref="RepeatNode.Placed"/>), or null for any other control.</summary>
+    public static int? Index(Control container) =>
+        container.GetVisualParent() is Panel panel && panel.GetVisualParent() is ItemsPresenter { TemplatedParent: ItemsControl items } && Lists(items) && !IsContainer(items)
+        && !Hierarchies.Applies(container) && Getter(Path(items, container.DataContext)) is null && items.IndexFromContainer(container) is var index and >= 0
+            ? index
+            : null;
 
     private static (ValueGetter Key, object? Item)? Item(Control container) =>
-        container.GetVisualParent() is Panel panel && panel.GetVisualParent() is ItemsPresenter { TemplatedParent: ItemsControl items } && items is not (SelectingItemsControl or TreeView or TreeViewItem or MenuBase or MenuItem)
-        && LocalBindings.IsBound(items, ItemsControl.ItemsSourceProperty) && Getter(Path(items, container.DataContext)) is { } key
+        container.GetVisualParent() is Panel panel && panel.GetVisualParent() is ItemsPresenter { TemplatedParent: ItemsControl items } && Lists(items)
+        && Getter(Path(items, container.DataContext)) is { } key
             ? (key, container.DataContext)
             : null;
+
+    private static bool Lists(ItemsControl items) =>
+        items is not (SelectingItemsControl or TreeView or TreeViewItem or MenuBase or MenuItem) && LocalBindings.IsBound(items, ItemsControl.ItemsSourceProperty);
 
     /// <summary>What reads an identity by its path, or null without one.</summary>
     public static ValueGetter? Getter(string? path) => path is null ? null : path.Length == 0 ? static item => item : PropertyPaths.Getter(path);

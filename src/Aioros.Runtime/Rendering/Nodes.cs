@@ -93,6 +93,9 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
     /// <summary>Whether this is a bound list of the page, whose items count in its region's shape.</summary>
     public bool Listed { get; init; }
 
+    /// <summary>Whether its items, having no identity, name the states written in them by their index in the keyed item around the list (<see cref="HtmlOutput.ItemPlace"/>).</summary>
+    public bool Placed { get; init; }
+
     /// <summary>Whether the list virtualizes its items, so a long one writes the window of them <see cref="ListWindows"/> gives.</summary>
     public bool Windowed { get; init; }
 
@@ -131,17 +134,18 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
         var outerKey = output.ItemKey;
+        var outerPlace = output.ItemPlace;
         var mark = Listed ? output.EnterList() : default;
         switch (Get(scope.Current))
         {
             case IEnumerable windowed when Windowed:
-                WriteWindow(ref output, scope, outerKey, ListWindows.Listed(windowed));
+                WriteWindow(ref output, scope, outerKey, outerPlace, ListWindows.Listed(windowed));
                 break;
             case IList list when list.Count > 0:
                 var around = scope.Around();
                 for (var index = 0; index < list.Count; index++)
                 {
-                    Enter(ref output, outerKey, list[index]);
+                    Enter(ref output, outerKey, list[index], outerPlace, index);
                     PlanValues.WriteAll(ref output, BodyAt(index, list.Count).AsSpan(), around.Item(scope, list[index]));
                 }
 
@@ -151,14 +155,16 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
                 var at = 0;
                 foreach (var item in all ?? items)
                 {
-                    Enter(ref output, outerKey, item);
-                    PlanValues.WriteAll(ref output, (all is null ? Body : BodyAt(at++, all.Count)).AsSpan(), scope.With(item));
+                    Enter(ref output, outerKey, item, outerPlace, at);
+                    PlanValues.WriteAll(ref output, (all is null ? Body : BodyAt(at, all.Count)).AsSpan(), scope.With(item));
+                    at++;
                 }
 
                 break;
         }
 
         output.ItemKey = outerKey;
+        output.ItemPlace = outerPlace;
         if (Listed)
         {
             output.LeaveList(mark);
@@ -166,13 +172,13 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
     }
 
     /// <summary>Writes the window of a virtualizing list's items and what follows them (<see cref="ListWindows"/>).</summary>
-    private void WriteWindow(ref HtmlOutput output, RenderScope scope, UInt128? outerKey, IList list)
+    private void WriteWindow(ref HtmlOutput output, RenderScope scope, UInt128? outerKey, string? outerPlace, IList list)
     {
         var around = scope.Around();
         var written = ListWindows.Written(list.Count);
         for (var index = 0; index < written; index++)
         {
-            Enter(ref output, outerKey, list[index]);
+            Enter(ref output, outerKey, list[index], outerPlace, index);
             PlanValues.WriteAll(ref output, BodyAt(index, list.Count).AsSpan(), around.Item(scope, list[index]));
         }
 
@@ -180,9 +186,10 @@ public sealed record RepeatNode(ValueGetter Get, ImmutableArray<IPlanNode> Body)
     }
 
     /// <summary>Starts an item: its key for the names written in it, and its place in the region's shape.</summary>
-    public void Enter(ref HtmlOutput output, UInt128? outerKey, object? item)
+    public void Enter(ref HtmlOutput output, UInt128? outerKey, object? item, string? outerPlace, int index)
     {
         output.ItemKey = KeyOf(outerKey, item);
+        output.ItemPlace = ItemKeyGetter is not null ? null : Placed && outerKey is not null ? ItemKeys.Placed(outerPlace, index) : outerPlace;
         if (Listed)
         {
             output.ListItem(ItemKeyGetter is null ? null : output.ItemKey);
@@ -195,7 +202,7 @@ public sealed record ItemKeySuffixNode : IPlanNode
 {
     public static ItemKeySuffixNode Instance { get; } = new();
 
-    public void Write(ref HtmlOutput output, RenderScope scope) => output.WriteRaw(ItemKeys.Suffix(output.ItemKey));
+    public void Write(ref HtmlOutput output, RenderScope scope) => output.WriteRaw(ItemKeys.Suffix(output.ItemKey, output.ItemPlace));
 }
 
 /// <summary>Writes the mark of its region's lists: as the render finds it on a plan, or as the engine worked it out while it wrote.</summary>
@@ -215,9 +222,9 @@ public sealed record ShapeNode(string? Mark = null) : IPlanNode
 }
 
 /// <summary>Sets the key the fields written after it carry: what the engine writes around each list item, whose key it knows as it writes.</summary>
-public sealed record ItemKeyNode(UInt128? Key) : IPlanNode
+public sealed record ItemKeyNode(UInt128? Key, string? Place = null) : IPlanNode
 {
-    public void Write(ref HtmlOutput output, RenderScope scope) => output.ItemKey = Key;
+    public void Write(ref HtmlOutput output, RenderScope scope) => (output.ItemKey, output.ItemPlace) = (Key, Place);
 }
 
 /// <summary>

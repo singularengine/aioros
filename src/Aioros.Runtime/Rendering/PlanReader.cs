@@ -161,6 +161,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
             ItemKeyGetter = Spec(element, "k") is { } key ? resolver.Getter(key) : null,
             Listed = Listed(element),
             Windowed = Windowed(element),
+            Placed = element.TryGetProperty("pl", out var placed) && placed.GetBoolean(),
             Positions = element.TryGetProperty("ps", out var positions)
                 ? [.. positions.EnumerateArray().Select(body => body.ValueKind == JsonValueKind.Null ? default : Nodes(body))]
                 : [],

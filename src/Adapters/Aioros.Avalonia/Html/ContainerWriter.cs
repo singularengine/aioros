@@ -200,13 +200,14 @@ internal sealed class ContainerWriter(HtmlContext context)
         }
     }
 
-    /// <summary>The engine's items of a bound list: each with its key, counted in the region's shape, and its travelling states.</summary>
+    /// <summary>The engine's items of a bound list: each with its key, or its index in the keyed item around it, counted in the region's shape, and its travelling states.</summary>
     private void WriteBoundItems(List<global::Avalonia.Visual> children, ParentKind kind, bool listed, ListedPanel list)
     {
-        var outer = context.Fields.ItemKey;
+        var (outer, place) = (context.Fields.ItemKey, context.Fields.ItemPlace);
         var mark = context.Fields.EnterList();
         foreach (var child in children)
         {
+            context.Fields.ItemPlace = list.Key is not null ? null : outer is not null && child is Control container && ItemIdentity.Index(container) is { } index ? ItemKeys.Placed(place, index) : place;
             context.EnterListItem(outer, list.Key, (child as Control)?.DataContext);
             WriteChild(child, kind, listed);
             if (child is Control written)
@@ -215,6 +216,7 @@ internal sealed class ContainerWriter(HtmlContext context)
             }
         }
 
+        context.Fields.ItemPlace = place;
         context.EnterItem(outer);
         context.Fields.LeaveList(mark);
     }

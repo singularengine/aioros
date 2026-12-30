@@ -9,7 +9,9 @@ namespace Aioros.Runtime.Rendering;
 /// <summary>
 /// The key of a list item in the names a page writes: the field's token, a <c>~</c> and 24 hexadecimal digits, 96 bits of SHA-256,
 /// of the item's key (<c>f1~1a2b3c4d5e6f708192a3b4c5</c>), so a post says which item it is for and is refused when another item now stands
-/// there (React's <c>key</c>, LiveView's stream ids). A nested list's key extends its outer item's.
+/// there (React's <c>key</c>, LiveView's stream ids). A nested list's key extends its outer item's; an item of a nested list
+/// without identity adds its index to a state's name (<c>_s0~1a2b3c4d5e6f708192a3b4c5.2</c>), as ASP.NET MVC names a nested
+/// collection's fields (<c>Items[2].Name</c>).
 /// </summary>
 public static class ItemKeys
 {
@@ -87,10 +89,38 @@ public static class ItemKeys
     /// <summary>What a name carries after its token for this key: nothing without one.</summary>
     public static string Suffix(UInt128? key) => key is { } value ? Mark + value.ToString("x24", CultureInfo.InvariantCulture) : string.Empty;
 
-    /// <summary>Whether a posted token ends in an item's key.</summary>
-    public static bool Keyed(ReadOnlySpan<char> token) =>
-        token.Length > Digits && token[^(Digits + 1)] == Mark && token[^Digits..].IndexOfAnyExcept(HexDigits) < 0;
+    /// <summary>What a state's name carries after its number: its item's key and its place in that item, nothing without a key.</summary>
+    public static string Suffix(UInt128? key, string? place) => key is null ? string.Empty : Suffix(key) + place;
 
-    /// <summary>A posted token without its item's key.</summary>
-    public static ReadOnlySpan<char> Bare(ReadOnlySpan<char> token) => Keyed(token) ? token[..^(Digits + 1)] : token;
+    /// <summary>The place of an item of a list without identity inside the place around it (<c>.2</c>, <c>.0.2</c>).</summary>
+    public static string Placed(string? outer, int index) => outer + "." + index.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Whether a posted token ends in an item's key, and a place after it.</summary>
+    public static bool Keyed(ReadOnlySpan<char> token) => KeyAt(token) >= 0;
+
+    /// <summary>A posted token without its item's key and place.</summary>
+    public static ReadOnlySpan<char> Bare(ReadOnlySpan<char> token) => KeyAt(token) is var at and >= 0 ? token[..at] : token;
+
+    private static int KeyAt(ReadOnlySpan<char> token)
+    {
+        var at = token.LastIndexOf(Mark);
+        if (at < 0 || token.Length < at + 1 + Digits || token.Slice(at + 1, Digits).IndexOfAnyExcept(HexDigits) >= 0)
+        {
+            return -1;
+        }
+
+        var place = token[(at + 1 + Digits)..];
+        while (!place.IsEmpty)
+        {
+            var digits = place.Length > 1 && place[0] == '.' ? place[1..].IndexOfAnyExceptInRange('0', '9') : 0;
+            if (digits == 0)
+            {
+                return -1;
+            }
+
+            place = digits < 0 ? [] : place[(digits + 1)..];
+        }
+
+        return at;
+    }
 }

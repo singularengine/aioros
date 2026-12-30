@@ -646,7 +646,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 ### TEXT-238: A multi-line text box scrolls its text inside its clip
 
-*Precedent: a `TextBox` clips at its bounds, as every templated control does (LAYOUT-260), and scrolls its text inside that clip through its template's `ScrollViewer` (Fluent `TextBox.xaml`, `PART_ScrollViewer`). The browser's `<textarea>` does both as a scroll container (HTML, "the textarea element"); the shared clip's `overflow:clip` on it stopped it scrolling, so Folio's editor in the lab lost its scroll bar and the text below its edge.*
+*Precedent: a `TextBox` clips at its bounds, as every templated control does (LAYOUT-265), and scrolls its text inside that clip through its template's `ScrollViewer` (Fluent `TextBox.xaml`, `PART_ScrollViewer`). The browser's `<textarea>` does both as a scroll container (HTML, "the textarea element"); the shared clip's `overflow:clip` on it stopped it scrolling, so Folio's editor in the lab lost its scroll bar and the text below its edge.*
 
 - **Given** an 80 px tall, 200 px wide text box that accepts returns, holding eight lines
 - **When** the page is written and laid out in Chromium and its text area is scrolled down by 40 px

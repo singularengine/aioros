@@ -532,7 +532,7 @@ internal static class BoxStyles
     /// is in: its content where the viewer scrolls on that axis, Avalonia's <c>ScrollContentPresenter.MeasureOverride</c>
     /// measuring the child with the viewport's size where a <c>Disabled</c> bar turns the axis off, so an aligned content is
     /// held to the viewport's width (a viewer's horizontal bar is <c>Disabled</c> by default, LAYOUT-236) and a stretched one
-    /// fills its height (LAYOUT-264), as anywhere else.
+    /// fills its height (LAYOUT-269), as anywhere else.
     /// </summary>
     private static bool ScrolledOn(Control control, bool across) =>
         control.TemplatedParent is global::Avalonia.Controls.ScrollViewer viewer && (across || Panels.ScrollFrames.Scrolls(viewer.VerticalScrollBarVisibility))

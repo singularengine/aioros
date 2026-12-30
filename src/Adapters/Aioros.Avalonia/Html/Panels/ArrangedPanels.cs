@@ -28,7 +28,7 @@ internal static class ArrangedPanels
             type.Assembly != typeof(Panel).Assembly
             && type.GetRuntimeMethods().Any(static method => method is { Name: "ArrangeOverride", IsStatic: false } && method.DeclaringType?.Assembly != typeof(Panel).Assembly));
 
-    /// <summary>The panel's box at the size Avalonia arranges it in: positioned, held to its size (LAYOUT-263), and its width where it has no stretch to take.</summary>
+    /// <summary>The panel's box at the size Avalonia arranges it in: positioned, held to its size (LAYOUT-268), and its width where it has no stretch to take.</summary>
     public static void Layout(Panel panel, StringBuilder style)
     {
         LaidOut(panel);

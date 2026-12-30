@@ -10,7 +10,7 @@ namespace Aioros.Avalonia.Tests.Controls;
 public sealed class EffectiveValueTests(EngineFixture fixture)
 {
     [Fact]
-    [Trait("AC", "LAYOUT-260")]
+    [Trait("AC", "LAYOUT-265")]
     public async Task ATemplatedControlClipsWhatItsTemplateDrawsAtItsBoundsAsync()
     {
         const string Body = """
@@ -30,7 +30,7 @@ public sealed class EffectiveValueTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "LAYOUT-261")]
+    [Trait("AC", "LAYOUT-266")]
     public async Task AClippingBoxNeverScrollsWhatItClipsIntoViewAsync()
     {
         var page = await fixture.CompileAsync("""
@@ -73,7 +73,7 @@ public sealed class EffectiveValueTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "LAYOUT-264")]
+    [Trait("AC", "LAYOUT-269")]
     public async Task AViewerThatDoesNotScrollDownHoldsItsContentToItsHeightAsync()
     {
         const string Body = """
@@ -160,7 +160,7 @@ public sealed class EffectiveValueTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "LAYOUT-262")]
+    [Trait("AC", "LAYOUT-267")]
     public async Task ATranslucentTemplatePartBlendsItsContentOverItsOwnDimmedFillAsync()
     {
         const string Body = """

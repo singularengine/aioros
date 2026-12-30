@@ -237,7 +237,7 @@ public sealed class LabPlacementTests(EngineFixture fixture)
     }
 
     [Fact]
-    [Trait("AC", "LAYOUT-263")]
+    [Trait("AC", "LAYOUT-268")]
     public Task AnArrangedRepeaterKeepsItsHeightInsideAPaddedBorderAsync() =>
         SamePlacesAsync("""
             <StackPanel HorizontalAlignment="Left">

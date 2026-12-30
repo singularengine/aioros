@@ -3216,3 +3216,5 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** both plans are reusable and write what the engine writes for each: the empty text Avalonia's default template builds while the parcel is null, and the template's text and drawing for a parcel, its label the parcel's own and never the stand-in's.
 - **When** a `TransitioningContentControl` with the same template, its label in a `Run`, and a page transition is planned with a parcel and rendered for both parcels
 - **Then** its plan is reusable and writes what the engine writes, its null value not planned, since the control keeps its outgoing content in its other presenter while a null value comes in.
+- **When** a `ContentControl` with a typed template in a `Viewbox`, its drawing reaching into the grid row below, is planned with a value
+- **Then** its plan is reusable and writes what the engine writes, the row below lifted over the drawing as Avalonia's render lifts it (found in the lab's Prism).

@@ -67,6 +67,7 @@ internal static class TypedContent
 
         var none = owner is TransitioningContentControl ? default : Null(plan, owner, presenter, write);
         TopLevel.GetTopLevel(owner)?.UpdateLayout();
+        ThemeLooks.ExpandTemplates(presenter);
         var source = new SlotSpec("one", path);
         var repeat = new RepeatNode(Slots.Getter(source), [new TypeSwitchNode(cases.ToImmutable())]) { Source = source };
         if (none.IsDefault)

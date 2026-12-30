@@ -42,3 +42,23 @@ public sealed class Delivery(Parcel? parcel)
 {
     public Parcel? Parcel { get; } = parcel;
 }
+
+public sealed record ChartFace(IList<global::Avalonia.Point> Points, string Tip);
+
+public sealed record Mark(string Text, double X, double Y);
+
+public sealed class ChartSheet(IReadOnlyList<ChartFace> facets, IReadOnlyList<Mark> marks)
+{
+    public IReadOnlyList<ChartFace> Facets { get; } = facets;
+
+    public IReadOnlyList<Mark> Marks { get; } = marks;
+}
+
+public sealed class ChartBoard(ChartSheet? layer)
+{
+    public ChartSheet? ChartSheet { get; } = layer;
+
+    public IReadOnlyList<string> Legend { get; } = ["Direct", "Partner"];
+
+    public static ChartBoard Drawn() => new(new ChartSheet([new ChartFace([new(0, 300), new(420, 200), new(420, 330), new(0, 330)], "Direct")], [new Mark("W1", 2, 310), new Mark("W4", 110, 320)]));
+}

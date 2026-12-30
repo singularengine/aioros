@@ -1443,3 +1443,11 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the combo box is 32 px tall and its text sits where Avalonia places it, within 2 px.
 
+### LAYOUT-277: A stretched control with a maximum width keeps its margins in an auto column
+
+*Precedent: Avalonia's `Grid` sizes an auto column to its child's desired width, margins included (`Layoutable.MeasureCore` adds them), and `ArrangeCore` centers a stretched control its `MaxWidth` keeps narrower than the slot; a CSS grid item's `auto` margins add nothing to an auto track (CSS Grid §6.1, §11.5), so the track held only the maximum and the control lost its margins from its width.*
+
+- **Given** a text with a `MaxWidth` of 90 and a `Margin` of `10,4` in a grid's auto column, set locally and bound
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the text is 90 px wide, 10 px from the column's left edge, within 2 px.
+

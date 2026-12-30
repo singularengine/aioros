@@ -21,7 +21,7 @@ internal static class BoxStyles
     public static StringBuilder Box(Control control, ParentKind parent, IReadOnlySet<string> animated, bool size = true)
     {
         var style = new StringBuilder();
-        Margin(style, control);
+        Margin(style, control, parent);
         if (size)
         {
             Size(style, control);
@@ -69,7 +69,7 @@ internal static class BoxStyles
     public static StringBuilder Outer(Control control, ParentKind parent, IReadOnlySet<string> animated)
     {
         var style = new StringBuilder();
-        Margin(style, control);
+        Margin(style, control, parent);
         Size(style, control);
         if (control.MinWidth > 0)
         {
@@ -263,10 +263,10 @@ internal static class BoxStyles
         return parent is StackPanel { Orientation: Orientation.Horizontal } or WrapPanel { Orientation: Orientation.Horizontal };
     }
 
-    private static void Margin(StringBuilder style, Control control)
+    private static void Margin(StringBuilder style, Control control, ParentKind parent)
     {
         var margin = control.Margin;
-        var center = CentersByMaxWidth(control);
+        var center = CentersByMaxWidth(control) && !(parent is ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Grid && SelfAlignment.CentersInCell(control));
         if ((margin == default && !center) || BoundStyles.Margin(control))
         {
             return;

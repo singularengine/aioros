@@ -229,9 +229,12 @@ internal static class MarkLooks
     /// <summary>
     /// The class of the label that holds a mark's input: the input drawn as the theme draws the mark (rest and state rules
     /// targeting <paramref name="target"/>), and the label's own layout (the gap to the content, its line height and color)
-    /// appended to <paramref name="style"/>; null when the theme draws no mark the web can follow.
+    /// appended to <paramref name="style"/>; under content above the mark, the parts <paramref name="beside"/>
+    /// the input (a switch's on and off texts) take its vertical margins, so they center on its box as Fluent centers
+    /// both in one row, where the input's top margin went into the gap below the header (BUTTONS-355); null when the theme
+    /// draws no mark the web can follow.
     /// </summary>
-    public static string? Class(HtmlContext context, TemplatedControl control, StringBuilder style, string target = ">input", string input = "input", IReadOnlyList<WebState>? states = null, string? mark = null, StateLook? own = null)
+    public static string? Class(HtmlContext context, TemplatedControl control, StringBuilder style, string target = ">input", string input = "input", IReadOnlyList<WebState>? states = null, string? mark = null, StateLook? own = null, string? beside = null)
     {
         if (Of(control, states ?? States(control, input), mark) is not { } look)
         {
@@ -240,6 +243,7 @@ internal static class MarkLooks
 
         var css = new StringBuilder();
         css.Append(CultureInfo.InvariantCulture, $".$${target}{{{InputCss(look)}}}");
+        css.Append(beside is null || !look.Above ? string.Empty : $".$${beside}{{margin:{Vertical(look)}}}");
         css.Append(look.States.Css("$$", target));
         css.Append(look.Colors?.Css("$$", string.Empty) ?? string.Empty);
         css.Append(own?.Css("$$", string.Empty) ?? string.Empty);
@@ -280,14 +284,18 @@ internal static class MarkLooks
             ? $"padding:{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} 0;"
             : string.Empty;
 
-    /// <summary>The CSS of the input that draws the mark: its size and its look at rest.</summary>
-    private static string Margin(MarkLook look) => look switch
+    private static string Margin(MarkLook look) => HeldAtTop(look) ? Vertical(look) + ";align-self:flex-start" : Vertical(look);
+
+    private static bool HeldAtTop(MarkLook look) => look is { Topped: true, Above: false, Height: > 0 };
+
+    private static string Vertical(MarkLook look) => look switch
     {
-        { Topped: true, Above: false, Height: > 0 } => $"{CssValues.Px((look.Height - look.Size.Height) / 2)} 0 0 0;align-self:flex-start",
+        _ when HeldAtTop(look) => $"{CssValues.Px((look.Height - look.Size.Height) / 2)} 0 0 0",
         { Margin: var margin } when margin == default => "0",
         _ => $"{CssValues.Px(look.Margin.Top)} 0 {CssValues.Px(look.Margin.Bottom)} 0",
     };
 
+    /// <summary>The CSS of the input that draws the mark: its size and its look at rest.</summary>
     public static string InputCss(MarkLook look) =>
         $"appearance:none;-webkit-appearance:none;display:inline-block;box-sizing:border-box;margin:{Margin(look)};flex:0 0 auto;width:{CssValues.Px(look.Size.Width)};height:{CssValues.Px(look.Size.Height)};border-style:solid;background-repeat:no-repeat;background-origin:border-box;cursor:inherit;"
         + string.Concat(look.States.Rest.Select(entry => $"{entry.Key}:{entry.Value};"))

@@ -88,7 +88,12 @@ public sealed class EffectiveValueTests(EngineFixture fixture)
         var desktop = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 400, 300))).Texts.Single(static text => text.Text == "Footer");
         var web = (await BrowserLayout.TextsAsync(page, EngineFixture.Body(page), 400, 300, [])).Single(static text => text.Text == "Footer");
 
+        var scrolls = await BrowserLayout.EvaluateAsync(page, 400, 300, """
+            () => [...document.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY === 'auto').length + ':' + document.scrollingElement.scrollHeight
+            """);
+
         Assert.True(Math.Abs(desktop.Y - web.Y) <= 2, $"the desktop at {desktop.Y:0}, the web at {web.Y:0}");
+        Assert.Equal("1:300", scrolls);
     }
 
     [Fact]

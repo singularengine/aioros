@@ -1381,5 +1381,5 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a scroll viewer whose vertical bar is `Disabled`, holding a dock panel with a text docked at the bottom and, filling the rest, a scroll viewer around a 600 px tall border
 - **When** the page is written and laid out in Chromium at 400 by 300 beside Avalonia's render
-- **Then** the docked text sits where Avalonia places it, at the window's bottom, within 2 px.
+- **Then** the docked text sits where Avalonia places it, at the window's bottom, within 2 px, the inner viewer is the page's only element that scrolls (`overflow-y:auto`, its scroll height above its client height), and the document does not scroll.
 

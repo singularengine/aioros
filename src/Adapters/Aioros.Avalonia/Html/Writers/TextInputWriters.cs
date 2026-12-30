@@ -33,83 +33,56 @@ internal static class TextInputWriters
 
     public static void WriteTextBox(HtmlContext context, TextBox box, ParentKind parent)
     {
-        var area = box.AcceptsReturn ? Rule(context, "ta", ".ta{field-sizing:content;resize:none}textarea:where(.ta){width:auto}\n")
-            : Sized(context, box);
-        var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
-        if (!box.AcceptsReturn && Placed(box) is { } placed)
+        if (box.AcceptsReturn)
         {
-            WriteFramed(context, box, parent, type, placed);
-            return;
-        }
-
-        var classes = FieldLooks.Classes(context, box, parent, box, null, area);
-        Open(context, box, box.AcceptsReturn ? "<textarea" : $"<input type=\"{type}\"", classes);
-        Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
-        context.Plan.Literal(Forms.TextSelections.Mark(context.Plan, box));
-        if (!box.AcceptsReturn)
-        {
-            context.Plan.Literal(" value=\"");
+            Open(context, box, box, parent, null, "<textarea", Rule(context, "ta", ".ta{field-sizing:content;resize:none}textarea:where(.ta){width:auto}\n"), null);
+            Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
+            context.Plan.Literal(Forms.TextSelections.Mark(context.Plan, box));
+            context.Plan.Literal(box.TextWrapping == TextWrapping.NoWrap ? " wrap=\"off\">" : ">");
             context.Plan.Value(box, TextBox.TextProperty);
-            context.Plan.Literal("\">");
+            context.Plan.Literal("</textarea>");
             return;
         }
 
-        context.Plan.Literal(box.TextWrapping == TextWrapping.NoWrap ? " wrap=\"off\">" : ">");
-        context.Plan.Value(box, TextBox.TextProperty);
-        context.Plan.Literal("</textarea>");
-    }
-
-    /// <summary>
-    /// Where a single-line box taller than its line places it, as Fluent's template places its <c>TextPresenter</c> by the
-    /// box's <c>VerticalContentAlignment</c> (<c>Stretch</c> and <c>Top</c> at the top, <c>Bottom</c> at the bottom), or
-    /// nothing for a centred box or one whose line, centred as Chromium centres an <c>&lt;input&gt;</c>'s, is at most
-    /// <see cref="MostOff"/> pixel from where Avalonia draws it (Fluent's own 32 px box, 2 px taller than its line).
-    /// </summary>
-    private const double MostOff = 1;
-
-    /// <summary>What decides whether a box is taller than its line: bound to the model, it could decide differently for another value than the compiled page's, so the box stays a plain <c>&lt;input&gt;</c>.</summary>
-    private static readonly AvaloniaProperty[] Sizing =
-        [Layoutable.HeightProperty, Layoutable.MinHeightProperty, TemplatedControl.PaddingProperty, TemplatedControl.BorderThicknessProperty, TextBox.LineHeightProperty, TemplatedControl.FontSizeProperty, TextBox.VerticalContentAlignmentProperty];
-
-    private static string? Placed(TextBox box)
-    {
-        if (box.VerticalContentAlignment == VerticalAlignment.Center || Sizing.Any(property => LocalBindings.IsBound(box, property))
-            || (!double.IsNaN(box.LineHeight) && box.LineHeight > 0 ? box.LineHeight : LineSpacing.Line(box, box.FontSize)) is not { } text)
-        {
-            return null;
-        }
-
-        var line = text + box.Padding.Top + box.Padding.Bottom + box.BorderThickness.Top + box.BorderThickness.Bottom;
-        var height = Math.Max(box.MinHeight, double.IsNaN(box.Height) ? 0 : box.Height);
-        return height <= line + MostOff * 2 ? null : box.VerticalContentAlignment == VerticalAlignment.Bottom ? "tbe" : "tbw";
-    }
-
-    /// <summary>
-    /// A text box taller than its line written as Fluent's template draws it (TEXT-205): a <c>&lt;label&gt;</c> with its
-    /// border, padding, height and states, holding the <c>&lt;input&gt;</c> at the top or the bottom, as its
-    /// <c>TextPresenter</c> sits in the border by the box's <c>VerticalContentAlignment</c>.
-    /// </summary>
-    private static void WriteFramed(HtmlContext context, TextBox box, ParentKind parent, string type, string placed)
-    {
-        var look = FieldLooks.Classes(context, box, parent, box, null, null, framed: true);
-        context.Sheet.AddRule("tbw", ":where(.tbw){display:flex;flex-direction:column;justify-content:flex-start;cursor:text;line-height:normal}:where(.tbw)>input{flex:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:inherit}\n");
-        var end = placed == "tbe" ? Rule(context, "tbe", ".tbe{justify-content:flex-end}\n") : null;
-        context.Plan.Literal("<label");
-        context.Root(box, CssValues.Join("tbw", CssValues.Join(end, look.Classes)), look.Style, attributes: false);
-        context.Plan.Literal($"><input type=\"{type}\"");
-        context.Attributes(box);
-        context.Plan.Literal(" name=\"f");
-        context.Field(box);
-        context.Plan.Literal("\"" + ChangedFields.Delayed(box, TextBox.TextProperty));
-        context.Invalid(box);
-        var text = CssValues.Join(Sized(context, box), FieldLooks.Text(context, box));
-        context.Plan.Literal(string.IsNullOrEmpty(text) ? string.Empty : $" class=\"{text}\"");
+        var type = box.PasswordChar != '\0' ? "password" : Web.GetInputType(box) is { } typed && TextTypes.Contains(typed) ? typed : "text";
+        var placed = FieldPlacements.Placed(context, box, box);
+        Open(context, box, box, parent, null, $"<input type=\"{type}\"", Sized(context, box), placed);
         Flags(context, box, box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
         context.Plan.Literal(Forms.TextSelections.Mark(context.Plan, box));
         context.Plan.Literal(" value=\"");
         context.Plan.Value(box, TextBox.TextProperty);
-        context.Plan.Literal("\"></label>");
+        context.Plan.Literal("\">");
+        Close(context, placed);
     }
+
+    /// <summary>
+    /// Opens a field: the <c>&lt;input&gt;</c> with the field's look; or, placed (TEXT-205), a <c>&lt;label&gt;</c> with its
+    /// border, padding, height and states holding the <c>&lt;input&gt;</c> at the top or the bottom, as the template's
+    /// <c>TextPresenter</c> sits in its border by its <c>VerticalContentAlignment</c>, the input keeping its text's classes.
+    /// </summary>
+    private static void Open(HtmlContext context, Control owner, TextBox field, ParentKind parent, Frame? frame, string open, string? classes, VerticalAlignment? placed)
+    {
+        if (placed is null)
+        {
+            var look = FieldLooks.Classes(context, owner, parent, field, frame, classes);
+            context.Plan.Literal(open);
+            Named(context, owner);
+            context.Root(owner, look.Classes, look.Style, attributes: false);
+            return;
+        }
+
+        var framed = FieldLooks.Classes(context, owner, parent, field, frame, null, framed: true);
+        context.Sheet.AddRule("tbw", ":where(.tbw){display:flex;flex-direction:column;justify-content:flex-start;cursor:text;line-height:normal}:where(.tbw)>input{flex:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:inherit}\n");
+        var end = placed == VerticalAlignment.Bottom ? Rule(context, "tbe", ".tbe{justify-content:flex-end}\n") : null;
+        context.Plan.Literal("<label");
+        context.Root(owner, CssValues.Join("tbw", CssValues.Join(end, framed.Classes)), framed.Style, attributes: false);
+        context.Plan.Literal(">" + open);
+        Named(context, owner);
+        var text = CssValues.Join(classes, FieldLooks.Text(context, field));
+        context.Plan.Literal(string.IsNullOrEmpty(text) ? string.Empty : $" class=\"{text}\"");
+    }
+
+    private static void Close(HtmlContext context, VerticalAlignment? placed) => context.Plan.Literal(placed is null ? string.Empty : "</label>");
 
     public static void WriteMaskedTextBox(HtmlContext context, MaskedTextBox box, ParentKind parent)
     {
@@ -119,12 +92,13 @@ internal static class TextInputWriters
         RequireLiteral(context, box, MaskedTextBox.MaskProperty);
         var showsMask = string.IsNullOrEmpty(box.PlaceholderText);
         var mask = showsMask && CssValues.Brush(box.Foreground) is { } color ? Rule(context, "mk" + CssValues.Hash(color), $"input.mk{CssValues.Hash(color)}::placeholder{{color:{color}}}\n") : null;
-        var classes = FieldLooks.Classes(context, box, parent, box, null, CssValues.Join(mask, Sized(context, box)));
-        Open(context, box, "<input type=\"text\"", classes);
+        var placed = FieldPlacements.Placed(context, box, box);
+        Open(context, box, box, parent, null, "<input type=\"text\"", CssValues.Join(mask, Sized(context, box)), placed);
         Flags(context, box, showsMask ? prompt : box.PlaceholderText, box.MaxLength, TextBox.IsReadOnlyProperty);
         context.Plan.Literal($" pattern=\"{CssValues.Encode(MaskPatterns.Of(box.Mask!, box.Culture ?? CultureInfo.CurrentCulture))}\" value=\"");
         TextWriters.WriteValue(context, box, TextBox.TextProperty, Slots.FormatOf("except", prompt));
         context.Plan.Literal("\">");
+        Close(context, placed);
     }
 
     public static void WriteNumericUpDown(HtmlContext context, NumericUpDown number, ParentKind parent)
@@ -141,7 +115,7 @@ internal static class TextInputWriters
         }
 
         var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
-        Open(context, number, "<input type=\"number\"", FieldLooks.Classes(context, number, parent, field, frame, CssValues.Join(spin, Sized(context, number))));
+        Open(context, number, field, parent, frame, "<input type=\"number\"", CssValues.Join(CssValues.Join(spin, Sized(context, number)), NumberPlace(context, FieldPlacements.Placed(context, number, field, frame))), null);
         Limit(context, number, ("min", NumericUpDown.MinimumProperty), decimal.MinValue);
         Limit(context, number, ("max", NumericUpDown.MaximumProperty), decimal.MaxValue);
         context.Plan.Literal(number.Increment is > 0 and not 1 ? $" step=\"{Invariant(number.Increment)}\"" : " step=\"any\"");
@@ -179,13 +153,15 @@ internal static class TextInputWriters
         var path = (LocalBindings.Of(box, AutoCompleteBox.ItemsSourceProperty) as IDescription)?.Description ?? followed;
         var items = (box.ItemsSource ?? Array.Empty<object>()).Cast<object?>().Select(PlanValues.Format).ToList();
         var list = "dl" + CssValues.Hash(path ?? string.Join('\n', items));
-        Open(context, box, "<input type=\"text\"", FieldLooks.Classes(context, box, parent, field, null, null));
+        var placed = FieldPlacements.Placed(context, box, field);
+        Open(context, box, field, parent, null, "<input type=\"text\"", null, placed);
         context.Plan.Literal($" list=\"{list}\" data-aioros-suggest=\"{box.MinimumPrefixLength.ToString(CultureInfo.InvariantCulture)} {Suggested(box.FilterMode)}\"");
         context.Plan.Literal(ChangedFields.Delayed(box, AutoCompleteBox.TextProperty));
         Flags(context, box, box.PlaceholderText, box.MaxLength, null);
         context.Plan.Literal(" value=\"");
         context.Plan.Value(box, AutoCompleteBox.TextProperty);
         context.Plan.Literal("\">");
+        Close(context, placed);
         context.Sheet.AddRule("acb", "input[list]::-webkit-calendar-picker-indicator{display:none!important}\n");
         if (context.Suggestions.TryGetValue(list, out var owner) && owner != box)
         {
@@ -254,15 +230,13 @@ internal static class TextInputWriters
         }
     }
 
-    private static void Open(HtmlContext context, Control control, string open, (string Classes, StringBuilder Style) look)
+    private static void Named(HtmlContext context, Control control)
     {
-        context.Plan.Literal(open);
         context.Attributes(control);
         context.Plan.Literal(" name=\"f");
         context.Field(control);
         context.Plan.Literal("\"" + (control is TextBox ? ChangedFields.Delayed(control, TextBox.TextProperty) : string.Empty));
         context.Invalid(control);
-        context.Root(control, look.Classes, look.Style, attributes: false);
     }
 
     /// <summary>A number box's placeholder, read-only and disabled flags.</summary>
@@ -325,6 +299,18 @@ internal static class TextInputWriters
         context.Sheet.AddRule(name, css);
         return name;
     }
+
+    /// <summary>
+    /// The class that places a number box's line at the top or the bottom of its box (TEXT-243): the number input's text
+    /// field (<c>::-webkit-textfield-decoration-container</c>), which holds its text and its spin button, filled to the
+    /// input's height and its text aligned there, so the spinner keeps the box's full height.
+    /// </summary>
+    private static string? NumberPlace(HtmlContext context, VerticalAlignment? placed) => placed switch
+    {
+        VerticalAlignment.Top => Rule(context, "nut", "input.nut::-webkit-textfield-decoration-container{height:100%;align-items:flex-start}\n"),
+        VerticalAlignment.Bottom => Rule(context, "nub", "input.nub::-webkit-textfield-decoration-container{height:100%;align-items:flex-end}\n"),
+        _ => null,
+    };
 
     private static string SpinClass(HtmlContext context, bool show, Thickness padding)
     {

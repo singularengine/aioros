@@ -332,10 +332,10 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var order = new ValidatedOrder();
         var registration = new Registration();
 
-        var rejected = await fixture.PostInOrderAsync("""<TextBox Text="{Binding Quantity}" />""", order, ("f0", "0"));
-        var planned = await fixture.CompileAsync("""<TextBox Text="{Binding Name}" />""", registration);
+        var rejected = await fixture.PostInOrderAsync("""<TextBox Text="{Binding Quantity}" VerticalAlignment="Top" />""", order, ("f0", "0"));
+        var planned = await fixture.CompileAsync("""<TextBox Text="{Binding Name}" VerticalAlignment="Top" />""", registration);
         var withButton = await fixture.CompileAsync("""<StackPanel><TextBox Text="{Binding Name}" /><Button Content="Save" Command="{Binding SubmitCommand}" /><Button Content="Hover me" ToolTip.Tip="A tip" /></StackPanel>""", new Registration());
-        var invalid = await fixture.PostInOrderAsync("""<TextBox Text="{Binding Name}" />""", registration, ("f0", string.Empty));
+        var invalid = await fixture.PostInOrderAsync("""<TextBox Text="{Binding Name}" VerticalAlignment="Top" />""", registration, ("f0", string.Empty));
         var applied = new Registration();
         var status = await Runtime.Rendering.PlanForms.ApplyAsync(planned.Plan, [applied], Names.On(planned, applied, ("f0", string.Empty)), new Plans.AdapterSlotResolver());
 

@@ -564,7 +564,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 ### TEXT-205: A text box taller than its line places the text as its content alignment says
 
-*Precedent: Fluent's `TextBox` template lays its `TextPresenter` inside the border with `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"`, whose default, `Stretch`, draws the line at the top of a box given more height (`MinHeight`, `Height`) than the line needs, and `Bottom` at the bottom; Chromium always centres an `<input>`'s line in its box. The field is written as that template is: a box with the border, the padding and the height, holding the `<input>` placed at the top or the bottom; a box centred, or whose centred line is at most a pixel from Avalonia's (Fluent's own 32 px box is 2 px taller than its line, its padding and its border), stays a plain `<input>`, and so does a box whose height, padding, border, font size, line height or content alignment is bound, which another value could make taller or not. Found in the lab's Cellar, whose search box, 50 px tall in its row, showed its placeholder 9 px lower on the web than on the desktop.*
+*Precedent: Fluent's `TextBox` template lays its `TextPresenter` inside the border with `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"`, whose default, `Stretch`, draws the line at the top of a box given more height (`MinHeight`, `Height`) than the line needs, and `Bottom` at the bottom; Chromium always centres an `<input>`'s line in its box. The field is written as that template is: a box with the border, the padding and the height, holding the `<input>` placed at the top or the bottom; a box centred, or whose centred line is at most a pixel from Avalonia's (Fluent's own 32 px box is 2 px taller than its line, its padding and its border), stays a plain `<input>`, and so does a box whose content alignment is bound (a bound size frames the box since TEXT-241, and the height it is laid out at counts since TEXT-240). Found in the lab's Cellar, whose search box, 50 px tall in its row, showed its placeholder 9 px lower on the web than on the desktop.*
 
 - **Given** three single-line text boxes 60 px tall reading "Hg", the first with the default content alignment, the second `Center`, the third `Bottom`
 - **When** the page is written and laid out in Chromium, and rendered by Avalonia
@@ -658,3 +658,37 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** the page is written and laid out in Chromium and its text area is scrolled down by 40 px
 - **Then** the text area's `overflow-y` is `auto` and its `scrollTop` is above 0.
 
+
+## Conformance, text inputs
+
+### TEXT-240: A single-line field its parent stretches places its text as its content alignment says
+
+*Precedent: Fluent's `TextBox` template places its `TextPresenter` inside the border with `VerticalAlignment="{TemplateBinding VerticalContentAlignment}"` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TextBox.xaml`), so the line is at the top of the height the box is laid out at, whether that height is its own or the row of a grid or the height of a horizontal stack that stretches it; TEXT-205 framed only a box whose own `Height` or `MinHeight` made it taller, and Chromium centres an `<input>`'s line in the rest. Found by the conformance matrix (`eng/conformance.sh --full`), whose stretched text boxes drew their text up to 45 px lower on the web.*
+
+- **Given** two text boxes reading "Hg" with no height of their own and their theme's padding and border, one in a 120 px grid row and one in a 120 px tall horizontal stack
+- **When** the page is written and laid out in Chromium, and rendered by Avalonia
+- **Then** both are an `<input>` inside a `<label>` box, a default text box in a vertical stack stays a plain `<input>`, and each line's ink starts within 2 px of the row where Avalonia's starts.
+
+### TEXT-241: A field whose size is bound places its text as its content alignment says
+
+*Precedent: TEXT-205 left a box whose height, padding, border, font size or line height is bound a plain `<input>`, since another value could make it taller or not; the framed box places its line where Avalonia does for any height, the line at the top of a box no taller than it being where Chromium centres it, so a bound size frames the box whatever the compiled page's value. A bound `VerticalContentAlignment` still leaves a plain `<input>`, as no class follows it. Found by the conformance matrix, whose bound cases drew the text 6.5 px lower in Fluent's 32 px box with no padding.*
+
+- **Given** a text box reading "Hg" whose `Padding` is bound to a model holding `0`, in a vertical stack, and one whose `Height` is bound to a model holding `60` with `VerticalContentAlignment="Bottom"`
+- **When** the page is written and laid out in Chromium, and rendered by Avalonia
+- **Then** both are an `<input>` inside a `<label>` box, the second with the class that places it at the bottom, and each line's ink starts within 2 px of the row where Avalonia's starts.
+
+### TEXT-242: A masked box and an auto complete box taller than their line place the text as a text box does
+
+*Precedent: `MaskedTextBox` is a `TextBox` drawn with the `TextBox` theme, and Fluent's `AutoCompleteBox` template holds a `TextBox` stretched to the box with the default content alignment (`src/Avalonia.Themes.Fluent/Controls/AutoCompleteBox.xaml`), so both draw their line at the top of a taller box; both were always written as a plain `<input>`, centred by Chromium. Found by the conformance matrix, whose masked and auto complete boxes drew their text up to 45 px lower on the web.*
+
+- **Given** a masked text box with the mask `000` reading "123" and an auto complete box reading "Hg", each 60 px tall
+- **When** the page is written and laid out in Chromium, and rendered by Avalonia
+- **Then** both are an `<input>` inside a `<label>` box, the auto complete box's input keeping its `list` and its suggestions after the label, and each line's ink starts within 2 px of the row where Avalonia's starts.
+
+### TEXT-243: A number box taller than its line places its number as its content alignment says
+
+*Precedent: Fluent's `NumericUpDown` template holds a `TextBox` stretched inside its `ButtonSpinner`, its `VerticalContentAlignment` bound to the box's (`src/Avalonia.Themes.Fluent/Controls/NumericUpDown.xaml`), so the number sits at the top of a taller box, or at the bottom, while the spinner's buttons fill its height. Chromium centres a number input's text in its text field (`::-webkit-textfield-decoration-container`, the flex row that holds the text and the spin button); filled to the input's height and aligned at its start or end, it places the text there and keeps the native spinner the box's height, so the number box stays an `<input type="number">`. Found by the conformance matrix, whose number boxes drew their number up to 45 px lower on the web.*
+
+- **Given** two number boxes holding 12, each 60 px tall, the second with `VerticalContentAlignment="Bottom"`, and a third in a 120 px grid row
+- **When** the page is written and laid out in Chromium, and rendered by Avalonia
+- **Then** each is an `<input type="number">`, the first and third with the class that aligns its text field at the start and the second at the end, and each number's ink starts within 2 px of the row where Avalonia's starts.

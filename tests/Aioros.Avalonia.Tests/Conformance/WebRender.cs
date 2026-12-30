@@ -97,6 +97,13 @@ internal sealed class WebRender : IAsyncDisposable
             const seen = visible(n.parentElement, [l, t, Math.max(...rects.map(r => r.right)) - l, Math.max(...rects.map(r => r.bottom)) - t], null)
             if (seen[2] > 0 && seen[3] > 0) texts.push({ text: n.textContent.trim(), box: seen })
           }
+          const fielded = f => {
+            const rules = [...document.styleSheets].flatMap(sheet => { try { return [...sheet.cssRules] } catch { return [] } })
+            const all = list => list.flatMap(r => r.cssRules ? [r, ...all([...r.cssRules])] : [r])
+            const pseudo = '::-webkit-textfield-decoration-container'
+            const rule = all(rules).find(r => r.selectorText?.endsWith(pseudo) && r.style.alignItems && f.matches(r.selectorText.slice(0, -pseudo.length)))
+            return rule ? rule.style.alignItems : 'center'
+          }
           const canvas = document.createElement('canvas').getContext('2d')
           for (const f of document.querySelectorAll('input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=password],textarea,select')) {
             const value = f.tagName === 'SELECT' ? (f.selectedOptions[0]?.textContent ?? '') : f.value
@@ -108,7 +115,8 @@ internal sealed class WebRender : IAsyncDisposable
             const [y0, y1] = [r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop), r.bottom - parseFloat(s.borderBottomWidth) - parseFloat(s.paddingBottom)]
             const line = parseFloat(s.lineHeight) || (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)
             const left = s.textAlign === 'center' ? (x0 + x1 - width) / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? x1 - width : x0
-            const top = f.tagName === 'TEXTAREA' ? y0 : (y0 + y1 - line) / 2
+            const field = fielded(f)
+            const top = f.tagName === 'TEXTAREA' || field === 'flex-start' ? y0 : field === 'flex-end' ? y1 - line : (y0 + y1 - line) / 2
             const seen = visible(f, [left, top, width, line], null)
             if (seen[2] > 0 && seen[3] > 0) texts.push({ text: value.trim(), box: seen })
           }

@@ -179,7 +179,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
     [Trait("AC", "TEXT-09")]
     public async Task TextBoxesLookLikeFluentAsync()
     {
-        var page = await fixture.CompileAsync("""<TextBox Text="x" PlaceholderText="Name" />""");
+        var page = await fixture.CompileAsync("""<StackPanel><TextBox Text="x" PlaceholderText="Name" /></StackPanel>""");
 
         Assert.Matches("<input type=\"text\" name=\"f0\"(?: data-aioros-local=\"\")? class=\"fs s[0-9a-f]+ ph[0-9a-f]+ k[0-9a-f]+\"", ControlHarness.OrdinalBody(page));
         Assert.Contains("background:rgba(255,255,255,0.4);border-color:rgba(0,0,0,0.6);border-width:1px 1px 1px 1px;border-style:solid;border-radius:3px 3px 3px 3px;padding:6px 6px 5px 10px;", page.Css, StringComparison.Ordinal);
@@ -724,7 +724,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
     public async Task OneLineFieldsWithoutAWidthSizeToTheirTextAsync()
     {
         var page = await fixture.CompileAsync("""
-            <StackPanel Orientation="Horizontal">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
               <TextBox PlaceholderText="&lt;M/d/yyyy&gt;" MinWidth="40" />
               <TextBox Width="200" PlaceholderText="Fixed" />
             </StackPanel>
@@ -941,7 +941,7 @@ public sealed class TextControlsTests(EngineFixture fixture)
     [Trait("AC", "TEXT-61")]
     public async Task AnInputTypeIsOneTheHtmlSpecificationDefinesAsync()
     {
-        const string Body = """<TextBox a:Web.InputType="{Binding Value}" />""";
+        const string Body = """<TextBox a:Web.InputType="{Binding Value}" VerticalAlignment="Top" />""";
 
         var email = await fixture.HtmlAsync(Body, new WebValue("email"));
         var forged = await fixture.HtmlAsync(Body, new WebValue("x\" data-forged=\"1"));

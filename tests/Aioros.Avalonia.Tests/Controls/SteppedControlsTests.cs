@@ -64,7 +64,7 @@ public sealed class SteppedControlsTests(EngineFixture fixture)
         var html = ControlHarness.OrdinalBody(page, new Order());
 
         Assert.Null(page.Failure);
-        Assert.Matches("list=\"(dl[0-9a-f]+)\"[^>]*><datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
+        Assert.Matches("list=\"(dl[0-9a-f]+)\"[^>]*>(?:</label>)?<datalist id=\"\\1\"><option value=\"Apple\"><option value=\"Banana\"></datalist>", html);
         Assert.Single(Regex.Matches(html, "<datalist"));
         Assert.Equal(2, Regex.Count(html, "list=\"dl"));
     }

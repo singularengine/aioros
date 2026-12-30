@@ -123,7 +123,7 @@ internal static class SplitWriters
         var style = context.Box(spinner, parent);
         BoxStyles.Font(style, spinner.FontSize, spinner.FontWeight, spinner.Foreground);
         BoxStyles.Fill(style, spinner.Background, spinner.BorderBrush, spinner.BorderThickness, spinner.CornerRadius, default);
-        style.Append("display:inline-flex;flex-direction:row;align-items:stretch;overflow:hidden;");
+        style.Append("display:inline-flex;flex-direction:row;align-items:stretch;");
         style.Append(spinner.MinHeight > 0 ? $"min-height:{CssValues.Px(spinner.MinHeight)};" : string.Empty);
         var content = new StringBuilder("flex:1 1 auto;min-width:0;display:flex;flex-direction:column;");
         content.Append(spinner.Padding != default ? $"padding:{BoxStyles.Edges(spinner.Padding)};" : string.Empty);

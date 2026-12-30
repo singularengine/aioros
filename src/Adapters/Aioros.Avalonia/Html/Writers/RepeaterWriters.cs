@@ -213,19 +213,19 @@ internal static class RepeaterWriters
     }
 
     /// <summary>
-    /// The rows of a uniform grid: <c>MinItemHeight</c>, once set, is the items' height and holds every row to it, as
-    /// Avalonia's <c>UniformGridLayoutState.SetSize</c> does; a uniformly stretched item grows with its width, and an unset
+    /// The rows of a uniform grid: <c>MinItemHeight</c>, once it is not 0, is the items' height and holds every row to it, as
+    /// Avalonia's <c>UniformGridLayoutState.SetSize</c> does; a uniformly stretched item grows with its width, and a zero
     /// height follows the items.
     /// </summary>
     private static string Rows(UniformGridLayout grid) =>
-        grid.IsSet(UniformGridLayout.MinItemHeightProperty) && grid.ItemsStretch != UniformGridLayoutItemsStretch.Uniform
+        grid.MinItemHeight != 0 && grid.ItemsStretch != UniformGridLayoutItemsStretch.Uniform
             ? CssValues.Px(Math.Max(grid.MinItemHeight, 0))
             : $"minmax({CssValues.Px(Math.Max(grid.MinItemHeight, 0))},auto)";
 
     /// <summary>
     /// A repeater laid out by a layout of the app's (a <c>VirtualizingLayout</c> or <c>NonVirtualizingLayout</c> of its
     /// own), whose <c>MeasureOverride</c> and <c>ArrangeOverride</c> the browser cannot run: written as a panel of the app's
-    /// that arranges its children (LAYOUT-121), each element where the layout arranged it at the page's size; a bound
+    /// that arranges its children (LAYOUT-121), each element where the layout arranged it at the page's size and the repeater held to the size it arranged (LAYOUT-268); a bound
     /// repeater's items are the engine's to place for each render, and one without a width of its own warns that its
     /// places do not follow another width (LAYOUT-142).
     /// </summary>
@@ -233,7 +233,8 @@ internal static class RepeaterWriters
     {
         var name = repeater.Layout!.GetType().Name;
         Panels.ArrangedPanels.LaidOut(repeater);
-        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{CssValues.Px(repeater.Bounds.Height)};");
+        var height = CssValues.Px(repeater.Bounds.Height);
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{height};min-height:{height};min-width:{CssValues.Px(repeater.Bounds.Width)};");
         style.Append(double.IsNaN(repeater.Width) && repeater.HorizontalAlignment != HorizontalAlignment.Stretch ? $"width:{CssValues.Px(repeater.Bounds.Width)};" : string.Empty);
         if (context.Plan.Planning && LocalBindings.IsBound(repeater, ItemsRepeater.ItemsSourceProperty))
         {

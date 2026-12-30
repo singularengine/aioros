@@ -101,12 +101,12 @@ internal static class ToggleLooks
     /// <summary>The browser's focus outline on the label while its input has the keyboard focus, unless the theme draws no focus adorner.</summary>
     private static string Focus(HtmlContext context, TemplatedControl toggle)
     {
-        if ((toggle.IsSet(Control.FocusAdornerProperty) && toggle.FocusAdorner is null) || !toggle.IsEffectivelyEnabled)
+        if (FocusRings.Hidden(toggle) || !toggle.IsEffectivelyEnabled)
         {
             return string.Empty;
         }
 
-        context.Sheet.AddRule("tgf", ".tgf:has(>input:focus-visible){outline:2px solid;outline-offset:1px}\n");
+        context.Sheet.AddRule("tgf", $".tgf:has(>input:focus-visible){{outline:2px solid;{FocusRings.Inside}}}\n");
         return "tgf";
     }
 }

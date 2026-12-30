@@ -341,7 +341,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
 
         var css = page.Css;
         Assert.Matches("\\.rg[0-9a-f]+\\{[^}]*height:6px;[^}]*--f:#171717;--r:#f5f5f5;--tb:#ffffff;--tc:#171717;--tw:1px;--ts:0px 1px 3px 0px rgba\\(0,0,0,0\\.102\\);", css);
-        Assert.DoesNotMatch("\\.rg[0-9a-f]+\\{[^}]*overflow:hidden", css);
+        Assert.DoesNotMatch("\\.rg[0-9a-f]+\\{[^}]*overflow:(?:hidden|clip)", css);
         Assert.Matches("::-webkit-slider-runnable-track\\{height:6px;border-radius:3px;", css);
         Assert.Matches("::-webkit-slider-thumb\\{[^}]*margin-block-start:-5px;box-sizing:border-box;width:16px;height:16px;border-radius:8px;", css);
         Assert.Matches("\\.rg[0-9a-f]+:hover\\{--ts:0px 0px 0px 4px rgba\\(161,161,161,0\\.2\\);\\}", css);

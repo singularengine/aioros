@@ -30,11 +30,11 @@ internal sealed class Opacities(Control owner)
     public Control Owner { get; } = owner;
 
     /// <summary>
-    /// Whether the control's opacity can be spread: a style or its own value sets it, neither bound nor animated, and its
-    /// content is controls written as elements at full opacity.
+    /// Whether the control's opacity can be spread: it is translucent, whatever gives it the opacity (its own value, a
+    /// style, its template), neither bound nor animated, and its content is controls written as elements at full opacity.
     /// </summary>
     public static bool Spreads(Control control, IReadOnlySet<string> animated) =>
-        control.GetDiagnostic(Visual.OpacityProperty).Priority is BindingPriority.LocalValue or BindingPriority.StyleTrigger or BindingPriority.Style
+        control.Opacity < 1
         && !animated.Contains("opacity") && !BoundStyles.Opacity(control)
         && !(control.Transitions ?? []).OfType<global::Avalonia.Animation.TransitionBase>().Any(static transition => transition.Property == Visual.OpacityProperty)
         && Children(control) is { Count: > 0 } children && children.TrueForAll(static child => child.Opacity >= 1 && !Plans.LocalBindings.IsBound(child, Visual.OpacityProperty));

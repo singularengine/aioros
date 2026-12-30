@@ -142,7 +142,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a `Canvas` with a gradient background and shapes with a `ZIndex`, an `Opacity` and a `RenderTransform`
 - **When** it is rendered
-- **Then** the background is the CSS gradient, the shapes are written in `ZIndex` order, the translucent shape has `opacity` and the transformed one has `transform="matrix(...)"` composing its render transform about `RenderTransformOrigin` with its position; what overflows the canvas stays visible (its `<svg>` is `overflow:visible` and its box does not clip), as Avalonia draws it, unless the canvas clips to its bounds (its box `overflow:hidden`); a canvas in a control template writes its shapes but no other child, whose position the control's code sets at run time (Ursa's `Marquee` moves its content on a timer).
+- **Then** the background is the CSS gradient, the shapes are written in `ZIndex` order, the translucent shape has `opacity` and the transformed one has `transform="matrix(...)"` composing its render transform about `RenderTransformOrigin` with its position; what overflows the canvas stays visible (its `<svg>` is `overflow:visible` and its box does not clip), as Avalonia draws it, unless the canvas clips to its bounds (its box `overflow:clip`); a canvas in a control template writes its shapes but no other child, whose position the control's code sets at run time (Ursa's `Marquee` moves its content on a timer).
 
 ### MEDIA-17: Sized rectangles and ellipses with gradients are SVG
 
@@ -562,7 +562,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a 100 × 100 `Border` with a 24 px corner radius, a `BoxShadow` and `ClipToBounds="True"`, and the same border without the clip
 - **When** the page is rendered
-- **Then** the first border's class has `overflow:hidden;clip-path:inset(0 round 24px 24px 24px 24px);`, so its shadow is not drawn, and the second has no `clip-path`.
+- **Then** the first border's class has `overflow:clip;clip-path:inset(0 round 24px 24px 24px 24px);`, so its shadow is not drawn, and the second has no `clip-path`.
 
 ### MEDIA-131: An image sampled without interpolation is pixelated
 

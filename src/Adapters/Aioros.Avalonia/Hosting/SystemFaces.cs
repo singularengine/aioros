@@ -34,7 +34,7 @@ internal static class SystemFaces
     {
         foreach (var control in root.GetSelfAndLogicalDescendants().OfType<Control>())
         {
-            if (control.IsSet(TextElement.FontFamilyProperty))
+            if (Html.Looks.InheritedValues.Own(control, TextElement.FontFamilyProperty))
             {
                 Load(control.GetValue(TextElement.FontFamilyProperty));
             }

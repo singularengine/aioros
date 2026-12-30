@@ -601,7 +601,7 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 ### BUTTONS-143: A button clips content wider than itself
 
-*Precedent: Avalonia arranges a button's content in the button's box and its content presenter clips what overflows it, as the desktop render shows; CSS's `overflow:hidden`; found in the lab's Calendar, whose month cells (buttons of event chips) spilled their long titles into the next day on the web.*
+*Precedent: Avalonia arranges a button's content in the button's box and its content presenter clips what overflows it, as the desktop render shows; CSS's `overflow:clip`; found in the lab's Calendar, whose month cells (buttons of event chips) spilled their long titles into the next day on the web.*
 
 - **Given** an 80 px wide `Button` whose content is a horizontal stack of a 200 px red border, over a white page
 - **When** the page is rendered on the desktop and laid out in Chromium
@@ -817,3 +817,21 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** buttons, a toggle button and a repeat button 110 px wide, centered, right-aligned or left, with a 12 px label of 17 characters, a content control, a list item and a label with the same text, and a button holding the text in its own `TextBlock`
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** every text starts where the desktop draws it, within 1 px, and no button draws ink in its right padding, as on the desktop.
+
+## Effective values
+
+### BUTTONS-350: A button disabled by its own value stays disabled whatever its command answers
+
+*Precedent: a button is enabled only while its `IsEnabled` is true and its command can execute (Avalonia 12.2.1 `src/Avalonia.Controls/Button.cs:205`, `IsEnabledCore` is the base value and the command's `CanExecute`), whatever gives `IsEnabled` its value; the plan wrote a button whose command it follows enabled and disabled by the command unless a style disabled it (ENGINE-994), so a button with `IsEnabled="False"` showed enabled while its command could run.*
+
+- **Given** a button with `IsEnabled="False"` whose command can execute, beside one with the same command and no `IsEnabled`
+- **When** the page is planned and written for the model
+- **Then** the plan is kept, the first button is written disabled and the second enabled.
+
+### BUTTONS-351: A button a style makes unfocusable is out of the tab order
+
+*Precedent: Avalonia's keyboard navigation skips an element whose `Focusable` is false (`src/Avalonia.Base/Input/Navigation/TabNavigation.cs:653` takes an element as a tab stop only while its `Focusable` is true), whatever gives it the value; the web took a button out of the tab order only for its own `Focusable="False"`, so a style's left it a tab stop.*
+
+- **Given** a button a style sets `Focusable="False"` on, beside one that keeps its default
+- **When** the page is written
+- **Then** the first button is written `tabindex="-1"` and the second with no `tabindex`.

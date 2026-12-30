@@ -391,8 +391,7 @@ internal static class StateStyles
         }
     }
 
-    private static T Base<T>(AvaloniaObject owner, StyledProperty<T> property) =>
-        owner.GetBaseValue(property) is T value ? value : owner.GetValue(property);
+    private static T Base<T>(AvaloniaObject owner, StyledProperty<T> property) => owner.GetValue(property);
 
     /// <summary>The declarations a state's look changes, each <c>!important</c> over the element's own class.</summary>
     public static string Difference(Dictionary<string, string> normal, Dictionary<string, string> changed)

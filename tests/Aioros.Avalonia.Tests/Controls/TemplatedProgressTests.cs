@@ -45,7 +45,7 @@ public sealed class TemplatedProgressTests(EngineFixture fixture)
         Assert.DoesNotContain("<progress", at30, StringComparison.Ordinal);
         Assert.Contains("role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"30\"", at30, StringComparison.Ordinal);
         Assert.Contains("aria-valuenow=\"75\"", at75, StringComparison.Ordinal);
-        Assert.Equal(Regex.Replace(at30, "30", "75"), at75);
+        Assert.Equal(Regex.Replace(at30, "(?<![0-9a-f])30(?![0-9a-f])", "75"), at75);
         Assert.Equal("90x10,6", await BrowserLayout.EvaluateAsync(page, at30, 400, 100, Width));
         Assert.Equal("225x10,6", await BrowserLayout.EvaluateAsync(page, at75, 400, 100, Width));
     }

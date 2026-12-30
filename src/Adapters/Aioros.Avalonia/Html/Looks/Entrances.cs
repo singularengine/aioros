@@ -76,7 +76,7 @@ internal static class Entrances
 
     /// <summary>The value a property ends at once the animations running on it end: its value below their priority, or its default.</summary>
     public static double Opacity(Visual visual) =>
-        visual.GetBaseValue(Visual.OpacityProperty) is { HasValue: true } settled ? settled.Value : Visual.OpacityProperty.GetDefaultValue(visual.GetType());
+        SettledValues.Of(visual, Visual.OpacityProperty);
 
     /// <summary>
     /// The matrix a render transform ends at once the animations running on its parts end (Avalonia animates a scale's or
@@ -92,7 +92,7 @@ internal static class Entrances
     };
 
     private static double Settled(AvaloniaObject owner, StyledProperty<double> property) =>
-        owner.GetBaseValue(property) is { HasValue: true } settled ? settled.Value : property.GetDefaultValue(owner.GetType());
+        SettledValues.Of(owner, property);
 
     private static (string Opacity, string Transform) Look(Control control) =>
         (CssValues.Num(control.Opacity), control.RenderTransform is { Value.IsIdentity: false } transform ? CssValues.Matrix(transform.Value) : "none");

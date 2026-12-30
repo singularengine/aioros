@@ -231,7 +231,7 @@ internal static class ViewportShells
                 return true;
             }
 
-            if (child.VerticalAlignment != VerticalAlignment.Stretch || child.Parent is not Control parent || parent is TopLevel || parent is StackPanel { Orientation: Orientation.Vertical } or ScrollViewer or ItemsControl or Canvas or WrapPanel)
+            if (child.VerticalAlignment != VerticalAlignment.Stretch || child.Parent is not Control parent || parent is TopLevel || parent is StackPanel { Orientation: Orientation.Vertical } or ScrollViewer { VerticalScrollBarVisibility: not ScrollBarVisibility.Disabled } or ItemsControl or Canvas or WrapPanel)
             {
                 return false;
             }
@@ -254,6 +254,7 @@ internal static class ViewportShells
             .All(row => row.Height.IsStar),
         TabControl tabs => tabs.VerticalContentAlignment == VerticalAlignment.Stretch,
         TabItem => true,
+        ScrollViewer { VerticalScrollBarVisibility: ScrollBarVisibility.Disabled } => true,
         StackPanel or ScrollViewer or ItemsControl => false,
         Panel => parent.GetType() == typeof(Panel),
         Decorator or UserControl or TransitioningContentControl => true,

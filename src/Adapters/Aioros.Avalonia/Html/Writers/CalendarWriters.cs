@@ -42,7 +42,6 @@ internal static class CalendarWriters
         var header = RangeParts.Part<Button>(item, "PART_HeaderButton");
         var style = context.Box(calendar, parent);
         BoxStyles.Fill(style, calendar.Background, calendar.BorderBrush, calendar.BorderThickness, calendar.CornerRadius, calendar.Padding);
-        style.Append("overflow:hidden;");
         var classes = CssValues.Join(CalendarClass(context.Sheet, calendar, item, month, header?.IsEffectivelyEnabled ?? true), context.Extra(calendar));
         if (context.Plan.Planning && (LocalBindings.IsBound(calendar, Calendar.SelectedDateProperty) || LocalBindings.IsBound(calendar, Calendar.DisplayDateProperty)))
         {

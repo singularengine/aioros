@@ -19,7 +19,7 @@ internal static class StyledTexts
     public static void Write(HtmlContext context, ContentPresenter? presenter, Action write)
     {
         if (presenter is null or { Content: Control } || presenter.Child is not TextBlock text
-            || text.GetDiagnostic(TextElement.ForegroundProperty).Priority is not (BindingPriority.Style or BindingPriority.StyleTrigger)
+            || !InheritedValues.Own(text, TextElement.ForegroundProperty)
             || CssValues.Brush(text.Foreground) is not { } color)
         {
             write();

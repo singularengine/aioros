@@ -28,11 +28,12 @@ internal static class ArrangedPanels
             type.Assembly != typeof(Panel).Assembly
             && type.GetRuntimeMethods().Any(static method => method is { Name: "ArrangeOverride", IsStatic: false } && method.DeclaringType?.Assembly != typeof(Panel).Assembly));
 
-    /// <summary>The panel's box at the size Avalonia arranges it in: positioned, its height, and its width where it has no stretch to take.</summary>
+    /// <summary>The panel's box at the size Avalonia arranges it in: positioned, held to its size (LAYOUT-268), and its width where it has no stretch to take.</summary>
     public static void Layout(Panel panel, StringBuilder style)
     {
         LaidOut(panel);
-        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{CssValues.Px(panel.Bounds.Height)};");
+        var height = CssValues.Px(panel.Bounds.Height);
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;isolation:isolate;height:{height};min-height:{height};min-width:{CssValues.Px(panel.Bounds.Width)};");
         style.Append(!double.IsNaN(panel.Width) || panel.HorizontalAlignment == global::Avalonia.Layout.HorizontalAlignment.Stretch ? string.Empty : $"width:{CssValues.Px(panel.Bounds.Width)};");
     }
 

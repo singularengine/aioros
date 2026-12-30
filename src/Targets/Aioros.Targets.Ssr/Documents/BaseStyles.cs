@@ -11,6 +11,7 @@ internal static class BaseStyles
         button{cursor:pointer;background:none;color:inherit}
         input,textarea{width:100%;width:-moz-available;width:stretch;min-width:0;outline:none}
         a{text-decoration:none;cursor:pointer;color:inherit}
+        :where(a[href],button,input,select,textarea,summary,[tabindex]):focus-visible{outline-offset:-2px}
         .c{display:flex;flex-direction:column;min-width:0}
         :is(img,svg[overflow=visible],svg[fill=currentColor]):dir(rtl){scale:-1 1}
         [data-aioros-more]{grid-column:1/-1;min-height:1px;flex-shrink:0}

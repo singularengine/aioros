@@ -269,7 +269,7 @@ internal static class ShapeWriters
 
         var style = context.Box(icon, parent, size: false);
         style.Append("flex-shrink:0;");
-        var local = icon.GetDiagnostic(PathIcon.ForegroundProperty).Priority < BindingPriority.Inherited;
+        var local = Looks.InheritedValues.Own(icon, PathIcon.ForegroundProperty);
         style.Append(local && CssValues.Brush(icon.Foreground) is { } color ? $"color:{color};" : string.Empty);
         var width = double.IsNaN(icon.Width) ? geometry.Bounds.Width : icon.Width;
         var height = double.IsNaN(icon.Height) ? geometry.Bounds.Height : icon.Height;

@@ -251,8 +251,8 @@ internal static class ListWriters
         return context.Sheet.Class(ItemLooks.Class(context, item, part, presenter, ItemLooks.Checked), style.Append(Clip(item)));
     }
 
-    /// <summary>The clip of an item whose theme clips it to its bounds, as Fluent's <c>ListBoxItem</c> does (LAYOUT-190), unless its one line of text already clips it at its content box (BUTTONS-344).</summary>
-    private static string Clip(ContentControl item) => item.ClipToBounds && ItemLooks.OneLine(item).Length == 0 ? "overflow:hidden;" : string.Empty;
+    /// <summary>The clip of an item, which clips to its bounds as every templated control does unless it says otherwise (<see cref="Clipping"/>, LAYOUT-190).</summary>
+    private static string Clip(ContentControl item) => ItemLooks.Clip(item);
 
     /// <summary>
     /// The named border an item container theme draws around the content presenter as its template's root (a game tile's

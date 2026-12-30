@@ -37,7 +37,7 @@ internal static class DrawingSvg
         var written = Append(body, clips, paints, drawing);
         clips.Append(paints.Definitions);
         return written
-            ? string.Create(CultureInfo.InvariantCulture, $"<svg width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\"{(control.ClipToBounds ? string.Empty : " overflow=\"visible\"")}{attributes}>{(clips.Length > 0 ? $"<defs>{clips}</defs>" : string.Empty)}{body}</svg>")
+            ? string.Create(CultureInfo.InvariantCulture, $"<svg width=\"{CssValues.Num(size.Width)}\" height=\"{CssValues.Num(size.Height)}\" viewBox=\"0 0 {CssValues.Num(size.Width)} {CssValues.Num(size.Height)}\"{(Clipping.Clips(control) ? string.Empty : " overflow=\"visible\"")}{attributes}>{(clips.Length > 0 ? $"<defs>{clips}</defs>" : string.Empty)}{body}</svg>")
             : null;
     }
 

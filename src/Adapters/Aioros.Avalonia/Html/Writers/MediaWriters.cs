@@ -240,10 +240,10 @@ internal static class MediaWriters
         context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;pointer-events:auto}}\n");
         context.Plan.Literal("<div");
         context.Root(viewbox, null, style, attributes: false);
-        var clipped = viewbox.ClipToBounds ? " " + ClippedChild : string.Empty;
-        if (viewbox.ClipToBounds)
+        var clipped = Clipping.Clips(viewbox) ? " " + ClippedChild : string.Empty;
+        if (Clipping.Clips(viewbox))
         {
-            context.Sheet.AddRule(ClippedChild, $".{ClippedChild}{{overflow:hidden}}\n");
+            context.Sheet.AddRule(ClippedChild, $".{ClippedChild}{{overflow:clip}}\n");
         }
 
         context.Plan.Literal($" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}{clipped}\">");

@@ -124,28 +124,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// Whether a text takes its color from the item it is written in: nothing between it and the item's presenter sets a
     /// foreground, so the item's look gives it the color of the item's state, as Avalonia's inherited foreground does.
     /// </summary>
-    public bool ColorFromItem(Visual text)
-    {
-        for (var current = text; _item is not null && current is not null; current = current.GetVisualParent())
-        {
-            if (ReferenceEquals(current, _item))
-            {
-                return true;
-            }
-
-            if (current.IsSet(TextElement.ForegroundProperty) && !ForwardsForeground(current))
-            {
-                return false;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Whether a template part sets its foreground to its templated control's (<c>{TemplateBinding Foreground}</c>), which then still inherits the item's.</summary>
-    private static bool ForwardsForeground(Visual part) =>
-        part.TemplatedParent is StyledElement parent && global::Avalonia.Data.BindingOperations.GetBindingExpressionBase(part, TextElement.ForegroundProperty) is { } expression
-        && TemplateBindings.Property(expression, parent) == TextElement.ForegroundProperty;
+    public bool ColorFromItem(Visual text) => _item is not null && Looks.InheritedValues.Reaches(text, _item, TextElement.ForegroundProperty);
 
     /// <summary>Writes a field's id inside its <c>name="f…"</c>, closed by the writer, and marks a field whose value goes nowhere <c>data-aioros-local</c> right after it (SSR-292).</summary>
     /// <summary>Reserves a field's id under its key without writing it, for the elements of the field a list writes per item (<see cref="IdNode.Reserved"/>).</summary>
@@ -241,8 +220,13 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     {
         var style = new StringBuilder();
         var animated = MotionStyles.Append(control, style, Sheet);
-        return BoxStyles.FocusLayer(style.Append(BoxStyles.Outer(control, parent, animated)), Sheet);
+        return BoxStyles.FocusLayer(style.Append(BoxStyles.Outer(control, parent, animated)).Append(InPlaceClip(control)), Sheet);
     }
+
+    /// <summary>The controls written in place of a clipping wrapper that adds no element, whose own element carries the wrapper's clip (<see cref="ContainerWriter.PassThrough"/>).</summary>
+    public HashSet<Control> ClippedInPlace { get; } = [];
+
+    private string InPlaceClip(Control control) => ClippedInPlace.Contains(control) && !Clipping.Clips(control) ? Clipping.InPlace(control) : string.Empty;
 
     /// <summary>The control's minimum height for its own element: the one its field's parts give it inside the element that carries its whole box, its own otherwise.</summary>
     public double MinHeight(Control control) => Wrapped.Contains(control) ? FieldParts.MinHeight(control) : control.MinHeight;
@@ -253,7 +237,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         if (!Wrapped.Contains(control))
         {
             var animated = Sheet.Begin(control, MotionStyles.Append(control, style, Sheet));
-            BoxStyles.FocusLayer(style.Append(BoxStyles.Box(control, parent, animated, size)), Sheet);
+            BoxStyles.FocusLayer(style.Append(BoxStyles.Box(control, parent, animated, size)).Append(InPlaceClip(control)), Sheet);
         }
 
         FontFaces.Append(style.Append(Sheet.Aligned(control)), control, Sheet);

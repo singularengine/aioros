@@ -167,7 +167,7 @@ internal static class LayoutWriters
     /// </summary>
     private static void WriteUntransformed(HtmlContext context, LayoutTransformControl control, Control child, ParentKind parent)
     {
-        if (!control.ClipToBounds && double.IsNaN(control.Width) && double.IsNaN(control.Height))
+        if (!Clipping.Clips(control) && double.IsNaN(control.Width) && double.IsNaN(control.Height))
         {
             context.Write(child, parent);
             return;

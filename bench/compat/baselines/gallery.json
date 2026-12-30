@@ -17,7 +17,7 @@
     "/ dark focus": {
       "colors": 100.0,
       "layout": 89.47,
-      "pixels": 95.42,
+      "pixels": 94.87,
       "texts": 95.0
     },
     "/ dark normal": {
@@ -65,7 +65,7 @@
     "/controls/buttons dark focus": {
       "colors": 93.33,
       "layout": 82.22,
-      "pixels": 90.08,
+      "pixels": 89.29,
       "texts": 97.83
     },
     "/controls/buttons dark normal": {
@@ -89,7 +89,7 @@
     "/controls/buttons light focus": {
       "colors": 80.0,
       "layout": 82.22,
-      "pixels": 91.55,
+      "pixels": 90.96,
       "texts": 97.83
     },
     "/controls/buttons light normal": {
@@ -161,7 +161,7 @@
     "/controls/items dark focus": {
       "colors": 86.67,
       "layout": 93.33,
-      "pixels": 91.03,
+      "pixels": 89.63,
       "texts": 97.83
     },
     "/controls/items dark normal": {
@@ -185,7 +185,7 @@
     "/controls/items light focus": {
       "colors": 77.78,
       "layout": 93.33,
-      "pixels": 92.44,
+      "pixels": 91.6,
       "texts": 97.83
     },
     "/controls/items light normal": {

@@ -318,5 +318,5 @@ internal static class ExpanderWriters
     }
 
     private static string Transform(Control part) =>
-        part.GetBaseValue(Visual.RenderTransformProperty) is { HasValue: true, Value: { Value.IsIdentity: false } transform } ? CssValues.Transform(transform) : "none";
+        SettledValues.Of(part, Visual.RenderTransformProperty) is { Value.IsIdentity: false } transform ? CssValues.Transform(transform) : "none";
 }

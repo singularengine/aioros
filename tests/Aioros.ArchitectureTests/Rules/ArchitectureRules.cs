@@ -47,6 +47,7 @@ public static class ArchitectureRules
             ["no-type-over-600-lines"] = NoTypeOver600Lines,
             ["no-avalonia-namespace-outside-the-adapter"] = NoAvaloniaNamespaceOutsideTheAdapter,
             ["projects-target-every-supported-runtime"] = ProjectsTargetEverySupportedRuntime,
+            ["value-sources-only-where-documented"] = ValueSourcesOnlyWhereDocumented,
         }.ToImmutableDictionary();
 
     private static IEnumerable<Violation> EveryProjectIsMapped(Workspace workspace) =>
@@ -127,6 +128,25 @@ public static class ArchitectureRules
         select new Violation(project.Name, project.Role is ProjectRole.Generator
             ? $"declares {string.Join(';', project.TargetFrameworks)} instead of netstandard2.0, which the compilers load"
             : $"declares {string.Join(';', project.TargetFrameworks)} instead of the runtimes in src/Directory.Build.props");
+
+    private static IEnumerable<Violation> ValueSourcesOnlyWhereDocumented(Workspace workspace)
+    {
+        var reads = (from project in workspace.Projects
+                     from tree in project.Files
+                     from node in tree.GetRoot().DescendantNodes()
+                     let api = ValueSources.Api(node)
+                     where api is not null
+                     select (Project: project.Name, Site: ValueSources.Site(node), Api: api, File: Path.GetFileName(tree.FilePath))).ToList();
+        var undocumented = reads
+            .Where(read => !ValueSources.Documented.ContainsKey($"{read.Project}: {read.Site}"))
+            .Select(read => new Violation(read.Project, $"{read.Api} in {read.File} ({read.Site}) reads a value's source outside the documented sites"))
+            .Distinct();
+        var projects = workspace.Projects.Select(project => project.Name).ToHashSet(StringComparer.Ordinal);
+        var stale = ValueSources.Documented.Keys
+            .Where(key => projects.Contains(key[..key.IndexOf(':', StringComparison.Ordinal)]) && !reads.Any(read => $"{read.Project}: {read.Site}" == key))
+            .Select(key => new Violation(key[..key.IndexOf(':', StringComparison.Ordinal)], $"{key[(key.IndexOf(':', StringComparison.Ordinal) + 2)..]} is a documented value-source site that reads none"));
+        return undocumented.Concat(stale);
+    }
 
     private static IEnumerable<Violation> Packages(SourceProject project, string prefix) =>
         project.PackageReferences

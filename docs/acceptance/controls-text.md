@@ -612,7 +612,7 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 - **Given** a 13 px `TextBlock` 200 px wide with `TextWrapping="Wrap"`, `MaxHeight="36"` and four lines of text, above another text
 - **When** the page is written and laid out in Chromium beside Avalonia's render
-- **Then** the text below starts where the desktop draws it, within 1 px, two whole lines below the first text's top, and the text block clips what is past them (`overflow:hidden`).
+- **Then** the text below starts where the desktop draws it, within 1 px, two whole lines below the first text's top, and the text block clips what is past them (`overflow:clip`).
 
 ## Lab interactions, control batch 9
 
@@ -641,3 +641,14 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a column holding a left-aligned multi-line `TextBox` with `TextWrapping="Wrap"`, `MaxWidth="520"`, `Height="160"` and a short line of text, a left-aligned single-line `TextBox` with no width and a short text, and a stretched single-line `TextBox` with no width
 - **When** the page is written and laid out in Chromium beside Avalonia's render at 900 px
 - **Then** the two left-aligned boxes are as wide as the desktop draws them, within 4 px, under 520 px; the stretched box fills the column on both; and a text longer than 520 px makes the multi-line box 520 px wide on the web and wraps, where Avalonia, which measures the wrapped lines, makes it as wide as the widest of them, at most 8 px less (CSS sizes a wrapping box at the width it wraps at).
+
+## Effective values
+
+### TEXT-238: A multi-line text box scrolls its text inside its clip
+
+*Precedent: a `TextBox` clips at its bounds, as every templated control does (LAYOUT-265), and scrolls its text inside that clip through its template's `ScrollViewer` (Fluent `TextBox.xaml`, `PART_ScrollViewer`). The browser's `<textarea>` does both as a scroll container (HTML, "the textarea element"); the shared clip's `overflow:clip` on it stopped it scrolling, so Folio's editor in the lab lost its scroll bar and the text below its edge.*
+
+- **Given** an 80 px tall, 200 px wide text box that accepts returns, holding eight lines
+- **When** the page is written and laid out in Chromium and its text area is scrolled down by 40 px
+- **Then** the text area's `overflow-y` is `auto` and its `scrollTop` is above 0.
+

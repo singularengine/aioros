@@ -501,7 +501,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         Assert.Equal(
             ["fade 125 linear linear", "slide-x 300 linear linear 1", "fade 350 cubic-bezier(.11,0,.5,0) cubic-bezier(.33,1,.68,1)", "slide-y 200 linear linear 0"],
             marked.Values.Select(value => value.Transition));
-        Assert.All(marked.Values, value => Assert.Matches($$"""\.{{value.Class}}\{[^}]*position:relative;overflow:hidden;[^}]*\}""", page.Css));
+        Assert.All(marked.Values, value => Assert.Matches($$"""\.{{value.Class}}\{[^}]*overflow:clip;[^}]*position:relative;[^}]*\}""", page.Css));
         Assert.DoesNotContain("animation", page.Css, StringComparison.Ordinal);
         Assert.DoesNotContain("@keyframes", page.Css, StringComparison.Ordinal);
         Assert.Matches("<div class=\"c( k[0-9a-f]+)?\"><div[^>]*>Still</div></div>", html);
@@ -548,7 +548,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             return await tab.ScreenshotAsync();
         });
         var desktop = await fixture.CaptureAsync("""
-            <Grid Width="300" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="50">
+            <Grid Width="300" Height="200" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="50" ClipToBounds="True">
               <Border Background="Blue"><Border.RenderTransform><Rotate3DTransform AngleY="45" Depth="300" CenterZ="-150" /></Border.RenderTransform><TextBlock Text="Mars" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
               <Border Background="Red"><Border.RenderTransform><Rotate3DTransform AngleY="-45" Depth="300" CenterZ="-150" /></Border.RenderTransform><TextBlock Text="Earth" FontSize="40" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
             </Grid>
@@ -658,7 +658,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
 
         var html = EngineFixture.Body(page);
         Assert.Matches("^<section class=\"c (k[0-9a-f]+)\"><div[^>]*>Top</div><div class=\"c\" style=\"flex:1 0 auto\"><div[^>]*>Body</div></div><div[^>]*>Bottom</div></section>$", html);
-        Assert.Matches("\\{flex:1 1 0%;min-height:0;background:#ffffff;border-width:0;color:#000000;\\}", page.Css);
+        Assert.Matches("\\{overflow:clip;flex:1 1 0%;min-height:0;background:#ffffff;border-width:0;color:#000000;\\}", page.Css);
     }
 
     [Fact]
@@ -764,7 +764,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
 
         var html = EngineFixture.Body(page, editor);
         Assert.Matches("^<div class=\"cp[^\"]*\"><div class=\"cpp\"><section[^>]*><div[^>]*><div[^>]*>Slide 1</div></div></section></div><div class=\"cpp cpi\"><section[^>]*><div[^>]*><div[^>]*>Slide 2</div></div></section></div></div>$", html);
-        Assert.Contains(".cp{display:flex;flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;", page.Css, StringComparison.Ordinal);
+        Assert.Contains(".cp{display:flex;flex-direction:row;scroll-snap-type:x mandatory;", page.Css, StringComparison.Ordinal);
+        Assert.Matches("\\.k[0-9a-f]+\\{overflow:clip;[^}]*overflow-x:auto;\\}", page.Css);
         Assert.Contains(".cp>.cpp{flex:0 0 100%;min-width:0;scroll-snap-align:start;", page.Css, StringComparison.Ordinal);
         Assert.Contains(".cp>.cpi{scroll-initial-target:nearest}", page.Css, StringComparison.Ordinal);
     }

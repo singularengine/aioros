@@ -171,7 +171,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </RelativePanel>
             """);
 
-        Assert.Contains("position:relative;anchor-scope:all;overflow:clip;min-height:44px;", page.Css, StringComparison.Ordinal);
+        Assert.Matches("\\{width:200px;overflow:clip;[^}]*position:relative;anchor-scope:all;min-height:44px;", page.Css);
         Assert.Contains("position:absolute;anchor-name:--A;left:0;top:0;background:#ff0000;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;left:anchor(--A right);top:anchor(--A top);background:#0000ff;", page.Css, StringComparison.Ordinal);
         Assert.Contains("position:absolute;right:0;top:anchor(--A bottom);background:#008000;", page.Css, StringComparison.Ordinal);
@@ -217,7 +217,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = ControlHarness.OrdinalBody(page, [null]);
 
         var splitter = Assert.Single(Regex.Matches(html, "<div role=\"separator\" tabindex=\"0\" aria-orientation=\"vertical\" aria-valuenow=\"50\" aria-valuemin=\"0\" aria-valuemax=\"100\" data-aioros-split=\"c 0 2\" data-aioros-tracks=\"s a s\" data-aioros-step=\"10px\" class=\"(k[0-9a-f]+)\"><input type=\"hidden\" name=\"f0\" value=\"50\"></div>"));
-        Assert.Contains($".{splitter.Groups[1].Value}{{min-width:6px;grid-column:2 / span 1;grid-row:1 / span 1;min-height:6px;background:rgba(255,255,255,0.4);touch-action:none;cursor:col-resize;}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains($".{splitter.Groups[1].Value}{{min-width:6px;overflow:clip;grid-column:2 / span 1;grid-row:1 / span 1;min-height:6px;background:rgba(255,255,255,0.4);touch-action:none;cursor:col-resize;}}", page.Css, StringComparison.Ordinal);
         Assert.Matches("<div role=\"separator\" tabindex=\"0\" aria-orientation=\"horizontal\" aria-valuenow=\"50\" aria-valuemin=\"0\" aria-valuemax=\"100\" data-aioros-split=\"r 0 2\" data-aioros-tracks=\"s a s\" data-aioros-step=\"10px\" class=\"k[0-9a-f]+\"><input type=\"hidden\" name=\"f1\" value=\"50\"></div>", html);
     }
 
@@ -363,7 +363,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         var rule = Assert.Single(Regex.Matches(html, "^<hr class=\"(k[0-9a-f]+)\">$"));
-        Assert.Contains($".{rule.Groups[1].Value}{{margin:4px 12px 4px 12px;height:1px;margin-top:auto;margin-bottom:auto;border:0;flex-shrink:0;background:rgba(0,0,0,0.4);}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains($".{rule.Groups[1].Value}{{margin:4px 12px 4px 12px;height:1px;overflow:clip;margin-top:auto;margin-bottom:auto;border:0;flex-shrink:0;background:rgba(0,0,0,0.4);}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -513,7 +513,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Contains("height:10px;opacity:0.5;overflow:hidden;z-index:2;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("height:10px;opacity:0.5;overflow:clip;z-index:2;", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -926,7 +926,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync("""
             <StackPanel Orientation="Horizontal" Margin="20">
               <Button Content="Go" RenderTransform="scale(1)" />
-              <Border Width="40" Height="32" Background="Lime" />
+              <Border Width="40" Height="32" Margin="-6,0,0,0" Background="Lime" />
             </StackPanel>
             """);
         using var playwright = await Microsoft.Playwright.Playwright.CreateAsync();
@@ -935,7 +935,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         await tab.Keyboard.PressAsync("Tab");
         var box = await tab.Locator("button").BoundingBoxAsync();
         var shot = SkiaSharp.SKBitmap.Decode(await tab.ScreenshotAsync());
-        var ring = shot.GetPixel((int)(box!.X + box.Width) + 1, (int)(box.Y + (box.Height / 2)));
+        var ring = shot.GetPixel((int)(box!.X + box.Width) - 1, (int)(box.Y + (box.Height / 2)));
 
         Assert.True(await tab.EvaluateAsync<bool>("() => document.activeElement.matches('button:focus-visible')"));
         Assert.False(ring is { Red: < 60, Green: > 200, Blue: < 60 }, ring.ToString());
@@ -1328,8 +1328,8 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("\\{width:32px;height:32px;overflow:hidden;[^}]*border-radius:16px 16px 16px 16px;", page.Css);
-        Assert.DoesNotMatch("\\{width:20px;height:20px;[^}]*overflow:hidden", page.Css);
+        Assert.Matches("\\{width:32px;height:32px;overflow:clip;[^}]*border-radius:16px 16px 16px 16px;", page.Css);
+        Assert.DoesNotMatch("\\{width:20px;height:20px;[^}]*overflow", page.Css);
     }
 
     [Fact]
@@ -1715,6 +1715,6 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             }
             """);
 
-        Assert.Equal("auto true 200 Save visible", laid);
+        Assert.Equal("auto true 200 Save clip", laid);
     }
 }

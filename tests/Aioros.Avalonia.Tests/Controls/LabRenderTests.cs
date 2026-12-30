@@ -86,7 +86,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
             """);
         var borders = Regex.Matches(html, "<div class=\"c (k[0-9a-f]{8})\"></div>").Select(match => Rule(html, match.Groups[1].Value)).ToArray();
 
-        Assert.Contains("overflow:hidden;clip-path:inset(0 round 24px 24px 24px 24px);", borders[0], StringComparison.Ordinal);
+        Assert.Contains("overflow:clip;clip-path:inset(0 round 24px 24px 24px 24px);", borders[0], StringComparison.Ordinal);
         Assert.DoesNotContain("clip-path", borders[1], StringComparison.Ordinal);
     }
 
@@ -192,7 +192,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
         var item = Regex.Match(html, "<label class=\"(it[0-9a-f]{8}) (k[0-9a-f]{8})\"");
 
         Assert.True(item.Success, html);
-        Assert.Contains("overflow:hidden", Rule(html, item.Groups[1].Value) + Rule(html, item.Groups[2].Value), StringComparison.Ordinal);
+        Assert.Contains("overflow:clip", Rule(html, item.Groups[1].Value) + Rule(html, item.Groups[2].Value), StringComparison.Ordinal);
     }
 
     [Fact]

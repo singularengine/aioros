@@ -10,7 +10,7 @@ internal static class MediaFamily
 {
     public static ImmutableArray<IControlWriter> Writers { get; } =
     [
-        new ControlWriter<Aioros.Avalonia.Controls.Icon>(InputWriters.WriteIcon) { Rooted = true },
+        new ControlWriter<Aioros.Avalonia.Controls.Icon>(IconWriters.WriteIcon) { Rooted = true },
         new ControlWriter<Aioros.Avalonia.Controls.Chart>(ChartWriters.WriteChart),
         new ControlWriter<Canvas>(CanvasWriters.WriteCanvas, canvas => !Panels.CanvasPlacement.Positions(canvas)) { Rooted = true },
         new ControlWriter<PathIcon>(ShapeWriters.WritePathIcon),

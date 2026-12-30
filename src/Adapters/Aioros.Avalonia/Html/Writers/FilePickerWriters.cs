@@ -25,7 +25,7 @@ internal static class FilePickerWriters
         style.Append(context.MinHeight(picker) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(picker))};" : string.Empty);
         style.Append(parts is null ? "position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;" : "position:relative;display:flex;cursor:pointer;" + ButtonWriters.ContentAlignment(context, picker, parts));
         ToggleWriters.AddHidden(context);
-        context.Sheet.AddRule("fp", "label:has(>input[type=file]:focus-visible){outline:2px solid currentColor;outline-offset:2px}\nlabel[data-chosen]:not(:has([data-aioros-file-name]))::after{content:attr(data-chosen);margin-left:8px;opacity:.75}\n");
+        context.Sheet.AddRule("fp", "label:has(>input[type=file]:focus-visible){outline:2px solid currentColor;outline-offset:-2px}\nlabel[data-chosen]:not(:has([data-aioros-file-name]))::after{content:attr(data-chosen);margin-left:8px;opacity:.75}\n");
         context.Plan.Literal("<label");
         context.Root(picker, context.Sheet.States(look), style, attributes: false);
         context.Plan.Literal(">");

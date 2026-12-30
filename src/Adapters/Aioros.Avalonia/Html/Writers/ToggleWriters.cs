@@ -388,6 +388,21 @@ internal static class ToggleWriters
         }
     }
 
+    /// <summary>
+    /// The opening of a toggle switch's header: a text Fluent's header presenter shows on one line stays on one line, no
+    /// wider than the switch and clipped there, as its <c>TextBlock</c> clips to its own bounds (BUTTONS-354).
+    /// </summary>
+    private static string SwitchHeader(HtmlContext context, ToggleSwitch toggle)
+    {
+        if (!OneLineTexts.Writes(toggle))
+        {
+            return "<span>";
+        }
+
+        context.Sheet.AddRule("tsh", ".tsh{white-space:pre;overflow:clip;max-width:100%}\n");
+        return "<span class=\"tsh\">";
+    }
+
     public static void WriteToggleSwitch(HtmlContext context, ToggleSwitch toggle, ParentKind parent)
     {
         var (style, own) = StateLooks.OwnStyle(toggle, MarkLooks.States(toggle, ".tsr>input"), () =>
@@ -396,14 +411,14 @@ internal static class ToggleWriters
             BoxStyles.Font(box, toggle.FontSize, toggle.FontWeight, toggle.Foreground);
             return box;
         });
-        var mark = MarkLooks.Class(context, toggle, style, target: ">.tsr>input", input: ".tsr>input", own: own);
+        var mark = MarkLooks.Class(context, toggle, style, target: ">.tsr>input", input: ".tsr>input", own: own, beside: ">.tsr>:is(.off,.on)");
         style.Append(mark is null ? "display:inline-flex;flex-direction:column;align-items:flex-start;cursor:pointer;user-select:none;" : string.Empty);
         context.Plan.Literal("<label");
         context.Root(toggle, mark ?? SwitchLook(context, toggle), style, attributes: false);
         context.Plan.Literal(">");
         if (toggle.Content is not null && (mark is null || MarkLooks.ContentFirst(toggle)))
         {
-            context.Plan.Literal("<span>");
+            context.Plan.Literal(SwitchHeader(context, toggle));
             BoundContent(context, toggle);
             context.Plan.Literal("</span>");
         }

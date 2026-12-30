@@ -24,7 +24,7 @@ public static class HandledFields
 
     /// <summary>The state the post carries for the toggle, or the one the page wrote when it carries none.</summary>
     private static bool Held(FieldLog fields, SlotSpec spec, ImmutableDictionary<string, string> form) =>
-        fields.States.FirstOrDefault(state => !state.Modal && state.Field.Path == spec.Path) is { } state && form.TryGetValue("_s" + state.Index.ToString(CultureInfo.InvariantCulture) + ItemKeys.Suffix(state.ItemKey), out var posted)
+        fields.States.FirstOrDefault(state => !state.Modal && state.Field.Path == spec.Path) is { } state && form.TryGetValue("_s" + state.Index.ToString(CultureInfo.InvariantCulture) + state.Suffix, out var posted)
             ? bool.TryParse(posted, out var flag) && flag
             : Slots.LocalPaths.TryRead(spec.Path!, out var local) && local.Initial is true;
 }

@@ -36,6 +36,9 @@ internal sealed class FormFields : IReadOnlyList<Control>
     /// <summary>The key of the list item being written, which the fields added now carry.</summary>
     public UInt128? ItemKey { get; set; }
 
+    /// <summary>The place in its keyed item of the item of a list without identity being written, which the states written now carry (<see cref="HtmlOutput.ItemPlace"/>).</summary>
+    public string? ItemPlace { get; set; }
+
     public int Count => _controls.Count;
 
     /// <summary>Whether the fields added now are inert: written from a trace of a closed overlay, a post neither binds nor presses them.</summary>

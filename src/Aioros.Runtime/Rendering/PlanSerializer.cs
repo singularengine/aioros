@@ -431,6 +431,7 @@ public static partial class PlanSerializer
         var failure = Bodied(writer, "each", repeat.Source, repeat.Body);
         Identity(writer, repeat.ItemKey, repeat.Listed);
         Flag(writer, "w", repeat.Windowed);
+        Flag(writer, "pl", repeat.Placed);
 
         if (failure is not null || !repeat.Positional)
         {

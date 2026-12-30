@@ -13,7 +13,9 @@ namespace Aioros.Avalonia.Html.Templating;
 /// <summary>
 /// A <c>ContentControl</c> whose content is bound to data that takes its <c>DataTemplate</c> by type: the presenter is
 /// written once per typed template, each learned from the bound value when it is of that type or from a stand-in, and
-/// each render picks the case of the value's type.
+/// each render picks the case of the value's type; a content control's null value is written as Avalonia's presenter
+/// builds it, with its default template, which no typed template takes (ENGINE-1000). A transitioning control keeps
+/// its outgoing content in its other presenter while a null value comes in, so its null value is not planned.
 /// </summary>
 internal static class TypedContent
 {
@@ -63,9 +65,34 @@ internal static class TypedContent
             }
         }
 
+        var none = owner is TransitioningContentControl ? default : Null(plan, owner, presenter, write);
         TopLevel.GetTopLevel(owner)?.UpdateLayout();
+        ThemeLooks.ExpandTemplates(presenter);
         var source = new SlotSpec("one", path);
-        plan.Add(new RepeatNode(Slots.Getter(source), [new TypeSwitchNode(cases.ToImmutable())]) { Source = source });
+        var repeat = new RepeatNode(Slots.Getter(source), [new TypeSwitchNode(cases.ToImmutable())]) { Source = source };
+        if (none.IsDefault)
+        {
+            plan.Add(repeat);
+            return;
+        }
+
+        var set = new SlotSpec("test", path, "set");
+        var unset = set with { Argument = "null" };
+        plan.Add(new ConditionNode(Slots.Getter(set), [repeat]) { Source = set });
+        plan.Add(new ConditionNode(Slots.Getter(unset), none) { Source = unset });
+    }
+
+    /// <summary>What the presenter shows for a null content, in the owner's scope.</summary>
+    private static ImmutableArray<IPlanNode> Null(PlanRecorder plan, ContentControl owner, ContentPresenter presenter, Action<ContentPresenter> write)
+    {
+        using (LocalBindings.Override(owner, ContentControl.ContentProperty, null))
+        {
+            TopLevel.GetTopLevel(owner)?.UpdateLayout();
+            ThemeLooks.ExpandTemplates(presenter);
+            plan.Begin(plan.Scope);
+            write(presenter);
+            return plan.End();
+        }
     }
 
     private static ContentPresenter? Holding(ContentControl owner, object sample) =>

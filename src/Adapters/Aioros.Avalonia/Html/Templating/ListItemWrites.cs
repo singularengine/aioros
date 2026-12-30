@@ -9,7 +9,7 @@ internal static class ListItemWrites
     public static void EnterItem(this HtmlContext context, UInt128? key)
     {
         context.Fields.ItemKey = key;
-        context.Plan.Add(new ItemKeyNode(key));
+        context.Plan.Add(new ItemKeyNode(key, context.Fields.ItemPlace));
     }
 
     /// <summary>Starts an item of a bound list on the engine: its key for the names written in it and its place in the region's shape.</summary>

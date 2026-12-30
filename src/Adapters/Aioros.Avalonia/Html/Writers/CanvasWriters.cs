@@ -78,7 +78,9 @@ internal static class CanvasWriters
     /// in a box whose size is the canvas's alone (<c>contain:size</c>, as an unsized canvas measures nothing). It lets the
     /// pointer through to the canvas's box, or past a canvas without a background, and its shapes take it back on what they
     /// paint, as Avalonia hit-tests a canvas on its own bounds when it has a background and each shape on its geometry, where
-    /// an <c>&lt;svg&gt;</c> in HTML is hit on its whole box (<see cref="Panels.EmptyBoxes"/>).
+    /// an <c>&lt;svg&gt;</c> in HTML is hit on its whole box (<see cref="Panels.EmptyBoxes"/>). A shape a bound visibility
+    /// hides is left out with its definitions kept, as the plan, which writes it inside a condition, defines its paints
+    /// for every model (MEDIA-285).
     /// </summary>
     private static void WriteDrawing(HtmlContext context, List<Shape> children, Rect area, HashSet<Shape> hidden)
     {
@@ -95,7 +97,13 @@ internal static class CanvasWriters
                 WriteShape(context, shape, paints, area);
                 context.Plan.Add(new ConditionNode(visible.Getter, context.Plan.End()) { Source = visible.Spec });
             }
-            else if (!hidden.Contains(shape))
+            else if (hidden.Contains(shape))
+            {
+                context.Plan.Begin(context.Plan.Scope);
+                WriteShape(context, shape, paints, area);
+                _ = context.Plan.End();
+            }
+            else
             {
                 context.Plan.Mark = context.Plan.Design ? DesignMarks.Of(shape) : null;
                 WriteShape(context, shape, paints, area);

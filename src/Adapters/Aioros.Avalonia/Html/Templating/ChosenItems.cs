@@ -49,6 +49,6 @@ internal static class ChosenItems
             }
         }
 
-        plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), [new SelectorNode(choose, bodies.ToImmutable()) { Selector = spec }]) { Source = SlotSpec.Bound(path) }, ItemIdentity.Path(items, null)));
+        plan.Add(ItemIdentity.Keyed(plan, new RepeatNode(PropertyPaths.Getter(path), [new SelectorNode(choose, bodies.ToImmutable()) { Selector = spec }]) { Source = SlotSpec.Bound(path) }, ItemIdentity.Path(items, null), items));
     }
 }

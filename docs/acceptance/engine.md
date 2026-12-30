@@ -3196,3 +3196,25 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a model whose hot observable gives every subscriber its current count, advanced every 1.6 s of a fake `TimeProvider`, and whose label's first read after it is armed advances the clock by 1.7 s, and a page whose texts show the count and the label
 - **When** the page is mounted, the model armed and the page compiled, so that the count changes while the plan is checked
 - **Then** the plan is reusable and writes `1`, the count both sides read once the check is made again.
+
+### ENGINE-999: A state in a nested list's item names its place in the keyed item
+
+- **Given** a list of turns keyed by `Id`, each holding a list without identity of parts of two types under a bound visibility, the tool part's template a toggle button bound two way to `IsOpen`
+- **When** the page is planned from a turn with one tool part and rendered for turns with none, two and three, and planned from a first turn that hides its parts (a question before the agent's turn)
+- **Then** the plan stays reusable and writes what the engine writes for each: every toggle's state in its own part, numbered within the part and named with its turn's key and the part's index in the turn (`_s0~1a2b3c4d….2`), as ASP.NET MVC names a nested collection's fields (`Items[2].Name`) and Phoenix's `inputs_for` its nested forms
+- **When** the browser posts the page with two tool parts as it was written, the second toggle checked
+- **Then** both paths restore each state into its own part and open the second part alone
+- **When** a post carries the second toggle's state to a turn that now holds one tool part
+- **Then** both paths answer `PostStatus.Stale` and no part is opened.
+
+### ENGINE-1000: A bound content its template shows is planned while it is null
+
+*Precedent: Avalonia's `ContentPresenter` builds a null content with its default template when its `ContentTemplate` does not take it (Avalonia 12.2.1 `ContentPresenter.CreateChild`: `FindDataTemplate(content, template) ?? FuncDataTemplate.Default`, an empty `TextBlock`), as the plan of a templated control's presenter already writes a null value from what the presenter built (ENGINE-161). Found in the lab's Cpanel, whose routes canvas (`ContentControl Content="{Binding Flight}"` with a `ContentTemplate` of `x:DataType="m:Flight"`) is null until the first decision: the plan, which writes one case per typed template, wrote nothing for it where the engine writes that empty text, so `/reparto` left the plan at those warm-ups.*
+
+- **Given** a `ContentControl` whose `Content` is bound to a nullable `Parcel` and whose `ContentTemplate` (`x:DataType="m:Parcel"`) holds a text bound to its label and a canvas whose path is shown by `Express`
+- **When** the page is planned with the parcel null and with one, and rendered for no parcel, an express one and a slow one
+- **Then** both plans are reusable and write what the engine writes for each: the empty text Avalonia's default template builds while the parcel is null, and the template's text and drawing for a parcel, its label the parcel's own and never the stand-in's.
+- **When** a `TransitioningContentControl` with the same template, its label in a `Run`, and a page transition is planned with a parcel and rendered for both parcels
+- **Then** its plan is reusable and writes what the engine writes, its null value not planned, since the control keeps its outgoing content in its other presenter while a null value comes in.
+- **When** a `ContentControl` with a typed template in a `Viewbox`, its drawing reaching into the grid row below, is planned with a value
+- **Then** its plan is reusable and writes what the engine writes, the row below lifted over the drawing as Avalonia's render lifts it (found in the lab's Prism).

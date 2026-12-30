@@ -135,6 +135,28 @@ public sealed class CanvasDrawingTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "MEDIA-285")]
+    public async Task AHiddenShapesEffectIsDefinedInItsDrawingAsThePlanDefinesItAsync()
+    {
+        const string Body = """
+            <Canvas Width="200" Height="140" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Rectangle Canvas.Left="10" Canvas.Top="10" Width="40" Height="30" Fill="#3366ff" />
+              <Path Data="M60,100 C100,100 100,20 180,20" Stroke="#22d3ee" StrokeThickness="3" IsVisible="{Binding Show}">
+                <Path.Effect><DropShadowEffect OffsetX="0" OffsetY="0" BlurRadius="10" Color="#22d3ee" Opacity="0.9" /></Path.Effect>
+              </Path>
+            </Canvas>
+            """;
+        var shown = await fixture.PlansLikeAvaloniaAsync(Body, new Secret(true), new Secret(false));
+        var hidden = await fixture.PlansLikeAvaloniaAsync(Body, new Secret(false), new Secret(true));
+        var (on, off) = (EngineFixture.Body(shown, new Secret(true)), EngineFixture.Body(shown, new Secret(false)));
+
+        Assert.Equal(off, EngineFixture.Body(hidden, new Secret(false)));
+        Assert.All([on, off], static html => Assert.Contains("<feDropShadow dx=\"0\" dy=\"0\"", html, StringComparison.Ordinal));
+        Assert.Contains(" filter=\"url(#vf", on, StringComparison.Ordinal);
+        Assert.DoesNotContain("<path", off, StringComparison.Ordinal);
+    }
+
+    [Fact]
     [Trait("AC", "MEDIA-55")]
     public async Task AShrinkingViewboxInACenteredStackKeepsItsChildsSizeAsync()
     {

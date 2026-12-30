@@ -11,7 +11,7 @@ namespace Aioros.Avalonia.Html.Variants;
 /// <summary>
 /// A bound property with a few possible values that only change how Avalonia lays out or styles the control (an
 /// alignment or any other enum, a grid cell, a library's own flag that sets a pseudo-class, as Aioros.Cosmo's
-/// <c>Field.IsInvalid</c> sets <c>:invalid</c>, on a library panel, whose flag only styles it, or a library's attached flag on a control that opens a flyout, Aioros.Cosmo's <c>c:Popover.IsOpen</c>, whose open flyout is written marked open: a templated control's own properties are learned by value, and a control that builds something from its own flag, a dialog's <c>IsOpen</c>, is not toggled while the page is written): the control is written once per value, each as Avalonia renders it, with
+/// <c>Field.IsInvalid</c> sets <c>:invalid</c>, on a library panel, whose flag only styles it, or a library's attached flag on a control that opens a flyout, Aioros.Cosmo's <c>c:Popover.IsOpen</c>, whose open flyout is written marked open: a templated control's own properties are learned by value, and a control that builds something from its own flag, a dialog's <c>IsOpen</c>, is not toggled while the page is written, and a bound <c>Web.Shimmer</c>, which only marks the text and the texts it holds): the control is written once per value, each as Avalonia renders it, with
 /// what its descendants bind of it read as constants of that value (<see cref="ConstantBindings.LearnedConstant"/>), and
 /// each render picks the one of the model's value. A grid cell is clamped to the grid's rows and columns, as Avalonia
 /// places it; a value Avalonia cannot convert leaves the property's default.
@@ -96,7 +96,7 @@ internal static class ValueVariants
             return ([.. values.Cast<object>().Distinct()], string.Empty, string.Empty);
         }
 
-        if (type == typeof(bool) && (LibraryFlag(control, property) || PageFlag(control, property)))
+        if (type == typeof(bool) && (LibraryFlag(control, property) || PageFlag(control, property) || property == Markup.Web.ShimmerProperty))
         {
             return ([false, true], string.Empty, string.Empty);
         }

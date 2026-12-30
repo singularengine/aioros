@@ -18,6 +18,12 @@ internal static class SplitWriters
 
     public const string DecreaseGlyph = Decrease;
 
+    /// <summary>
+    /// The primary part of a split button, which takes the room the chevron leaves and clips its content at its content
+    /// box, as Fluent's template arranges the primary button in a star column and its text clips to its own bounds (BUTTONS-353).
+    /// </summary>
+    private const string Primary = "flex:1 1 auto;overflow:clip;overflow-clip-margin:content-box;";
+
     private const string Increase = "<svg viewBox=\"0 0 20 10\" width=\"16\" height=\"8\" fill=\"currentColor\"><path d=\"M0,9 L10,0 20,9 19,10 10,2 1,10 z\"/></svg>";
     private const string Decrease = "<svg viewBox=\"0 0 20 10\" width=\"16\" height=\"8\" fill=\"currentColor\"><path d=\"M0,1 L10,10 20,1 19,0 10,8 1,0 z\"/></svg>";
 
@@ -36,7 +42,7 @@ internal static class SplitWriters
             context.Plan.Literal("<button type=\"button\"");
             context.Root(button, states, style);
             context.Plan.Literal(button.IsEffectivelyEnabled ? ">" : " disabled>");
-            ToggleWriters.BoundContent(context, button);
+            DropDownContent(context, button);
             context.Plan.Literal($"{Chevron}</button>");
             return;
         }
@@ -45,9 +51,28 @@ internal static class SplitWriters
         context.Plan.Literal($"<button type=\"button\" popovertarget=\"{target}\"");
         context.Root(button, states, style, $"anchor-name:--{target}");
         context.Plan.Literal(">");
-        ToggleWriters.BoundContent(context, button);
+        DropDownContent(context, button);
         context.Plan.Literal($"{Chevron}</button>");
         WriteFlyout(context, target, button.Flyout, button);
+    }
+
+    /// <summary>
+    /// A drop-down button's text on one line, in a box that shrinks beside the chevron and clips it there, as Fluent's
+    /// template arranges its content in a star column before the chevron's auto one (BUTTONS-353); a bare text would be a
+    /// flex item no narrower than its text, which pushes the chevron out of a narrow button.
+    /// </summary>
+    private static void DropDownContent(HtmlContext context, DropDownButton button)
+    {
+        if (!OneLineTexts.Writes(button))
+        {
+            ToggleWriters.BoundContent(context, button);
+            return;
+        }
+
+        context.Sheet.AddRule("ddt", ".ddt{flex:1 1 auto;min-width:0;overflow:clip}\n");
+        context.Plan.Literal("<span class=\"ddt\">");
+        ToggleWriters.BoundContent(context, button);
+        context.Plan.Literal("</span>");
     }
 
     public static void WriteFlyout(HtmlContext context, string id, FlyoutBase flyout, Control owner)
@@ -242,7 +267,7 @@ internal static class SplitWriters
         var style = new StringBuilder(string.Concat(look.Rest.Select(static declaration => $"{declaration.Key}:{declaration.Value};")));
         style.Append(presenter.Padding != default ? $"padding:{BoxStyles.Edges(presenter.Padding)};" : string.Empty);
         style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;align-items:center;cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
-        style.Append(secondary ? "justify-content:center;" : "flex:1 1 auto;");
+        style.Append(secondary ? "justify-content:center;" : Primary);
         var rules = string.Concat(look.Rules.Select(static rule => string.Concat(rule.Rule.Select(static declaration => $"{declaration.Key}:{declaration.Value};"))));
         var name = "ts" + CssValues.Hash(rules + secondary);
         context.Sheet.AddRule(name, rules.Length == 0 ? string.Empty : (secondary ? $":has(>label>input:checked)>.{name}" : $".{name}:has(>input:checked)") + $"{{{rules}}}\n");
@@ -259,7 +284,7 @@ internal static class SplitWriters
         }
 
         style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;align-items:center;cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
-        style.Append(secondary ? "justify-content:center;" : "flex:1 1 auto;");
+        style.Append(secondary ? "justify-content:center;" : Primary);
         return style;
     }
 

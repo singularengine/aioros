@@ -17,13 +17,21 @@ internal static class SelfAlignment
     /// desired height (LAYOUT-230), and an aligned control without a height of its own is no taller than its cell, as
     /// Avalonia arranges it at the smaller of its desired height and its slot (LAYOUT-275).
     /// </summary>
+    /// <summary>
+    /// Whether a stretched control with a <c>MaxWidth</c> is centered in its cell by <c>justify-self</c>, its margins kept
+    /// in pixels: a grid item's <c>auto</c> margins add nothing to an auto track, which then holds only the maximum where
+    /// Avalonia's grid sizes the column to the control and its margins (LAYOUT-277).
+    /// </summary>
+    public static bool CentersInCell(Control control) =>
+        Horizontal(control) is null && double.IsFinite(control.MaxWidth) && double.IsNaN(control.Width) && !BoundStyles.Margin(control);
+
     public static void InCell(StringBuilder style, Control control)
     {
         if (Horizontal(control) is { } justify)
         {
             style.Append(CultureInfo.InvariantCulture, $"justify-self:{justify.Replace("flex-", string.Empty, StringComparison.Ordinal)};");
         }
-        else if (double.IsFinite(control.MaxWidth) && double.IsNaN(control.Width) && !LocalBindings.IsBound(control, Layoutable.MaxWidthProperty) && !BoundStyles.Margin(control))
+        else if (CentersInCell(control))
         {
             var sides = control.Margin.Left + control.Margin.Right;
             style.Append(sides == 0 ? "justify-self:center;width:100%;" : $"justify-self:center;width:calc(100% - {CssValues.Px(sides)});");

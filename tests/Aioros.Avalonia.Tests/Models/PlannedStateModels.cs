@@ -31,3 +31,10 @@ public sealed class NestedTurns(params NestedTurn[] turns)
 
     public IEnumerable<bool> Opened => Turns.SelectMany(static turn => turn.Parts).OfType<NestedTool>().Select(static tool => tool.IsOpen);
 }
+
+public sealed record Parcel(bool Express, string Label);
+
+public sealed class Delivery(Parcel? parcel)
+{
+    public Parcel? Parcel { get; } = parcel;
+}

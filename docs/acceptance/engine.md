@@ -3207,3 +3207,10 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** a post carries the second toggle's state to a turn that now holds one tool part
 - **Then** both paths answer `PostStatus.Stale` and no part is opened.
 
+### ENGINE-1000: A bound content its template shows is planned while it is null
+
+*Precedent: Avalonia's `ContentPresenter` builds a null content with its default template when its `ContentTemplate` does not take it (Avalonia 12.2.1 `ContentPresenter.CreateChild`: `FindDataTemplate(content, template) ?? FuncDataTemplate.Default`, an empty `TextBlock`), as the plan of a templated control's presenter already writes a null value from what the presenter built (ENGINE-161). Found in the lab's Cpanel, whose routes canvas (`ContentControl Content="{Binding Flight}"` with a `ContentTemplate` of `x:DataType="m:Flight"`) is null until the first decision: the plan, which writes one case per typed template, wrote nothing for it where the engine writes that empty text, so `/reparto` left the plan at those warm-ups.*
+
+- **Given** a `ContentControl` whose `Content` is bound to a nullable `Parcel` and whose `ContentTemplate` (`x:DataType="m:Parcel"`) holds a text bound to its label and a canvas whose path is shown by `Express`
+- **When** the page is planned with the parcel null and with one, and rendered for no parcel, an express one and a slow one
+- **Then** both plans are reusable and write what the engine writes for each: the empty text Avalonia's default template builds while the parcel is null, and the template's text and drawing for a parcel, its label the parcel's own and never the stand-in's.

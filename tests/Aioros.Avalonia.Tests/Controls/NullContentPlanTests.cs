@@ -20,6 +20,10 @@ public sealed class NullContentPlanTests(EngineFixture fixture)
         </ContentControl>
         """;
 
+    private static readonly string Transitioning = Body.Replace("ContentControl", "TransitioningContentControl", StringComparison.Ordinal)
+        .Replace("<TextBlock Text=\"{Binding Label}\" />", "<TextBlock><Run Text=\"{Binding Label}\" /></TextBlock>", StringComparison.Ordinal)
+        .Replace("<TransitioningContentControl.ContentTemplate>", "<TransitioningContentControl.PageTransition><CrossFade Duration=\"0:0:0.2\" /></TransitioningContentControl.PageTransition><TransitioningContentControl.ContentTemplate>", StringComparison.Ordinal);
+
     [Fact]
     [Trait("AC", "ENGINE-1000")]
     public async Task ABoundContentItsTemplateShowsIsPlannedWhileItIsNullAsync()
@@ -28,6 +32,7 @@ public sealed class NullContentPlanTests(EngineFixture fixture)
         var empty = await fixture.PlansLikeAvaloniaAsync(Body, none, express, slow);
         var full = await fixture.PlansLikeAvaloniaAsync(Body, express, none, slow);
         var nothing = EngineFixture.Body(empty, none);
+        await fixture.PlansLikeAvaloniaAsync(Transitioning, express, slow);
 
         Assert.Equal(nothing, EngineFixture.Body(full, none));
         Assert.DoesNotContain("<svg", nothing, StringComparison.Ordinal);

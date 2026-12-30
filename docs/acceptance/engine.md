@@ -3214,3 +3214,5 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** a `ContentControl` whose `Content` is bound to a nullable `Parcel` and whose `ContentTemplate` (`x:DataType="m:Parcel"`) holds a text bound to its label and a canvas whose path is shown by `Express`
 - **When** the page is planned with the parcel null and with one, and rendered for no parcel, an express one and a slow one
 - **Then** both plans are reusable and write what the engine writes for each: the empty text Avalonia's default template builds while the parcel is null, and the template's text and drawing for a parcel, its label the parcel's own and never the stand-in's.
+- **When** a `TransitioningContentControl` with the same template, its label in a `Run`, and a page transition is planned with a parcel and rendered for both parcels
+- **Then** its plan is reusable and writes what the engine writes, its null value not planned, since the control keeps its outgoing content in its other presenter while a null value comes in.

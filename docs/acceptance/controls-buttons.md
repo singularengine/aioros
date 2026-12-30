@@ -846,3 +846,35 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the mark sits 6 px from the control's top as on the desktop, so the color inside the control's left edge at its middle is the desktop's, and the boxes and texts are where Avalonia places them, within 2 px.
 
+### BUTTONS-353: A narrow drop-down, split or link button clips its one-line text at its content box
+
+*Precedent: Fluent's `DropDownButton` template holds its content in a star column before the chevron's auto column, `SplitButton` its primary button in a star column before the secondary, and a `TextBlock` clips to its own bounds (`ClipToBoundsProperty.OverrideDefaultValue<TextBlock>(true)`), as BUTTONS-344 does for a button; a bare text in a flex box is an item no narrower than its text.*
+
+- **Given** a hyperlink button, a drop-down button, a split button and a toggle split button 150 px wide, each with a text wider than that
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** each text stays on one line and is cut where Avalonia cuts it (the content box, before the chevron or the secondary part), so the chevron stays in view, within 2 px.
+
+### BUTTONS-354: A toggle switch's header stays on one line
+
+*Precedent: Fluent's `ToggleSwitch` header is a `ContentPresenter` that does not wrap, so a text header wider than the switch is one line clipped at its width; the web wrapped it, making the switch taller.*
+
+- **Given** a toggle switch 150 px wide in a vertical stack, and one with a `MaxWidth` of 90 in an auto grid column, each with a long header
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the header is one line as wide as the switch, the switch is 55 px tall, and the on text sits where Avalonia places it, within 2 px.
+
+### BUTTONS-355: A toggle switch's on and off texts are centered on its track
+
+*Precedent: Fluent's `ToggleSwitch` template centers the knob's track and the on and off content presenters in the same 32 px row; the web centered the texts on the track's margin box, which is taller below.*
+
+- **Given** a toggle switch with a short header in a vertical stack
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the on text's top is 31 px below the switch's top, as on the desktop, within 2 px.
+
+### BUTTONS-356: A toggle switch without a header keeps its track centered on its on and off texts
+
+*Precedent: Fluent's `ToggleSwitch` template holds the track and the on and off content presenters in one grid aligned to the top, its rows 6 px, the track's and 6 px, with the presenters spanning all three (Avalonia 12 `Themes.Fluent/Controls/ToggleSwitch.xaml`), so the whole row is held at the top and the texts stay centered on the track; BUTTONS-352 holds only a mark whose top-aligned part leaves the content outside, as `CheckBox.xaml` and `RadioButton.xaml` do. The lab's Muster and Hail showed the track 3 px below its text.*
+
+- **Given** a checked toggle switch with on and off texts and no header, in an auto grid cell and in a vertical stack
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** each track's filled rows are the rows Avalonia fills, within 1 px, so the track stays centered on its on text, and the texts are where Avalonia places them, within 2 px.
+

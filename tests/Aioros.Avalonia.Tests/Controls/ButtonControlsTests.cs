@@ -320,7 +320,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Body, toggles);
         await fixture.PostInOrderAsync(Body, toggles);
 
-        Assert.Matches("<label class=\"[^\"]+\"><span>Wi-Fi</span><span class=\"[^\"]+\"><input type=\"checkbox\" role=\"switch\" name=\"f0\" value=\"on\" data-change checked><span class=\"off\">Off</span><span class=\"on\">On</span></span></label>", ControlHarness.OrdinalBody(page, new Toggles()));
+        Assert.Matches("<label class=\"[^\"]+\"><span class=\"tsh\">Wi-Fi</span><span class=\"[^\"]+\"><input type=\"checkbox\" role=\"switch\" name=\"f0\" value=\"on\" data-change checked><span class=\"off\">Off</span><span class=\"on\">On</span></span></label>", ControlHarness.OrdinalBody(page, new Toggles()));
         Assert.Matches($"input:checked\\)>\\.tsr>input\\{{[^}}]*background-color:{Regex.Escape(await ColorAsync("ToggleSwitchFillOn"))};", page.Css);
         Assert.Matches("input:checked~\\.off,[^{]+input:not\\(:checked\\)~\\.on\\{visibility:hidden\\}", page.Css);
         Assert.False(toggles.Bold);
@@ -348,9 +348,9 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Sort<svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\"><span class=\"ddt\">Sort</span><svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
         Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"\\?sort=name\"><span class=\"mh\">By name</span></a>", html);
-        Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*>Info<svg.*?</button><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*><span class=\"ddt\">Info</span><svg.*?</button><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
         Assert.Contains("name=\"f0\"", html, StringComparison.Ordinal);
     }
 

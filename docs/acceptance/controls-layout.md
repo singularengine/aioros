@@ -744,6 +744,12 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 - **Given** an items control whose item template is a panel holding a border and a button whose class `cta` the item binds (`Classes.cta="{Binding On}"`), which a style `Button.cta` gives `RenderTransform`, the first item's class on and the second's off (Neon's featured plan)
 - **When** the page is compiled for one model and rendered for another
 - **Then** the plan is reusable, the same HTML as a page compiled with each model, and the border is lifted in every item: a style a bound class would apply counts for every item, whichever value its model gives.
+- **Given** an items control whose item template is a grid of a border and a text, the border holding a `Panel` whose class `live` the item binds (`Classes.live="{Binding On}"`) and, in it, an `Ellipse.ping` that `Panel > Ellipse.ping` hides and `Panel.live > Ellipse.ping` shows and scales with key frames, the first item's class on and the second's off (Cpanel's session dots)
+- **When** the page is compiled for one model and rendered for another
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and the grid's children are lifted (`z-index:0`) in every item: an element a style a bound class would apply shows counts as shown for every item, whichever value its model gives.
+- **Given** an items control whose item template is a grid of an `Ellipse.hd` and a text, the ellipse's class `on` bound to the item (`Classes.on="{Binding On}"`) and `Ellipse.hd.on` giving it a `DropShadowEffect`, the first item's class on and the second's off (Cpanel's handoff rows)
+- **When** the page is compiled for one model and rendered for another
+- **Then** the plan is reusable, the same HTML as a page compiled with each model, and the grid's children are lifted (`z-index:0`) in every item: an effect or an opacity mask a style a bound class would apply counts for every item, as a transform does.
 
 ### LAYOUT-116: A header stacked below its breakpoint only grows taller
 
@@ -1442,4 +1448,12 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a combo box with a `MaxHeight` of 24, set locally in an auto grid cell and from a style in a grid cell at 390 px
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the combo box is 32 px tall and its text sits where Avalonia places it, within 2 px.
+
+### LAYOUT-277: A stretched control with a maximum width keeps its margins in an auto column
+
+*Precedent: Avalonia's `Grid` sizes an auto column to its child's desired width, margins included (`Layoutable.MeasureCore` adds them), and `ArrangeCore` centers a stretched control its `MaxWidth` keeps narrower than the slot; a CSS grid item's `auto` margins add nothing to an auto track (CSS Grid §6.1, §11.5), so the track held only the maximum and the control lost its margins from its width.*
+
+- **Given** a text with a `MaxWidth` of 90 and a `Margin` of `10,4` in a grid's auto column, set locally and bound
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the text is 90 px wide, 10 px from the column's left edge, within 2 px.
 

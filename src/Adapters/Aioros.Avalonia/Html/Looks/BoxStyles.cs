@@ -21,7 +21,7 @@ internal static class BoxStyles
     public static StringBuilder Box(Control control, ParentKind parent, IReadOnlySet<string> animated, bool size = true)
     {
         var style = new StringBuilder();
-        Margin(style, control);
+        Margin(style, control, parent);
         if (size)
         {
             Size(style, control);
@@ -69,7 +69,7 @@ internal static class BoxStyles
     public static StringBuilder Outer(Control control, ParentKind parent, IReadOnlySet<string> animated)
     {
         var style = new StringBuilder();
-        Margin(style, control);
+        Margin(style, control, parent);
         Size(style, control);
         if (control.MinWidth > 0)
         {
@@ -263,10 +263,10 @@ internal static class BoxStyles
         return parent is StackPanel { Orientation: Orientation.Horizontal } or WrapPanel { Orientation: Orientation.Horizontal };
     }
 
-    private static void Margin(StringBuilder style, Control control)
+    private static void Margin(StringBuilder style, Control control, ParentKind parent)
     {
         var margin = control.Margin;
-        var center = CentersByMaxWidth(control);
+        var center = CentersByMaxWidth(control) && !(parent is ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Grid && SelfAlignment.CentersInCell(control));
         if ((margin == default && !center) || BoundStyles.Margin(control))
         {
             return;
@@ -387,7 +387,7 @@ internal static class BoxStyles
                 .Concat(Application.Current?.DataTemplates ?? [])).OfType<DataTemplate>();
 
     private static bool Raised(Control held, bool inItem) =>
-        held.IsVisible && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
+        (held.IsVisible || MotionStyles.Shows(held)) && (held is Canvas || held.ZIndex != 0 || (inItem ? Set(held, Visual.RenderTransformProperty) && Moves(held) || Set(held, Visual.EffectProperty) && Layered(held) : Moves(held) || Layered(held)) || Escapes(held, inItem));
 
     private static bool Set(Control held, AvaloniaProperty property) => held.GetDiagnostic(property).Priority is not BindingPriority.StyleTrigger and not BindingPriority.Animation;
 
@@ -400,12 +400,12 @@ internal static class BoxStyles
 
     /// <summary>
     /// Whether the control's own element paints in the layer of positioned elements, as a transformed one does: a filter or
-    /// a mask (MEDIA-43, MEDIA-44), or the positioned box a transitioning content control plays its page transition in,
+    /// a mask (MEDIA-43, MEDIA-44), its own or one a style a bound class would apply gives it (LAYOUT-115), or the positioned box a transitioning content control plays its page transition in,
     /// which holds what its template draws (LAYOUT-106). Lifted with its siblings, it is a stacking context of its own, so
     /// what it holds stays inside it and no lifted element of its content rises above a later sibling.
     /// </summary>
     private static bool Layered(Control control) =>
-        EffectStyles.Filter(control.Effect) is not null || control.OpacityMask is not null
+        EffectStyles.Filter(control.Effect) is not null || control.OpacityMask is not null || MotionStyles.Layers(control)
         || (control is TransitioningContentControl turning && Writers.PageWriters.Transition(turning.PageTransition, !turning.IsTransitionReversed) is not null);
 
 

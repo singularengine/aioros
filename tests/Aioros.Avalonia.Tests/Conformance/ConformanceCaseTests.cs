@@ -51,6 +51,30 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
     public Task AChoiceTallerThanItsMarksRowKeepsItsMarkAtTheTopAsync() =>
         HoldsAsync("""{"control":"CheckBox","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Width=150"]}""", """{"control":"RadioButton","parent":"grid-auto","width":1600,"sets":["MinHeight=70"]}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-277")]
+    public Task AStretchedControlWithAMaximumWidthKeepsItsMarginsInAnAutoColumnAsync() =>
+        HoldsAsync("""{"control":"TextBlock","parent":"grid-auto","width":1600,"content":"long","sets":["MaxWidth=90","Margin=10,4"]}""", """{"control":"TextBlock","parent":"grid-auto","width":1600,"content":"long","source":"bound","sets":["MaxWidth=90","Margin=10,4"]}""");
+
+    [Fact]
+    [Trait("AC", "BUTTONS-353")]
+    public Task ANarrowDropDownSplitOrLinkButtonClipsItsOneLineTextAtItsContentBoxAsync() =>
+        HoldsAsync(
+            """{"control":"HyperlinkButton","parent":"stack-v","width":1600,"content":"long","sets":["Width=150"]}""",
+            """{"control":"DropDownButton","parent":"stack-v","width":1600,"content":"long","sets":["Width=150"]}""",
+            """{"control":"SplitButton","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Width=150"]}""",
+            """{"control":"ToggleSplitButton","parent":"stack-v","width":1600,"content":"long","sets":["Width=150"]}""");
+
+    [Fact]
+    [Trait("AC", "BUTTONS-354")]
+    public Task AToggleSwitchsHeaderStaysOnOneLineAsync() =>
+        HoldsAsync("""{"control":"ToggleSwitch","parent":"stack-v","width":1600,"content":"long","sets":["Width=150"]}""", """{"control":"ToggleSwitch","parent":"grid-auto","width":390,"content":"long","sets":["MaxWidth=90"]}""");
+
+    [Fact]
+    [Trait("AC", "BUTTONS-355")]
+    public Task AToggleSwitchsOnAndOffTextsAreCenteredOnItsTrackAsync() =>
+        HoldsAsync("""{"control":"ToggleSwitch","parent":"stack-v","width":1600,"content":"short"}""");
+
     private async Task HoldsAsync(params string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();

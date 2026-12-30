@@ -913,6 +913,9 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a page with a library control written by a slot writer (`IWrittenBySlot`) whose value property is bound to a list of the view model
 - **When** the page is planned
 - **Then** the control is written as its box (a `<div>` with its layout class and its accessible name) around a writer node that reads the binding's path, the plan has no failure, and rendering the plan for a model with other data writes the writer's output for that data, the same bytes the engine writes for that model.
+- **Given** the same kind of control whose type also draws itself on the desktop (it overrides `Render`, as Pictor's charts do), its value bound to a list of the view model (the lab's Cpanel, whose CPU chart took its page off the plan on every new sample)
+- **When** the page is planned and rendered for a model with data the compiled model did not hold
+- **Then** it is written by the same writer node, never learned by the values the compiled model held as a self-drawn control's drawing is, so the render with new data is written from the plan with the writer's output for that data.
 
 ### ENGINE-183: An unbound value is a literal like the engines
 

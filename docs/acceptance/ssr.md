@@ -3148,9 +3148,41 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 - **Given** a live page whose loader reads `sales`, answered once
 - **When** `sales` is invalidated after the answer and before its stream opens, the stream opens with the clock the answer wrote, and a second stream opens with the clock read after the invalidation
-- **Then** the answer carries `<meta name="aioros-live-at" content="…">` with the data clock read before its loaders ran; the first stream pushes the page with its fresh data at once, before any other invalidation; the second pushes nothing until `sales` is invalidated again.
+- **Then** the answer carries `<meta name="aioros-live-at" content="…">` with the stamp read before its loaders ran, the process's epoch and the data clock separated by a dot; the first stream pushes the page with its fresh data at once, before any other invalidation; the second pushes nothing until `sales` is invalidated again.
 
 *Precedent: Phoenix LiveView renders again when its socket connects after the static render; found in the lab's Ledger, whose statement stayed on its skeleton in a fresh browser window because it was assembled between the page's answer and its stream's opening.*
+
+### SSR-990: A live stream opened on another server, or after a restart, brings the page up to date
+
+- **Given** the page of SSR-602, answered by one server
+- **When** its stream opens on a second server with data versions of their own (another process behind the same address, or the same app after a restart, whose clock counts from zero again), with the stamp the answer wrote and before any invalidation, and a second stream opens on the first server with the same stamp
+- **Then** the stream on the second server pushes the page with its fresh data at once; the stream on the first server pushes nothing until `sales` is invalidated.
+
+*Precedent: Phoenix LiveView calls `mount` again on every reconnect, so a reconnected page always renders the server's current state, and a join whose session is `stale` or `unauthorized` falls back to a page request (`phoenix_live_view` `assets/js/phoenix_live_view/view.ts`, the join error handler); a Mercure hub that does not know a subscriber's `Last-Event-ID` (lost after a restart) answers `Mercure-Last-Event-ID: earliest`, and the subscriber "SHOULD re-fetch the original topic" (Mercure specification, "Reconnection, State Reconciliation, and Event Sourcing"). Found in review: a stamp was a bare clock of the process, so a page answered before a restart or by another server compared its clock with a fresh counter and missed what changed while it was away.*
+
+### SSR-991: A live stream whose stamp has no epoch or cannot be read brings the page up to date
+
+- **Given** the page of SSR-602
+- **When** streams open with a stamp of no epoch (`_at=0`, as earlier versions wrote it), an empty epoch (`_at=.0`), the epoch and no clock (`_at=<epoch>.`), a clock that is not a number (`_at=<epoch>.x`), and with no stamp at all
+- **Then** each stream with a stamp pushes the page with its fresh data at once, before any invalidation, and none fails; the stream with no stamp pushes nothing until `sales` is invalidated, since its page asked for no catch-up.
+
+*Precedent: SSR-990: LiveView falls back to a page request for a session it cannot verify, and Mercure sends a subscriber whose `Last-Event-ID` it does not know back to the full state; a stamp the server cannot read is one it did not issue.*
+
+### SSR-992: A page reopens a live stream the server refused, after a growing random wait
+
+- **Given** a live page in the browser whose loader reads `sales`, the browser's clock held and its random draw at one half, and a server (as a proxy during a deploy) that answers the page's stream `503` twice and then lets it through
+- **When** `sales` is invalidated while the stream is refused, and the clock runs
+- **Then** the browser gives the refused stream up (an `EventSource` that is not answered `200` with `text/event-stream` is closed for good) and the script opens it again after half of a bound that starts at 1 s, doubles each attempt and stops at 30 s: no stream before 500 ms, the second at 500 ms, none before 1 s more, the third then; once it is accepted it pushes the page with its fresh data, by SSR-602's stamp.
+
+*Precedent: the installed app's `LiveReconnection` (AWS's "full jitter", from 1 s to 30 s); htmx's SSE extension reopens an `EventSource` whose `readyState` is `CLOSED` after a doubling wait. The `EventSource` API exposes no status and no headers of a refused answer, and the SSE `retry:` field arrives only on an accepted stream, so a proxy's `Retry-After` cannot reach the script; Phoenix's and SignalR's browser clients reconnect on their own schedule without it, and a probe request would add load to a server that is refusing it.*
+
+### SSR-993: A page reopens a refused live stream when it is shown again or the network comes back
+
+- **Given** the page of SSR-992 with its stream refused once
+- **When** the page is hidden and the wait passes, then it is shown again; and, with the stream refused again, the browser goes `online` before the wait passes
+- **Then** no stream opens while the page is hidden and one opens as soon as it is shown; the `online` event opens one at once, before the wait passes.
+
+*Precedent: the installed app's `LiveReconnection.Wake`, as React Query's `refetchOnReconnect` and `refetchOnWindowFocus`; TanStack Query pauses refetching in the background (`refetchIntervalInBackground: false`), and a hidden tab has no visitor to show a refresh to.*
 
 ## Dragged ranges
 

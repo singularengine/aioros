@@ -88,6 +88,18 @@ public static class Warmup
         Finished(log, compiled, outcomes.Count, (long)elapsed.TotalMilliseconds, null);
     }
 
+    /// <summary>
+    /// Notes, before the server takes requests, the routes the warm-up of <paramref name="pages"/> compiles and reports: all
+    /// but those with parameters, whose URL it finds later. A request that compiles one of them first leaves its report to the
+    /// warm-up, since the server starts before the warm-up's first compile (<c>BackgroundService</c> runs it on the pool).
+    /// </summary>
+    public static void Announce(IEnumerable<PageDefinition> pages, PageHandler handler)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        ArgumentNullException.ThrowIfNull(handler);
+        handler.Plans.Warming(pages.Where(static page => !page.Route.Contains('{', StringComparison.Ordinal)).Select(static page => page.Route));
+    }
+
     /// <summary>The pages the web renders, to precompile and warm: the app's pages but the native-only ones, then the special pages it has.</summary>
     public static ImmutableArray<PageDefinition> Planned(IEnumerable<PageDefinition> pages, params PageDefinition?[] special) =>
         [.. pages.Where(static page => !page.NativeOnly), .. special.OfType<PageDefinition>()];
@@ -130,6 +142,7 @@ public static class Warmup
 
             try
             {
+                handler.Plans.Warming([page.Route]);
                 var outcome = await WarmAsync(page, request, services, handler, cancellationToken);
                 outcomes[at] = verify && !outcome.Entries.IsDefaultOrEmpty ? Measured(await VerifyAsync(outcome, page, request, services, handler, cancellationToken), request) : outcome;
                 requests.Add((page, request, at));

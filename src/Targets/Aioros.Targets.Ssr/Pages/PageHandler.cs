@@ -395,7 +395,7 @@ public sealed class PageHandler
             }
 
             var (entry, unkept) = await CompiledEntryAsync(page, models, theme, http.RequestAborted);
-            if (unkept)
+            if (unkept && !_cache.Warms(page.Route))
             {
                 PlanMisses.Unkept(http, page, entry.Page);
             }
@@ -413,28 +413,51 @@ public sealed class PageHandler
     public async ValueTask<CachedPage> EntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken) =>
         (await CompiledEntryAsync(page, models, theme, cancellationToken)).Entry;
 
-    /// <summary>The page's entry, and whether this compile is the one that found it cannot keep a plan.</summary>
+    /// <summary>
+    /// The page's entry, and whether this compile is the one that found it cannot keep a plan. One compile of a page runs
+    /// at a time for a theme and culture (<see cref="PlanCache.Compiles"/>): a request that meets the warm-up's compile,
+    /// or another request's, awaits it and takes the plan it kept, or the engine's answer when it kept none, as Next.js's
+    /// on-demand entries build a page once for every request that asks while it builds.
+    /// </summary>
     private async ValueTask<(CachedPage Entry, bool Unkept)> CompiledEntryAsync(PageDefinition page, ImmutableArray<object?> models, string theme, CancellationToken cancellationToken)
     {
-        if (_cache.TryGet(page.Route, theme, out var cached))
+        while (true)
         {
-            return (cached, false);
-        }
+            if (_cache.TryGet(page.Route, theme, out var cached))
+            {
+                return (cached, false);
+            }
 
-        if (_cache.Unplanned(page.Route, theme, out var failure))
-        {
-            return (_cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = failure }, _options, page.Live, page.Sources), false);
-        }
+            if (_cache.Unkept(page.Route, theme, out var unkept))
+            {
+                return (_cache.Document(await _engine.AnswerAsync(page, models, theme, cancellationToken) with { Failure = unkept.Failure, FailureAt = unkept.At, Failures = unkept.Failures }, _options, page.Live, page.Sources), false);
+            }
 
-        var compiled = await _engine.RenderAsync(page, models, theme, cancellationToken);
-        var entry = _cache.Document(compiled, _options, page.Live, page.Sources);
-        if (compiled.Reusable)
-        {
-            _cache.Store(page.Route, theme, entry);
-            return (entry, false);
-        }
+            var compile = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!_cache.Compiles(page.Route, theme, compile.Task, out var other))
+            {
+                await other.WaitAsync(cancellationToken);
+                continue;
+            }
 
-        return (entry, _cache.Unplan(page.Route, theme, compiled.Failure));
+            try
+            {
+                var compiled = await _engine.RenderAsync(page, models, theme, cancellationToken);
+                var entry = _cache.Document(compiled, _options, page.Live, page.Sources);
+                if (compiled.Reusable)
+                {
+                    _cache.Store(page.Route, theme, entry);
+                    return (entry, false);
+                }
+
+                return (entry, _cache.Unplan(page.Route, theme, UnkeptPlan.Of(compiled)));
+            }
+            finally
+            {
+                _cache.Compiled(page.Route, theme, compile.Task);
+                compile.SetResult();
+            }
+        }
     }
 
     public const string PlanHeader = "X-Aioros-Plan";

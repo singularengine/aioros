@@ -10,7 +10,11 @@ public sealed class PlanCache
 {
     private ImmutableDictionary<(string Route, string Theme, string Culture), CachedPage> _pages = ImmutableDictionary<(string Route, string Theme, string Culture), CachedPage>.Empty;
 
-    private ImmutableDictionary<(string Route, string Theme, string Culture), string?> _unplanned = ImmutableDictionary<(string Route, string Theme, string Culture), string?>.Empty;
+    private ImmutableDictionary<(string Route, string Theme, string Culture), UnkeptPlan> _unplanned = ImmutableDictionary<(string Route, string Theme, string Culture), UnkeptPlan>.Empty;
+
+    private ImmutableDictionary<(string Route, string Theme, string Culture), Task> _compiling = ImmutableDictionary<(string Route, string Theme, string Culture), Task>.Empty;
+
+    private ImmutableHashSet<string> _warmed = ImmutableHashSet.Create<string>(StringComparer.Ordinal);
 
     private ImmutableDictionary<string, ImmutableHashSet<string>> _engineFields = ImmutableDictionary<string, ImmutableHashSet<string>>.Empty;
 
@@ -75,20 +79,58 @@ public sealed class PlanCache
     public void Store(string route, string theme, string culture, CachedPage page) => ImmutableInterlocked.AddOrUpdate(ref _pages, (route, theme, culture), page, (_, _) => page);
 
     /// <summary>Whether compiling the page's plan failed for the theme in the current culture, and why, so later requests only render it.</summary>
-    public bool Unplanned(string route, string theme, out string? failure) => _unplanned.TryGetValue((route, theme, PageCultures.Key), out failure);
+    public bool Unplanned(string route, string theme, out string? failure)
+    {
+        var found = Unkept(route, theme, out var unkept);
+        failure = unkept?.Failure;
+        return found;
+    }
+
+    /// <summary>Whether compiling the page's plan failed for the theme in the current culture, with what the compile said of it.</summary>
+    public bool Unkept(string route, string theme, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out UnkeptPlan? unkept) =>
+        _unplanned.TryGetValue((route, theme, PageCultures.Key), out unkept);
 
     /// <summary>Remembers that the page's plan could not be compiled for the theme, until the plans are cleared; whether it was not remembered yet.</summary>
-    public bool Unplan(string route, string theme, string? failure)
+    public bool Unplan(string route, string theme, UnkeptPlan unkept)
     {
         var key = (route, theme, PageCultures.Key);
-        if (ImmutableInterlocked.TryAdd(ref _unplanned, key, failure))
+        if (ImmutableInterlocked.TryAdd(ref _unplanned, key, unkept))
         {
             return true;
         }
 
-        ImmutableInterlocked.AddOrUpdate(ref _unplanned, key, failure, (_, _) => failure);
+        ImmutableInterlocked.AddOrUpdate(ref _unplanned, key, unkept, (_, _) => unkept);
         return false;
     }
+
+    /// <summary>
+    /// Makes <paramref name="compile"/> the one compile of the page's plan for the theme in the current culture, unless one
+    /// is in flight: then <see langword="false"/> with that compile, which a second one awaits rather than compiling the page
+    /// again, as ASP.NET Core's runtime Razor compiler shares one compile task between a view's concurrent first requests.
+    /// </summary>
+    public bool Compiles(string route, string theme, Task compile, [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out Task? other)
+    {
+        var owner = ImmutableInterlocked.GetOrAdd(ref _compiling, (route, theme, PageCultures.Key), compile);
+        other = owner == compile ? null : owner;
+        return other is null;
+    }
+
+    /// <summary>Ends the compile <see cref="Compiles"/> made the page's one, once its plan or its failure is kept.</summary>
+    public void Compiled(string route, string theme, Task compile) =>
+        ImmutableInterlocked.Update(
+            ref _compiling,
+            static (compiling, entry) => compiling.TryGetValue(entry.Key, out var owner) && owner == entry.Compile ? compiling.Remove(entry.Key) : compiling,
+            (Key: (route, theme, PageCultures.Key), Compile: compile));
+
+    /// <summary>
+    /// Notes the routes a warm-up compiles and reports, so a request that compiles one first leaves the report to it
+    /// (<see cref="Warmup.Report"/>) rather than logging the same page twice.
+    /// </summary>
+    public void Warming(IEnumerable<string> routes) =>
+        ImmutableInterlocked.Update(ref _warmed, static (warmed, routes) => warmed.Union(routes), routes);
+
+    /// <summary>Whether a warm-up compiles and reports the route (<see cref="Warming"/>).</summary>
+    public bool Warms(string route) => Volatile.Read(ref _warmed).Contains(route);
 
     public int Preload(IEnumerable<PlannedPage> pages, IEnumerable<PageDefinition> definitions, SsrOptions options)
     {
@@ -151,7 +193,7 @@ public sealed class PlanCache
         }
         else
         {
-            ImmutableInterlocked.AddOrUpdate(ref _unplanned, key, failure, (_, _) => failure);
+            ImmutableInterlocked.AddOrUpdate(ref _unplanned, key, new UnkeptPlan(failure), (_, _) => new UnkeptPlan(failure));
         }
 
         if (Reloads == reloads)
@@ -160,7 +202,7 @@ public sealed class PlanCache
         }
 
         ImmutableInterlocked.Update(ref _pages, pages => page is not null && pages.TryGetValue(key, out var kept) && ReferenceEquals(kept, page) ? pages.Remove(key) : pages);
-        ImmutableInterlocked.Update(ref _unplanned, unplanned => page is null && unplanned.TryGetValue(key, out var kept) && kept == failure ? unplanned.Remove(key) : unplanned);
+        ImmutableInterlocked.Update(ref _unplanned, unplanned => page is null && unplanned.TryGetValue(key, out var kept) && kept.Failure == failure ? unplanned.Remove(key) : unplanned);
     }
 
     public void Clear()
@@ -172,3 +214,17 @@ public sealed class PlanCache
 }
 
 public sealed record CachedPage(CompiledPage Page, DocumentParts Parts);
+
+/// <summary>Why a page's compile kept no plan, where in the XAML when it knew, and the other failures it met.</summary>
+public sealed record UnkeptPlan(string? Failure, SourcePosition? At = null)
+{
+    /// <summary>Every failure the compile met, the first one included.</summary>
+    public ImmutableArray<PlanFailure> Failures { get; init; } = [];
+
+    /// <summary>What the compiled page says of its failure.</summary>
+    public static UnkeptPlan Of(CompiledPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return new UnkeptPlan(page.Failure, page.FailureAt) { Failures = page.Failures };
+    }
+}

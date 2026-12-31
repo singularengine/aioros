@@ -3126,6 +3126,22 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 *Precedent: Next.js names a page that opts out of static rendering and why (`Dynamic server usage` with its cause); the warm-up's own `WarmupPageUnplanned` warning, which a page compiled on its first request never met; found in [#219](https://github.com/singularengine/aioros/issues/219).*
 
+### SSR-994: A request that meets its page's compile in flight shares it
+
+- **Given** a page whose compile cannot keep its plan, the engine holding compiles, and the warm-up's compile of the page held
+- **When** a request for the page arrives, then the compile is released
+- **Then** the engine compiles the page once, and answers the request with a render of the request's own models (one answer); the warm-up reports the page as answered by the engine with the compile's place and reason; the log holds no `PlanUnkept`.
+
+*Precedent: ASP.NET Core's runtime Razor compiler keeps a view's compile as a task in its cache, so every concurrent first request of the view awaits the same one (`RuntimeViewCompiler.OnCacheMiss`); Next.js's on-demand entries build a page once for every request that asks while it is `ADDED` or `BUILDING` (`on-demand-entry-handler.ts`, `addEntry`). Found in the lab: on a loaded worker, Docket's and Patchwork's first request compiled `/` beside the warm-up and logged it a second time, a plan miss.*
+
+### SSR-995: A request that compiles its page before the warm-up leaves the report to the warm-up
+
+- **Given** the page of SSR-994, its route announced by the host's warm-up (`Warmup.Announce`) as the host starts, before its server takes requests
+- **When** a request for the page arrives and its compile is held, the warm-up then reaches the page, and the compile is released
+- **Then** the engine compiles the page once; the warm-up's outcome for the page is unplanned with the compile's reason and place, as when it compiles the page itself; the log holds no `PlanUnkept`, which a page no warm-up announces still logs (SSR-513).
+
+*Precedent: SSR-994. ASP.NET Core starts the server after the app's hosted services (`WebApplicationBuilder`, which appends `GenericWebHostService` after them), and since .NET 10 `BackgroundService` runs `ExecuteAsync` on the pool, so a request can reach a page before the warm-up's first compile; Next.js reports a page's build once, whichever request started it.*
+
 ## Live threads
 
 ### SSR-600: A live page the engine renders changes its models on the engine's thread

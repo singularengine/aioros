@@ -122,8 +122,10 @@ public static class PageEndpoints
         PageDefinition?[] special = [options?.NotFound, options?.Error, options?.NativeOnly];
         var access = pages.Where(page => !page.NativeOnly).Concat(special.OfType<PageDefinition>()).GroupBy(page => page.Route, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.SelectMany(page => page.Access).ToImmutableArray(), StringComparer.Ordinal);
+        var instant = pages.Where(page => !page.ViewCommands.IsEmpty).GroupBy(page => page.Route, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.SelectMany(page => page.ViewCommands).ToImmutableArray(), StringComparer.Ordinal);
         endpoints.MapGet(PageHandler.TemplatePath + "{fingerprint}", (HttpContext http, string fingerprint) =>
-            PageHandler.TemplateAsync(http, http.RequestServices.GetRequiredService<PlanCache>(), fingerprint, access));
+            PlanTemplates.AnswerAsync(http, http.RequestServices.GetRequiredService<PlanCache>(), fingerprint, access, instant));
     }
 
     private static PageHandler Handler(HttpContext http) => http.RequestServices.GetRequiredService<PageHandler>();

@@ -23,6 +23,7 @@ public sealed class PageHandler
     private readonly CrossSite.CrossOriginProtection _protection;
     private readonly PageAnswerWriter _writer;
     private readonly PostAnswers _posts;
+    private readonly InstantAnswers _instant;
 
     /// <summary>The options the handler answers with.</summary>
     internal SsrOptions Options => _options;
@@ -40,6 +41,7 @@ public sealed class PageHandler
         Pages = pages;
         _writer = new PageAnswerWriter(this, options);
         _posts = new PostAnswers(this, engine, cache, options, fields, _writer);
+        _instant = new InstantAnswers(this, cache, options, fields);
         Verifications = new Development.PlanVerifications(this, engine, cache, options);
     }
 
@@ -240,6 +242,12 @@ public sealed class PageHandler
         if (StateSeals.Open(posted.Values) is not { } opened)
         {
             Stale(http, "a travelling state it carries was not sealed by this server, or has expired");
+            return;
+        }
+
+        if (http.Request.Headers[InstantAnswers.Header] == "1")
+        {
+            await _instant.AnswerAsync(http, page, opened);
             return;
         }
 
@@ -444,48 +452,4 @@ public sealed class PageHandler
     public const string ViewHeader = RemoteLoaderResults.ViewHeader;
 
     public const string TemplatePath = "/_aioros/plan/";
-
-    /// <summary>
-    /// Answers a plan's template, which never changes for its fingerprint, under the access rules of the pages it belongs to:
-    /// to anyone when one of them is public, otherwise to a visitor one of them allows, kept in that browser alone.
-    /// </summary>
-    public static async Task TemplateAsync(HttpContext http, PlanCache cache, string fingerprint, IReadOnlyDictionary<string, ImmutableArray<PageAccess>> access)
-    {
-        ArgumentNullException.ThrowIfNull(http);
-        ArgumentNullException.ThrowIfNull(cache);
-        ArgumentNullException.ThrowIfNull(access);
-        var rules = cache.Routes(fingerprint).Where(access.ContainsKey).Select(route => access[route]).ToList();
-        if (rules.Count == 0 || cache.Template(fingerprint) is not { } plan)
-        {
-            http.Response.StatusCode = StatusCodes.Status404NotFound;
-            return;
-        }
-
-        var shared = rules.Exists(rule => rule.IsEmpty);
-        if (!shared && await RefusedAsync(http, rules) is { } refused)
-        {
-            http.Response.StatusCode = refused;
-            return;
-        }
-
-        http.Response.ContentType = "application/json";
-        http.Response.Headers.CacheControl = shared ? "public, max-age=31536000, immutable" : "private, max-age=31536000, immutable";
-        PlanTemplate.Write(http.Response.BodyWriter, plan.Body);
-        await http.Response.BodyWriter.FlushAsync(http.RequestAborted);
-    }
-
-    private static async Task<int?> RefusedAsync(HttpContext http, List<ImmutableArray<PageAccess>> rules)
-    {
-        int? refused = null;
-        foreach (var rule in rules)
-        {
-            refused = await Access.AccessRules.RefusedAsync(http, rule);
-            if (refused is null)
-            {
-                return null;
-            }
-        }
-
-        return refused;
-    }
 }

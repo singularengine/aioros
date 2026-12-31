@@ -156,6 +156,27 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
     }
 
     /// <summary>
+    /// Runs <paramref name="read"/> on this connection's models once the stream has done what it is doing, as the stream's
+    /// own work, leaving them and what the stream pushed as they were (an instant answer reads them to copy them);
+    /// <see langword="false"/>, without running it, when the stream ended first.
+    /// </summary>
+    public async Task<bool> ReadAsync(Func<LoadedPage, Task> read)
+    {
+        var post = new LivePost(async held =>
+        {
+            await read(held);
+            return (held, false);
+        }, new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously)) { Reads = true };
+        if (!_posts.Writer.TryWrite(post))
+        {
+            return false;
+        }
+
+        Signals.Wake();
+        return await post.Answered.Task;
+    }
+
+    /// <summary>
     /// Runs the posts handed to this connection, one at a time, each on the models the one before left. A post answered
     /// with the whole page leaves nothing of its own changes to push, since the answer shows them, as LiveView's reply to
     /// an event is the render that event caused; a view's answer leaves its changes to the next push.
@@ -167,6 +188,12 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
             try
             {
                 var (answered, whole) = await AnswerAsync(post);
+                if (post.Reads)
+                {
+                    post.Answered.SetResult(true);
+                    continue;
+                }
+
                 _loaded = answered;
                 _pushed = null;
                 Signals.Observe(_loaded.Models[page.Layouts.Length]);
@@ -368,5 +395,9 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
         return await post.Answer(_loaded);
     }
 
-    private sealed record LivePost(Func<LoadedPage, Task<(LoadedPage Loaded, bool Whole)>> Answer, TaskCompletionSource<bool> Answered);
+    private sealed record LivePost(Func<LoadedPage, Task<(LoadedPage Loaded, bool Whole)>> Answer, TaskCompletionSource<bool> Answered)
+    {
+        /// <summary>Whether the post only reads the connection's models (<see cref="ReadAsync"/>).</summary>
+        public bool Reads { get; init; }
+    }
 }

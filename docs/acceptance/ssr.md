@@ -1719,6 +1719,52 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the button is clicked, which hides the tip (OVERLAY-08), and the post's answer writes the same button and tip again while the pointer stays
 - **Then** the tip is still hidden, as Avalonia's `ToolTipService` reopens a tip only when the pointer comes to another control (Avalonia 12.2.1 `src/Avalonia.Controls/ToolTipService.cs:96-102`, `Update` at `:114`); once the pointer leaves and comes back, it shows again.
 
+## Instant answer script
+
+A press of a button whose command only changes the view (GENERATOR-736) is warmed up while the pointer is down or over it, and shown on the frame after the click; the post still decides. Precedents: Next.js `<Link>` and Turbo prefetch what a press will show before it commits, and only for requests with no effect (`GET`); InstantClick starts on `mousedown`/`touchstart` and commits nothing before the release; Phoenix LiveView's JS commands change the page before the server answers; React's `useOptimistic` and TanStack Query keep an optimistic state over the updates that arrive under it and drop it for the server's answer; Avalonia's `Button` activates on release (`ClickMode.Release`).
+
+### SSR-977: A warm-up answers what a view-only command changes and changes nothing kept
+
+- **Given** a live page in Chromium whose plan has a list of 30 chat rows, each a button whose command (`OpenCommand`, listed in `ViewCommands`) opens that chat, after its stream pushed the page's dynamics once
+- **When** the pointer goes down on a row's button and stays down
+- **Then** one post marked `X-Aioros-Instant: 1` is sent and answered `200` with `application/json` holding `p`, the paths and values that change in the page's dynamics, among them the open chat's title; the model the live connection holds still has no chat open, its command ran on a copy alone, the page shows no change and the stream pushes nothing for it.
+
+### SSR-978: A warm-up of anything else is answered with no content
+
+- **Given** the page of SSR-977
+- **When** the script posts a warm-up for a button whose command is not listed in `ViewCommands` (a data command), for a view-only button whose command cannot execute, and for a button the page does not hold
+- **Then** each is answered `204` with nothing run on any model, so the click is posted and shown as before.
+
+### SSR-979: A click on a warmed view-only button shows its answer before the post's answer
+
+- **Given** the page of SSR-977, a row's warm-up answered, and the click's post held on its way to the server
+- **When** the row is clicked
+- **Then** before the post is answered the page shows the chat open with its title, as the warm-up's patch applied over the dynamics last shown; once the post is answered with the same page, nothing in the body changes again (no mutation), and the post carried the snapshot the page had before the click.
+
+### SSR-980: A prediction a live update or the server overrides is replaced once, with no step back
+
+- **Given** the page of SSR-979 with the row's prediction shown and its post held, its frames recorded one by one (`requestAnimationFrame`)
+- **When** a live update renames that chat and is pushed before the post is answered, then the post is answered
+- **Then** every frame from the click on shows the chat open: the push keeps the prediction over its dynamics, the title changes once, from the predicted to the server's, and no frame shows the chat closed again or the list as it was before the click.
+
+### SSR-981: A second press while a post is in flight waits for its answer
+
+- **Given** the page of SSR-979 with the row's prediction shown and its post held
+- **When** the back button, also view-only, is clicked before the answer
+- **Then** no second post is sent until the first is answered; then the back press is posted and the chat closes, and the recorded frames go from closed to open to closed, never back to open.
+
+### SSR-982: A swipe across the rows runs no command
+
+- **Given** the page of SSR-977 on a touch screen
+- **When** a finger goes down on a row at the bottom of the screen and moves up across the rows to the top, scrolling the list, before it lifts
+- **Then** no post presses a button (at most one warm-up is sent, for the row the finger went down on), the page opens no chat and its address does not change, as a native button activates only on a release without travel.
+
+### SSR-983: A data command is shown when its post is answered
+
+- **Given** the page of SSR-977
+- **When** the pointer goes down on the save button, whose command is not view-only, and it is clicked while its post is held
+- **Then** no warm-up is sent and the page does not change until the post is answered, which shows the saved count.
+
 ## Delayed change script
 
 ### SSR-199: A text field with a delay is posted once the visitor pauses

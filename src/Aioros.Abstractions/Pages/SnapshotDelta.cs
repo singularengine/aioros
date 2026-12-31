@@ -261,7 +261,7 @@ public sealed class SnapshotDelta
 
     private IEnumerable<string> Referenced(SnapshotAtom atom)
     {
-        if (atom.Kind == AtomKind.Node && _current.Of(atom.Node) is { } node)
+        if (atom is { Kind: AtomKind.Node, Given: false } && _current.Of(atom.Node) is { } node)
         {
             yield return node.Place;
         }
@@ -329,7 +329,7 @@ public sealed class SnapshotDelta
             case AtomKind.Group:
                 Atoms(writer, atom.Group!, position);
                 break;
-            case AtomKind.Node when _current.Of(atom.Node) is { } node && !LeftOut(node.Place):
+            case AtomKind.Node when !atom.Given && _current.Of(atom.Node) is { } node && !LeftOut(node.Place):
                 Reference(writer, node.Place, position);
                 break;
             default:

@@ -1139,6 +1139,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** one visitor empties the donor's name, another fixes it on the desk, and the first visitor's snapshot is restored into a model built anew
 - **Then** the restored model's donor is not the desk's, has an empty name and the required error; the desk's donor is still Grace with no error: a library's fields are written only into objects the request owns, and the dictionary and its lists are copied with the object that holds them.
 
+### GENERATOR-738: What a model is given is left out when its state is carried onto a model given anew
+
+*Found in the lab's CpanelProof while measuring instant answers: its phone model is given the loader's `PhoneView` record, and a live page's loader gives each load a new one. Carrying the held model's state onto a model built anew compared the two records by reference, wrote the held one as an object of the graph, and the restore, which never writes what a model is given, refused the whole state ("the part at 1.1 is not a value").*
+
+- **Given** a model given a `View` record by its constructor, whose `Select` command sets its `Tab`, and a second model of the same page given another `View` record
+- **When** the first model's tab is selected and its state is carried onto the second model, as a live connection's held model is carried onto a model loaded again
+- **Then** the restore is not refused, the second model's tab is the one selected and it keeps the record it was given: what a model is given is walked read only, so a different object given there is no change of the model's state
+
 ## Forgotten and kept members
 
 *Precedent: compiled bindings resolve `x:DataType` paths at build time.*

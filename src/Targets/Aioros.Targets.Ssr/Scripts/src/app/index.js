@@ -438,10 +438,12 @@ const instantTokens = new Set(),
     }).then(x => x.status === 200 ? x.json() : null).catch(() => null).then(r => e === epoch ? o.r = r : null);
     warmed.set(v, o);
   },
+  holdPlaces = () => heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()])),
   showAhead = (v, r) => {
     if (!r || !shownDynamics || !ahead || ahead.v !== v || ahead.shown) return;
     const d = patched(shownDynamics, r.p);
     if (!d) return;
+    posting || holdPlaces();
     r.s && parseFragment(r.s);
     ahead.p = r.p;
     ahead.shown = 1;
@@ -863,7 +865,7 @@ async function send(form, data) {
   prefetched.clear();
   data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
-  heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()]));
+  ahead && ahead.shown || holdPlaces();
   posting = true;
   const e = epoch;
   form.setAttribute("aria-busy", "true");

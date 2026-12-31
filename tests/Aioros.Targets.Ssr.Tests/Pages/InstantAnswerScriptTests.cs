@@ -215,6 +215,32 @@ public sealed class InstantAnswerScriptTests
         Assert.Equal(1, phone.World.Held!.Saved);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-984")]
+    public async Task AnOpenPopoverWhoseAnchorThePredictionHidesStaysWhereItWasAsync()
+    {
+        const string Place = "() => { const p = document.getElementById('p'), r = p.getBoundingClientRect(); return [p.matches(':popover-open') ? 1 : 0, Math.round(r.left), Math.round(r.top)]; }";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var phone = await PhoneSite.StartAsync(cancellationToken, popover: true);
+        var page = await phone.OpenAsync();
+        await page.WaitForFunctionAsync("() => document.getElementById('p').matches(':popover-open')").WaitAsync(cancellationToken);
+        var before = await page.EvaluateAsync<int[]>(Place);
+        var held = await PhoneSite.HoldPostsAsync(page);
+        await PhoneSite.WarmAsync(page, "#row-s4");
+
+        await page.EvaluateAsync("() => document.getElementById('row-s4').click()");
+        var post = await held.Reader.ReadAsync(cancellationToken);
+        await page.WaitForFunctionAsync("() => document.querySelector('#stack').className === 'on'").WaitAsync(cancellationToken);
+        var predicted = await page.EvaluateAsync<int[]>(Place);
+        await post.ContinueAsync();
+        await page.WaitForFunctionAsync("() => !document.querySelector('form').hasAttribute('aria-busy')").WaitAsync(cancellationToken);
+        var answered = await page.EvaluateAsync<int[]>(Place);
+
+        Assert.True(before[1] >= 100 && before[2] >= 100);
+        Assert.Equal(before, predicted);
+        Assert.Equal(before, answered);
+    }
+
     private static void Note(Channel<string> order, IRequest request, string what)
     {
         if (request.Method == "POST" && !request.Headers.ContainsKey("x-aioros-instant"))
@@ -369,11 +395,11 @@ public sealed class InstantAnswerScriptTests
 
         public World World => world;
 
-        public static async Task<PhoneSite> StartAsync(CancellationToken cancellationToken)
+        public static async Task<PhoneSite> StartAsync(CancellationToken cancellationToken, bool popover = false)
         {
             var world = new World();
             var site = new Site(fields: new Commands());
-            site.Engine.Plan = Plan();
+            site.Engine.Plan = Plan(popover);
             var builder = WebApplication.CreateBuilder();
             builder.WebHost.UseUrls("http://127.0.0.1:0");
             builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
@@ -460,7 +486,8 @@ public sealed class InstantAnswerScriptTests
             return true;
         }
 
-        private static RenderPlan Plan() => new([], [
+        private static RenderPlan Plan(bool popover) => new([], [
+            .. popover ? Anchored() : [],
             new LiteralNode("<div id=\"stack\" class=\""),
             new ValueNode(static model => ((Phone)model!).Open.Length > 0 ? "on" : "off"),
             new LiteralNode("\">"),
@@ -491,5 +518,14 @@ public sealed class InstantAnswerScriptTests
             ]),
             new LiteralNode("</ul>"),
         ], []);
+
+        private static IPlanNode[] Anchored() =>
+        [
+            new LiteralNode("<style>[popover]{position:fixed;inset:auto;margin:0;padding:0;border:0;width:60px;height:20px}</style><div style=\"height:100px\"></div>"),
+            new ConditionNode(static model => ((Phone)model!).Open.Length == 0, [
+                new LiteralNode("<button type=\"button\" style=\"anchor-name:--p;display:block;width:80px;margin-left:300px\">Owner</button>"),
+            ]),
+            new LiteralNode("<div popover id=\"p\" data-aioros-open style=\"position-anchor:--p;position-area:bottom\">Inside</div>"),
+        ];
     }
 }

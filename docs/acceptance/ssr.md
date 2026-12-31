@@ -1765,6 +1765,14 @@ A press of a button whose command only changes the view (GENERATOR-736) is warme
 - **When** the pointer goes down on the save button, whose command is not view-only, and it is clicked while its post is held
 - **Then** no warm-up is sent and the page does not change until the post is answered, which shows the saved count.
 
+### SSR-984: An open popover whose anchor the prediction hides stays where it was
+
+*Found in the lab's Claim: its confirmation flyout stays open after "Yes, hand it over" (NAVIGATION-98), whose view-only command hides the panel holding the flyout's button. The prediction hid the button before the post noted where open popovers were, so the flyout fell back to the page's corner, where the post's answer (SSR-975) keeps it where it was.*
+
+- **Given** the page of SSR-977 with an open popover anchored to a button shown only while no chat is open
+- **When** a warmed chat row is clicked while its post is held, and the post is then answered
+- **Then** the popover is open where it was before the click on the frame the prediction is shown, and still there once the post is answered.
+
 ## Delayed change script
 
 ### SSR-199: A text field with a delay is posted once the visitor pauses

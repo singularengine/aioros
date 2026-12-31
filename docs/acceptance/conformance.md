@@ -2,7 +2,7 @@
 
 The generated, per-control comparison of the desktop and the web (`tests/Aioros.Avalonia.Tests/Conformance`): every control the [controls page](../controls.md) marks done is written into small frames, one control in a controlled context, from a declared matrix (`matrix.json`), rendered by headless Avalonia and by Chromium, and compared element by element through the design render's source marks (`data-aioros-src`).
 
-4 criteria. Each has an identifier and exactly one test.
+5 criteria. Each has an identifier and exactly one test.
 
 ## The gate
 
@@ -35,3 +35,12 @@ The generated, per-control comparison of the desktop and the web (`tests/Aioros.
 - **Given** a limit naming the date picker's `text.missing`, and the shipped limits
 - **When** a date picker's case diverges by a missing text and by its box
 - **Then** the limit covers the missing text and not the box, and every shipped limit has a reason and names a document of the repository.
+
+### CONFORMANCE-05: What an SVG draws scaled is clipped at the size it is drawn at
+
+*Precedent: an element inside an SVG's `<foreignObject>` is laid out in the SVG's user units and drawn scaled by its view box, so its client rectangle is the drawn one while its offset width is the unscaled one, and a `<foreignObject>` has no offset width at all (CSSOM View, `offsetWidth` is defined on HTML elements only). The web reader clipped each element at its clipping ancestors' boxes scaled by their rectangle over their offset size, which a `<foreignObject>` does not have, so it took no scale for one and clipped a text a viewbox scales up at its unscaled size; it now takes the `<foreignObject>`'s client size.*
+
+- **Given** a short text as a viewbox's child at 1600 px, which the viewbox scales up about seven times
+- **When** the case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the text is shown on both, with its box and its visible box as the desktop's.
+

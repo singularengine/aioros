@@ -72,10 +72,26 @@ internal static class SelfAlignment
         control.MinWidth > 0 ? $"min-width:{CssValues.Px(control.MinWidth)};" : "min-width:0;";
 
     public static string? Horizontal(Control control) =>
-        control.HorizontalAlignment == HorizontalAlignment.Stretch && !double.IsNaN(control.Width) ? "center" : Horizontal(control.HorizontalAlignment);
+        Fitted(control) ? null
+        : control.HorizontalAlignment == HorizontalAlignment.Stretch && (!double.IsNaN(control.Width) || Scales(control)) ? "center" : Horizontal(control.HorizontalAlignment);
 
     public static string? Vertical(Control control) =>
-        control.VerticalAlignment == VerticalAlignment.Stretch && !double.IsNaN(control.Height) ? "center" : Vertical(control.VerticalAlignment);
+        Fitted(control) ? null
+        : control.VerticalAlignment == VerticalAlignment.Stretch && (!double.IsNaN(control.Height) || Scales(control)) ? "center" : Vertical(control.VerticalAlignment);
+
+    /// <summary>
+    /// Whether the control is a viewbox's child, which <c>Viewbox.MeasureOverride</c> measures with infinite room and
+    /// <c>ArrangeOverride</c> arranges at its own desired size (<c>child.Arrange(new Rect(childSize))</c>), so it fills
+    /// that size whatever its alignment, is never wider than its slot and gets no bound from its parent.
+    /// </summary>
+    public static bool Fitted(Control control) => control.Parent is Viewbox;
+
+    /// <summary>
+    /// Whether Avalonia arranges the control at its scaled child's size rather than its slot's, which centers it where it
+    /// is stretched: a <c>Viewbox</c>, whose <c>ArrangeOverride</c> returns the child's size times its scale, which
+    /// <c>Layoutable.ArrangeCore</c> centers in a stretched slot.
+    /// </summary>
+    public static bool Scales(Control control) => control is Viewbox;
 
     private static string? Horizontal(HorizontalAlignment alignment) => alignment switch
     {

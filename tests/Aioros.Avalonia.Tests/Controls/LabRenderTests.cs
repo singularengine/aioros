@@ -116,7 +116,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
             </StackPanel>
             """, await ChartAsync());
 
-        Assert.Matches("<svg viewBox=\"0 0 1200 800\" preserveAspectRatio=\"xMidYMid meet\" class=\"k[0-9a-f]{8}\" style=\"height:200px;width:300px\">", html);
+        Assert.Matches("<div class=\"k[0-9a-f]{8}\" style=\"height:200px;width:300px\" data-aioros-fit=\"u b g g 0.5 0.5\"><div class=\"vbf vbc\">", html);
     }
 
     [Fact]

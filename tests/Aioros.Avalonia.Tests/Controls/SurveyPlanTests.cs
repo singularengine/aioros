@@ -170,7 +170,7 @@ public sealed class SurveyPlanTests(EngineFixture fixture)
             }
             """);
 
-        Assert.Matches("^(\\d+)px translate\\(0px, 0px\\) scale\\(1, 1\\) \\1$", fitted);
+        Assert.Matches("^(\\d+)px scale\\(1, 1\\) \\1$", fitted);
     }
 
     [Fact]

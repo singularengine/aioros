@@ -1102,7 +1102,7 @@ Given, in a 510 px column, borders with `a:Web.AspectRatio="1.7778"` and no widt
 
 - **Given** a viewbox with `StretchDirection="DownOnly"` over a 56 px word in a 300 × 160 card
 - **When** the fitting script runs while the card is turned edge on (`rotateY(90deg)`) for two frames, and the card then turns back
-- **Then** the viewbox keeps the word's width as its own and a scale of 1 (`translate(0px, 0px) scale(1, 1)`), and the word is drawn at that width.
+- **Then** the viewbox keeps the word's width as its own and a scale of 1 (`scale(1, 1)`), and the word is drawn at that width.
 
 
 ## Lab plans, Quorum

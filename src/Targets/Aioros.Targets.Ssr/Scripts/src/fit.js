@@ -1,7 +1,8 @@
 const fitAttribute = "data-aioros-fit",
   watched = new WeakSet(),
   sized = new WeakMap(),
-  observer = new ResizeObserver(entries => entries.forEach(e => fit(e.target.closest(`[${fitAttribute}]`))));
+  observer = new ResizeObserver(entries => entries.forEach(e => fit(e.target.closest(`[${fitAttribute}]`)))),
+  changes = new MutationObserver(records => new Set(records.filter(r => r.attributeName !== "style" || !r.target.matches(".vbf")).map(r => r.target.parentElement?.closest(`[${fitAttribute}]`))).forEach(fit));
 function laid(e, axis) {
   const length = parseFloat(getComputedStyle(e)[axis]);
   return length > 0 ? length : 0;
@@ -25,8 +26,10 @@ function scaling(stretch, direction, width, height, natural, tall) {
 }
 function room(box, mode, axis, natural, down) {
   if (mode === "f") {
-    const most = parseFloat(getComputedStyle(box)[axis === "width" ? "maxWidth" : "maxHeight"]);
-    return most > 0 ? most : Infinity;
+    const c = getComputedStyle(box),
+      limit = c[axis === "width" ? "maxWidth" : "maxHeight"],
+      most = limit.endsWith("px") ? parseFloat(limit) : 0;
+    return most > 0 ? Math.max(most, parseFloat(c[axis === "width" ? "minWidth" : "minHeight"]) || 0) : Infinity;
   }
   if (down && axis === "width" && (mode === "a" || mode === "r")) {
     let spacer = box.querySelector(":scope>svg.vbs");
@@ -43,17 +46,22 @@ function room(box, mode, axis, natural, down) {
     mode === "r" && (getComputedStyle(box.parentElement).display.includes("flex") ? box.style.alignSelf = "center" : box.style.justifySelf = "center");
     return laid(box, "width");
   }
-  if (mode === "a") box.style[axis] = "100%";
+  if (mode === "a" || mode === "r") box.style[axis] = "100%";
   return laid(box, axis);
+}
+function spec(box) {
+  const own = box.getAttribute(fitAttribute);
+  return (own === "v" ? getComputedStyle(box).getPropertyValue("--aioros-fit").trim() : own).split(" ");
 }
 function fit(box) {
   const content = box && box.firstElementChild;
   if (!content) return;
   content.style.transform = "scale(0)";
-  const [stretch, direction, across, unstacked, alignX, alignY, below, stacked] = box.getAttribute(fitAttribute).split(" "),
+  content.style.width = content.style.height = "";
+  const [stretch, direction, across, unstacked, alignX, alignY, below, stacked] = spec(box),
     down = below && matchMedia(`(max-width:${below - 0.02}px)`).matches ? stacked : unstacked;
   const own = sized.get(box);
-  if ((down === "g" || down === "r") && own && box.style.height === own.set) box.style.height = own.was;
+  if (own && box.style.height === own.set) box.style.height = own.was;
   const natural = Math.ceil(laid(content, "width") - 0.001),
     tall = Math.ceil(laid(content, "height") - 0.001),
     width = room(box, across, "width", natural, direction === "d"),
@@ -67,9 +75,15 @@ function fit(box) {
     box.style.height = Math.min(high, height) + "px";
     sized.set(box, { set: box.style.height, was });
   }
-  const left = across === "g" || across === "r" ? Math.max(0, width - wide) * +alignX : 0,
-    top = down === "g" || down === "r" ? Math.max(0, height - high) * +alignY : 0;
-  content.style.transform = `translate(${left}px,${top}px) scale(${x},${y})`;
+  const boxed = laid(box, "width"),
+    lofty = laid(box, "height"),
+    [kx, tx] = wide < boxed - 0.01 ? [wide / boxed, (boxed - wide) * (alignX - 0.5)] : [1, 0],
+    [ky, ty] = high < lofty - 0.01 ? [high / lofty, (lofty - high) * (alignY - 0.5)] : [1, 0];
+  box.style.scale = kx === 1 && ky === 1 ? "" : `${kx} ${ky}`;
+  box.style.translate = tx === 0 && ty === 0 ? "" : `${tx}px ${ty}px`;
+  content.style.width = natural + "px";
+  content.style.height = tall + "px";
+  content.style.transform = kx && ky ? `scale(${x / kx},${y / ky})` : "scale(0)";
 }
 const shrinkAttribute = "data-aioros-shrink";
 let resizing = false;
@@ -126,13 +140,14 @@ function init() {
     resizing = true;
     const again = () => requestAnimationFrame(shrink);
     addEventListener("resize", again);
-    document.fonts && (document.fonts.addEventListener("loadingdone", again), document.fonts.ready.then(again));
+    const refit = () => document.querySelectorAll(`[${fitAttribute}]`).forEach(fit);
+    document.fonts && (document.fonts.addEventListener("loadingdone", again), document.fonts.ready.then(again), document.fonts.addEventListener("loadingdone", refit), document.fonts.ready.then(refit));
   }
   document.querySelectorAll(`[${fitAttribute}]`).forEach(box => {
-    const below = box.getAttribute(fitAttribute).split(" ")[6];
+    const below = spec(box)[6];
     below && !breakpoints.has(below) && (breakpoints.add(below), matchMedia(`(max-width:${below - 0.02}px)`).addEventListener("change", () => document.querySelectorAll(`[${fitAttribute}]`).forEach(fit)));
     fit(box);
-    [box, box.firstElementChild].forEach(e => e && !watched.has(e) && (watched.add(e), observer.observe(e)));
+    [box, box.firstElementChild].forEach(e => e && !watched.has(e) && (watched.add(e), observer.observe(e), e === box || changes.observe(e, { subtree: true, childList: true, characterData: true, attributes: true })));
   });
 }
 init();

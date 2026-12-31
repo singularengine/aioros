@@ -75,6 +75,43 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
     public Task AToggleSwitchsOnAndOffTextsAreCenteredOnItsTrackAsync() =>
         HoldsAsync("""{"control":"ToggleSwitch","parent":"stack-v","width":1600,"content":"short"}""");
 
+    [Fact]
+    [Trait("AC", "MEDIA-286")]
+    public Task AStretchedViewboxIsAsLargeAsItsScaledChildAsync() =>
+        HoldsAsync(
+            """{"control":"Viewbox","parent":"grid","width":1600,"content":"short","source":"local"}""",
+            """{"control":"Viewbox","parent":"stack-h","width":1600,"content":"long","source":"theme"}""",
+            """{"control":"Viewbox","parent":"canvas","width":1600,"content":"long","source":"style"}""");
+
+    [Fact]
+    [Trait("AC", "MEDIA-287")]
+    public Task AViewboxsOwnLengthIsItsRoomAndItsDesiredSizeItsFootprintAsync() =>
+        HoldsAsync(
+            """{"control":"Viewbox","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Height=40"]}""",
+            """{"control":"Viewbox","parent":"stack-v","width":390,"content":"short","source":"theme","sets":["MaxWidth=90"]}""",
+            """{"control":"Viewbox","parent":"wrap","width":1600,"content":"long","source":"local","sets":["MinHeight=70"]}""");
+
+    [Fact]
+    [Trait("AC", "MEDIA-288")]
+    public Task AViewboxsChildIsLaidOutAtItsOwnSizeAsync() =>
+        HoldsAsync(
+            """{"control":"Button","parent":"viewbox","width":390,"content":"long","source":"local","sets":["Margin=10,4"]}""",
+            """{"control":"TextBlock","parent":"viewbox","width":390,"content":"long","source":"local","sets":["MinHeight=70"]}""",
+            """{"control":"Border","parent":"viewbox","width":390,"content":"short","source":"theme"}""");
+
+    [Fact]
+    [Trait("AC", "MEDIA-289")]
+    public Task AViewboxTheModelSizesOrAQueryRestylesIsFittedAsAvaloniaArrangesItAsync() =>
+        HoldsAsync(
+            """{"control":"Viewbox","parent":"stack-left-max","width":1600,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","VerticalAlignment=Stretch","Margin=10,4"]}""",
+            """{"control":"Viewbox","parent":"dock","width":1600,"content":"long","source":"query"}""",
+            """{"control":"Viewbox","parent":"border","width":1600,"content":"short","source":"query","sets":["VerticalAlignment=Top"]}""");
+
+    [Fact]
+    [Trait("AC", "CONFORMANCE-05")]
+    public Task WhatAnSvgDrawsScaledIsClippedAtItsDrawnSizeAsync() =>
+        HoldsAsync("""{"control":"TextBlock","parent":"viewbox","width":1600,"content":"short","source":"local"}""");
+
     private async Task HoldsAsync(params string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();

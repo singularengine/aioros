@@ -248,8 +248,9 @@ internal static class BoxStyles
         return sides == 0 ? "100%" : $"calc(100% - {CssValues.Px(sides)})";
     }
 
+    /// <summary>Whether a stretched control is centered in its slot by its <c>MaxWidth</c>: never a viewbox, centered at its scaled child's size, nor its child, arranged at its own size.</summary>
     public static bool CentersByMaxWidth(Control control) =>
-        !double.IsInfinity(control.MaxWidth) && control.HorizontalAlignment == HorizontalAlignment.Stretch && !InStack(control);
+        !double.IsInfinity(control.MaxWidth) && control.HorizontalAlignment == HorizontalAlignment.Stretch && !InStack(control) && !SelfAlignment.Fitted(control) && !SelfAlignment.Scales(control);
 
     /// <summary>
     /// Whether the control sits in a horizontal stack or wrap panel, directly or as an item's content, whose slot is only
@@ -541,10 +542,11 @@ internal static class BoxStyles
     /// is in: its content where the viewer scrolls on that axis, Avalonia's <c>ScrollContentPresenter.MeasureOverride</c>
     /// measuring the child with the viewport's size where a <c>Disabled</c> bar turns the axis off, so an aligned content is
     /// held to the viewport's width (a viewer's horizontal bar is <c>Disabled</c> by default, LAYOUT-236) and a stretched one
-    /// fills its height (LAYOUT-269), as anywhere else.
+    /// fills its height (LAYOUT-269), as anywhere else. A viewbox measures its child with infinite room on both axes.
     /// </summary>
     private static bool ScrolledOn(Control control, bool across) =>
-        control.TemplatedParent is global::Avalonia.Controls.ScrollViewer viewer && (across || Panels.ScrollFrames.Scrolls(viewer.VerticalScrollBarVisibility))
+        SelfAlignment.Fitted(control)
+        || control.TemplatedParent is global::Avalonia.Controls.ScrollViewer viewer && (across || Panels.ScrollFrames.Scrolls(viewer.VerticalScrollBarVisibility))
         || (control.GetVisualParent() is LayoutTransformControl transform && ScrolledOn(transform, across))
         || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter scroll && Scrolls(scroll, across)
         || control.GetVisualParent() is global::Avalonia.Controls.Presenters.ContentPresenter { } presenter && presenter.GetVisualParent() is global::Avalonia.Controls.Presenters.ScrollContentPresenter outer && Scrolls(outer, across);
@@ -571,8 +573,9 @@ internal static class BoxStyles
 
         style.Append(Placed(control) switch
         {
-            VerticalAlignment.Stretch when double.IsNaN(control.Height) => ScrolledOn(control, across: false) ? Grows : Fills,
+            VerticalAlignment.Stretch when double.IsNaN(control.Height) && !SelfAlignment.Scales(control) => ScrolledOn(control, across: false) ? Grows : Fills,
             VerticalAlignment.Top => string.Empty,
+            _ when SelfAlignment.Fitted(control) => string.Empty,
             VerticalAlignment.Bottom => "margin-top:auto;",
             _ when Scrolled(control) && (control.Margin.Top != 0 || control.Margin.Bottom != 0 || BoundStyles.Margin(control)) => CenteredMark,
             _ when Math.Abs(control.Margin.Top - control.Margin.Bottom) > 0 && !BoundStyles.Margin(control) => $"margin-top:auto;margin-bottom:auto;position:relative;top:{CssValues.Px((control.Margin.Top - control.Margin.Bottom) / 2)};",

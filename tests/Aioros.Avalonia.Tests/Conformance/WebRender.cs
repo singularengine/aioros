@@ -55,7 +55,8 @@ internal sealed class WebRender : IAsyncDisposable
               skip = s.position === 'absolute' || s.position === 'fixed' ? s.position : null
               if (s.display === 'contents') continue
               const ar = a.getBoundingClientRect()
-              const [sx, sy] = [a.offsetWidth ? ar.width / a.offsetWidth : 1, a.offsetHeight ? ar.height / a.offsetHeight : 1]
+              const [ow, oh] = [a.offsetWidth ?? a.clientWidth, a.offsetHeight ?? a.clientHeight]
+              const [sx, sy] = [ow ? ar.width / ow : 1, oh ? ar.height / oh : 1]
               const [bl, bt] = [parseFloat(s.borderLeftWidth) * sx, parseFloat(s.borderTopWidth) * sy]
               let [x0, y0] = [ar.left + bl, ar.top + bt]
               let [x1, y1] = [x0 + a.clientWidth * sx, y0 + a.clientHeight * sy]

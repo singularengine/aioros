@@ -400,9 +400,9 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 
 *Precedent: Avalonia's `DoubleTransition` animates any double property, `MaxHeight` and `MaxWidth` included, and `Layoutable` clamps the whole box to the limit at every frame (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:580-581`); CSS transitions `max-height` and `max-width` as lengths (CSS Transitions 1, §2; CSS Values 4, interpolation of lengths), but they never squeeze a border box below its border and padding (CSS Box Sizing 3, §4), so the padding and the border widths a state squeezes (LAYOUT-285) move with the same timing. Found in the lab's CpanelProof, whose leaving card collapsed at once on the web.*
 
-- **Given** a border with a padding of `16,14`, a border of 1 and a `DoubleTransition` of `MaxHeight` lasting 0.34 s after 0.22 s, which a style holds at a `MaxHeight` of 220 and another, through a class it also holds, at 0
+- **Given** a border with a padding of `16,14`, a border of 1 and a `DoubleTransition` of `MaxHeight` lasting 0.34 s after 0.22 s with a `CubicEaseInOut` easing, which a style holds at a `MaxHeight` of 220 and another, through a class it also holds, at 0
 - **When** the page is rendered
-- **Then** its class has `transition:max-height 340ms linear 220ms,padding 340ms linear 220ms,border-width 340ms linear 220ms;`, `max-height:0px;`, `border-width:0px 1px 0px 1px;` and `padding:0px 16px 0px 16px;`.
+- **Then** its class has a transition of `max-height`, `padding` and `border-width`, each 340 ms with the same `cubic-bezier(...)` easing after 220 ms, its parentheses whole, and `max-height:0px;`, `border-width:0px 1px 0px 1px;` and `padding:0px 16px 0px 16px;`.
 
 ### MOTION-115: A key frame of a size limit is written as a length with the border and padding it squeezes
 

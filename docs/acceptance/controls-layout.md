@@ -1545,3 +1545,11 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a relative panel 300 px wide holding a 50 px box centered in it and, left of that box, a border whose text with its padding is 180 px long
 - **When** the page is laid out in Chromium beside Avalonia's render
 - **Then** the text stands where the desktop puts it, starting left of the panel's left edge, within 2 px.
+
+### LAYOUT-289: A relative panel on a carousel's page keeps one plan whatever its texts
+
+*Precedent: a scroll presenter whose content scrolls itself measures it within its own room instead of an unbounded one (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ScrollContentPresenter.cs:422-427`, `:870-872`); a carousel's panel scrolls itself (`src/Avalonia.Controls/VirtualizingCarouselPanel.cs:22`, `:108`) through its items presenter (`src/Avalonia.Controls/Presenters/ItemsPresenter.cs:83`, `:116`) and measures each slide within the carousel's room (`VirtualizingCarouselPanel.MeasureOverride`), where the writer realizes the slides in a horizontal stack. So a stretched relative panel on a carousel's page is as wide as the carousel, not as wide as its texts. Found by the lab's Jess app, whose birds' page stopped keeping a plan when the panel's width came from its texts.*
+
+- **Given** a carousel 300 px wide whose page is a relative panel holding a text the model gives
+- **When** the page is compiled with one model and answered with another
+- **Then** its plan is kept and writes for each model what Avalonia's render writes.

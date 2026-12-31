@@ -419,6 +419,15 @@ public sealed class LabPlacementTests(EngineFixture fixture)
             """, 600, 300, "Left of the middle box");
     }
 
+    [Fact]
+    [Trait("AC", "LAYOUT-289")]
+    public async Task ARelativePanelOnACarouselsPageKeepsOnePlanWhateverItsTextsAsync()
+    {
+        await fixture.PlansLikeAvaloniaAsync("""
+            <Carousel Width="300"><RelativePanel><TextBlock Text="{Binding First}" /></RelativePanel></Carousel>
+            """, Stall.Bread, Stall.Fish);
+    }
+
     private const string Desk = """
         <DockPanel Classes="desk" Container.Name="desk" Container.Sizing="Width">
           <DockPanel.Styles>

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 
@@ -66,16 +67,28 @@ internal static class MeasureRoom
     private static bool Bounds(Layoutable layoutable, bool horizontal) =>
         horizontal ? !double.IsNaN(layoutable.Width) || !double.IsInfinity(layoutable.MaxWidth) : !double.IsNaN(layoutable.Height) || !double.IsInfinity(layoutable.MaxHeight);
 
-    /// <summary>Whether a parent measures a child without bounds along the axis (true), within its own fixed room (false), or within the room it was given (null).</summary>
+    /// <summary>
+    /// Whether a parent measures a child without bounds along the axis (true), within its own fixed room (false), or within
+    /// the room it was given (null). A scroll presenter whose content scrolls itself, a carousel's or a virtualizing list's
+    /// panel, measures it within its own room and leaves the scrolling to it (Avalonia 12.2.1
+    /// <c>src/Avalonia.Controls/Presenters/ScrollContentPresenter.cs:422-427</c>, <c>:870-872</c>), also once the writer has
+    /// realized the list's items in a stack (<see cref="Panels.RealizedItems"/>); a carousel's panel measures each slide
+    /// within the carousel's room, not along a stack (<c>VirtualizingCarouselPanel.MeasureOverride</c>; LAYOUT-289).
+    /// </summary>
     private static bool? Opens(Visual parent, Visual child, bool horizontal) => parent switch
     {
+        StackPanel { TemplatedParent: Carousel } => null,
         StackPanel stack => (stack.Orientation == Orientation.Horizontal) == horizontal ? true : null,
         VirtualizingStackPanel stack => (stack.Orientation == Orientation.Horizontal) == horizontal ? true : null,
         Canvas or Viewbox => true,
+        ScrollContentPresenter presenter when SelfScrolled(presenter) => null,
         ScrollContentPresenter presenter => (horizontal ? presenter.CanHorizontallyScroll : presenter.CanVerticallyScroll) ? true : null,
         Grid grid when child is Control cell => Track(grid, cell, horizontal),
         _ => null,
     };
+
+    private static bool SelfScrolled(ScrollContentPresenter presenter) =>
+        presenter.Child is ILogicalScrollable { IsLogicalScrollEnabled: true } or ItemsPresenter { TemplatedParent: ItemsControl { ItemsPanel: Panels.RealizedItems } };
 
     private static bool? Track(Grid grid, Control cell, bool horizontal)
     {

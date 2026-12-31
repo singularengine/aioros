@@ -143,7 +143,7 @@ public sealed class LabMotionTests(EngineFixture fixture)
                 <Style Selector="Border.card.gone"><Setter Property="MaxHeight" Value="0" /></Style>
               </StackPanel.Styles>
               <Border Classes="card gone" Padding="16,14" BorderThickness="1" BorderBrush="Gray">
-                <Border.Transitions><Transitions><DoubleTransition Property="MaxHeight" Duration="0:0:0.34" Delay="0:0:0.22" /></Transitions></Border.Transitions>
+                <Border.Transitions><Transitions><DoubleTransition Property="MaxHeight" Duration="0:0:0.34" Delay="0:0:0.22" Easing="CubicEaseInOut" /></Transitions></Border.Transitions>
                 <TextBlock Text="Card" />
               </Border>
             </StackPanel>
@@ -151,7 +151,7 @@ public sealed class LabMotionTests(EngineFixture fixture)
 
         var rule = Regex.Match(page.Css, "\\{(?<rule>[^}]*transition:max-height[^}]*)\\}").Groups["rule"].Value;
 
-        Assert.Contains("transition:max-height 340ms linear 220ms,padding 340ms linear 220ms,border-width 340ms linear 220ms;", rule, StringComparison.Ordinal);
+        Assert.Matches("transition:max-height 340ms (?<easing>cubic-bezier\\([^()]*\\)) 220ms,padding 340ms \\k<easing> 220ms,border-width 340ms \\k<easing> 220ms;", rule);
         Assert.Contains("max-height:0px;", rule, StringComparison.Ordinal);
         Assert.Contains("border-width:0px 1px 0px 1px;", rule, StringComparison.Ordinal);
         Assert.Contains("padding:0px 16px 0px 16px;", rule, StringComparison.Ordinal);

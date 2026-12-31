@@ -31,7 +31,7 @@ internal static class BoxFloors
     public static string? Following(Control control, string? transitions)
     {
         var (border, padding) = Of(control);
-        var items = transitions?.Split(',') ?? [];
+        var items = transitions is null ? [] : Items(transitions);
         if ((border == default && padding == default) || items.FirstOrDefault(Sizes) is not { } size
             || items.Any(static item => item.StartsWith("padding ", StringComparison.Ordinal) || item.StartsWith("border-width ", StringComparison.Ordinal)))
         {
@@ -64,6 +64,23 @@ internal static class BoxFloors
         css.Append(thickness != border ? $"border-width:{BoxStyles.Rounded(thickness)};" : string.Empty);
         css.Append(inside != padding ? $"padding:{BoxStyles.Edges(inside)};" : string.Empty);
         return css.ToString();
+    }
+
+    private static List<string> Items(string transitions)
+    {
+        var (items, depth, start) = (new List<string>(), 0, 0);
+        for (var index = 0; index < transitions.Length; index++)
+        {
+            depth += transitions[index] switch { '(' => 1, ')' => -1, _ => 0 };
+            if (transitions[index] == ',' && depth == 0)
+            {
+                items.Add(transitions[start..index]);
+                start = index + 1;
+            }
+        }
+
+        items.Add(transitions[start..]);
+        return items;
     }
 
     private static bool Sizes(string transition) =>

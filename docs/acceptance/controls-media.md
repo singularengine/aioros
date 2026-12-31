@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-57 criteria. Each has an identifier and exactly one test.
+101 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -578,7 +578,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a `Viewbox` whose `Width` and `Height` are bound to the model's 300 and 200, holding a 1200 × 800 canvas
 - **When** the page is rendered with its model
-- **Then** its `<svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid meet">` carries the bound size in its inline style, `style="height:200px;width:300px"`.
+- **Then** its box carries the bound size in its inline style, `style="height:200px;width:300px"`, and is fitted in the browser into both lengths (`data-aioros-fit="u b g g 0.5 0.5"`, MEDIA-289), where the plan writes each model's size.
 
 ### MEDIA-133: Connectors bound to the bounds of other controls are drawn
 
@@ -761,3 +761,46 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a `Canvas` holding a `Rectangle` and a `Path` with a `DropShadowEffect` whose visibility is bound to `Show`
 - **When** the page is planned with `Show` true and rendered with it false, and planned with it false
 - **Then** each plan is reusable and writes the engine's HTML for both values: the shadow's `feDropShadow` filter in the drawing's `<defs>` for both, and the path, referencing it, only while `Show` is true.
+
+## Viewbox boxes
+
+### MEDIA-286: A stretched viewbox is as large as its scaled child, centered in its slot
+
+*Precedent: Avalonia's `Viewbox` measures its child with infinite room and returns, from its arrange, the child's size times the scale it gives for the room it is arranged in (Avalonia 12.2.1 `src/Avalonia.Controls/Viewbox.cs:128-153`, `MeasureOverride` and `ArrangeOverride`, `return childSize * scale`), and `Layoutable.ArrangeCore` centers an arranged size smaller than a stretched control's slot (`src/Avalonia.Base/Layout/Layoutable.cs:716-738`); the scale is `MediaExtensions.CalculateScaling`, the other axis's scale where one axis has no room and 1 where neither has (`src/Avalonia.Base/Media/MediaExtensions.cs:19`). The web stretched the `<svg>` over its whole slot and let `preserveAspectRatio` place the child inside it, so the conformance matrix found every viewbox's box the slot's on the web and the scaled child's on the desktop, 305 of the 305 cases a viewbox holds. An `<svg>` with a view box and no `width` or `height` attribute is a replaced element with a ratio, which CSS sizes within its maximums by that ratio when its width and height are `auto` (CSS 2.1 §10.4, the table for replaced elements), and a length on one axis gives the other its length by the ratio (§10.3.2, §10.6.2).*
+
+- **Given** a viewbox around a short text in a grid cell at 1600 px, around a long text in a horizontal stack at 1600 px, and around a long text on a canvas at 1600 px, each from the matrix's cases
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each viewbox and its text hold the desktop's boxes: the scaled text's size, centered in a stretched slot, the text's size in a stack or a canvas that measures it with infinite room.
+
+### MEDIA-287: A viewbox's own length or limit is its room, and its desired size its footprint
+
+*Precedent: `Layoutable.MeasureCore` makes a control's desired size its own length, or what it measures, clamped by its limits, the minimum winning over the maximum (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:544`, through `MinMax`), and the viewbox is arranged within that length at its scaled child's size, aligned by its alignment in its slot (`Layoutable.cs:716-738`); a stack gives it its desired height, the room the box is centered in. The web gave the `<svg>` its own length, so a 40 px tall viewbox around a 9 px tall scaled text was 40 px tall on the web; the box is now the scaled child, and margins make up the rest of its desired size.*
+
+- **Given** viewboxes around a long text in a vertical stack at 1600 px with a `Height` of 40 from a style, around a short text in a vertical stack at 390 px with a `MaxWidth` of 90 from a control theme, and around a long text in a wrap panel at 1600 px with a local `MinHeight` of 70
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each viewbox and its text hold the desktop's boxes: the text scaled into the viewbox's own length or limit, the box as large as the scaled text and placed where Avalonia places it in its desired size.
+
+### MEDIA-288: A viewbox's child is laid out at its own size whatever its alignment, margins and limits
+
+*Precedent: `Viewbox.ArrangeOverride` arranges its child at the child's own desired size (Avalonia 12.2.1 `src/Avalonia.Controls/Viewbox.cs:151`, `child.Arrange(new Rect(childSize))`) after measuring it with infinite room (`:128-140`), so the child's alignment never moves it, its `MaxWidth` never centers it in a slot and it never overhangs one. The web wrote the child as any single child, which a flex column stretches or centers by auto margins and a maximum width centers by its margins.*
+
+- **Given** a button with a local margin of 10 and 4 around a long label, a text with a local `MinHeight` of 70 around a long text, and a border around a short text from a control theme, each as a viewbox's child at 390 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each child and its text hold the desktop's boxes, the child at its own size with its margins, scaled with its viewbox.
+
+### MEDIA-289: A viewbox the model sizes or a container query restyles is fitted as Avalonia arranges it
+
+*Precedent: a length the model binds is written per model by the plan, and a container query's state changes a viewbox's lengths, limits and alignment in CSS only, so neither size is known when the page is written; the fit module reads them from the box's computed style, where a custom property under each `@container` gives the state's fit (MDN "Using CSS custom properties"), and scales the child into them as `Viewbox.ArrangeOverride` does. A box with a length of its own is drawn at its scaled child's size, aligned in that length, by the box's `scale` and `translate` properties, which leave its footprint as it is (CSS Transforms 2, individual transform properties), as Avalonia's desired size stays the viewbox's length. The fit runs again when its child's content or attributes change and when the page's fonts load (MDN `MutationObserver`, `FontFaceSet.loadingdone`), since text measured before its font loads is narrower.*
+
+- **Given** a viewbox around a long text in a stack aligned left at 1600 px whose lengths of 150 by 40, minimums of 260 by 70, maximums of 90 by 24 and margin of 10 and 4 are bound, a viewbox in a dock at 1600 px around a long text, under a container query, and a viewbox in a fixed border at 1600 px aligned to the top by a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each viewbox and its text hold the desktop's boxes, with the text scaled into the length or limit the model or the query's state gives.
+
+### MEDIA-290: A fitted viewbox docked to a side takes its scaled child's length along that side
+
+*Precedent: `DockPanel.MeasureOverride` measures a child docked to the top or bottom with the height its earlier children leave, and `ArrangeOverride` arranges it at its desired height (Avalonia 12.2.1 `src/Avalonia.Controls/DockPanel.cs`), so a viewbox scaled down only keeps its child's height there. The web's dock track on that side is sized by its content, and a fitted viewbox's child is drawn out of flow, so the fit module read a height of nothing and scaled the child to nothing (found in the lab's Chisel, whose plot under a container query vanished once fitted), and a static viewbox docked to the right, `auto` within a percentage maximum of its auto track, which is cyclic, left that track empty. The viewbox now takes its scaled child's length along the docked axis (CSS Sizing 3 §5.2.1, cyclic percentages).*
+
+- **Given** a dock panel at 800 by 500 px that is a container, with a title docked at the top, a viewbox scaled down only docked at the bottom, aligned left, around a 420 by 90 canvas with a text the model binds (so it is fitted), a viewbox scaled down only docked at the right, aligned to the top, around a 120 by 200 canvas with a fixed text, and a text filling the rest
+- **When** the page is laid out in Chromium with the fit module and beside Avalonia's render
+- **Then** the four texts are where the desktop draws them, within 2 px: both canvases keep their own size.
+

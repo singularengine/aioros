@@ -283,8 +283,8 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        Assert.Matches("<svg viewBox=\"0 0 20 20\" preserveAspectRatio=\"xMidYMid meet\" class=\"k[0-9a-f]+\"><foreignObject width=\"20\" height=\"20\"><div class=\"c k[0-9a-f]+\"></div></foreignObject></svg>", html);
-        Assert.Matches("<svg viewBox=\"0 0 20 10\" preserveAspectRatio=\"none\" class=\"k[0-9a-f]+\"><foreignObject width=\"20\" height=\"10\">", html);
+        Assert.Matches("<svg viewBox=\"0 0 20 20\" preserveAspectRatio=\"xMidYMid meet\" class=\"k[0-9a-f]+\"><foreignObject class=\"c\" width=\"20\" height=\"20\"><div class=\"c k[0-9a-f]+\"></div></foreignObject></svg>", html);
+        Assert.Matches("<svg viewBox=\"0 0 20 10\" preserveAspectRatio=\"none\" class=\"k[0-9a-f]+\"><foreignObject class=\"c\" width=\"20\" height=\"10\">", html);
         Assert.Contains("width:100px;height:50px;", page.Css, StringComparison.Ordinal);
     }
 
@@ -859,7 +859,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             </Viewbox>
             """);
 
-        Assert.Matches("""<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" class="k[0-9a-f]+"><foreignObject width="64" height="64"><div class="k[0-9a-f]+"><svg width="64" height="64" class="eb k[0-9a-f]+"><rect width="64" height="64" rx="14" ry="14" fill="url\(#vg[0-9a-f]{8}\)"/>""", html);
+        Assert.Matches("""<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" class="k[0-9a-f]+"><foreignObject class="c" width="64" height="64"><div class="k[0-9a-f]+"><svg width="64" height="64" class="eb k[0-9a-f]+"><rect width="64" height="64" rx="14" ry="14" fill="url\(#vg[0-9a-f]{8}\)"/>""", html);
         Assert.Contains("""<path d="M25 39L19 55M39 39L45 55" fill="none" stroke="#c7d2fe" stroke-width="3.2" stroke-linecap="round" stroke-miterlimit="10"/>""", html, StringComparison.Ordinal);
         Assert.Contains("""<rect transform="translate(13 9)" width="38" height="28" rx="4.5" ry="4.5" fill="#ffffff"/>""", html, StringComparison.Ordinal);
         Assert.Matches("""<linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></div></foreignObject></svg>""", html);

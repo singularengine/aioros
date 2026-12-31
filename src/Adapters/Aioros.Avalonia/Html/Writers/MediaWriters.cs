@@ -160,7 +160,7 @@ internal static class MediaWriters
             return;
         }
 
-        if (Varies(child))
+        if (Varies(child) || context.Flags.Framed || ViewboxSizes.Bound(viewbox) || ViewboxSizes.Floored(viewbox))
         {
             WriteFitted(context, viewbox, child, parent);
             return;
@@ -168,17 +168,10 @@ internal static class MediaWriters
 
         child.Measure(Size.Infinity);
         var size = child.DesiredSize;
-        var style = context.Box(viewbox, parent, size: viewbox.Stretch != Stretch.None);
-        style.Append(viewbox.Stretch == Stretch.None ? string.Create(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};height:{CssValues.Px(size.Height)};") : string.Empty);
-        var unsized = double.IsNaN(viewbox.Width) && double.IsNaN(viewbox.Height) && viewbox.Stretch != Stretch.None;
-        style.Append(unsized && viewbox.StretchDirection != StretchDirection.DownOnly ? "width:100%;" : string.Empty);
-        style.Append(viewbox.StretchDirection switch
-        {
-            StretchDirection.DownOnly when unsized => string.Create(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};max-width:100%;max-height:{CssValues.Px(size.Height)};"),
-            StretchDirection.DownOnly => string.Create(CultureInfo.InvariantCulture, $"max-width:{CssValues.Px(size.Width)};max-height:{CssValues.Px(size.Height)};"),
-            StretchDirection.UpOnly => string.Create(CultureInfo.InvariantCulture, $"min-width:{CssValues.Px(size.Width)};min-height:{CssValues.Px(size.Height)};"),
-            _ => string.Empty,
-        });
+        var style = context.Box(viewbox, parent, size: false);
+        style.Append(viewbox.Stretch == Stretch.None
+            ? string.Create(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};height:{CssValues.Px(size.Height)};")
+            : ViewboxSizes.Of(viewbox, size, parent));
         var preserve = viewbox.Stretch switch
         {
             Stretch.Fill => "none",
@@ -189,7 +182,7 @@ internal static class MediaWriters
         var height = CssValues.Num(size.Height);
         context.Plan.Literal($"<svg viewBox=\"0 0 {width} {height}\" preserveAspectRatio=\"{preserve}\"");
         context.Root(viewbox, null, style, attributes: false);
-        context.Plan.Literal($"><foreignObject width=\"{width}\" height=\"{height}\">");
+        context.Plan.Literal($"><foreignObject class=\"c\" width=\"{width}\" height=\"{height}\">");
         context.Plan.Begin(context.Plan.Scope);
         context.Write(child, ParentKind.Single);
         var written = context.Plan.End();
@@ -207,15 +200,19 @@ internal static class MediaWriters
     }
 
     /// <summary>
-    /// A viewbox whose child shows the model's values, so its size changes with each model: the child at its own size in a
-    /// box the fit module scales it in (<c>data-aioros-fit</c>: the stretch, the stretch direction, how each axis gets its
-    /// room, and the alignment), as Avalonia scales it into the room it measures it with and places it in its slot.
+    /// A viewbox whose size changes with each model or each width, because its child shows the model's values, the model
+    /// binds its lengths or a container query restyles it, or whose minimum is in a room only the browser knows: the child
+    /// at its own size in a box the fit module scales it in (<c>data-aioros-fit</c>: the stretch, the stretch direction,
+    /// how each axis gets its room, and the alignment), as Avalonia scales it into the room it measures it with and places
+    /// it in its slot. A box with a length of its own is
+    /// drawn at its scaled child's size, aligned in that length (<c>Viewbox.ArrangeOverride</c> returns the scaled size
+    /// and <c>Layoutable.ArrangeCore</c> aligns it), while its length stays its footprint.
     /// </summary>
     private static void WriteFitted(HtmlContext context, Viewbox viewbox, Control child, ParentKind parent)
     {
         var style = context.Box(viewbox, parent);
-        var across = Room(viewbox.Width, MeasureRoom.Unbounded(viewbox, horizontal: true), viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && StretchesAcross(parent));
-        var down = Room(viewbox.Height, MeasureRoom.Unbounded(viewbox, horizontal: false), viewbox.VerticalAlignment == VerticalAlignment.Stretch && StretchesDown(parent));
+        var across = Room(viewbox.Width, MeasureRoom.Unbounded(viewbox, horizontal: true) || ViewboxSizes.Docked(viewbox, horizontal: true), viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && StretchesAcross(parent));
+        var down = Room(viewbox.Height, MeasureRoom.Unbounded(viewbox, horizontal: false) || ViewboxSizes.Docked(viewbox, horizontal: false), viewbox.VerticalAlignment == VerticalAlignment.Stretch && StretchesDown(parent));
         var main = parent switch
         {
             ParentKind.Column or ParentKind.Single => down,
@@ -229,15 +226,13 @@ internal static class MediaWriters
             return;
         }
 
-        var fit = string.Join(' ',
-            viewbox.Stretch switch { Stretch.None => "n", Stretch.Fill => "f", Stretch.UniformToFill => "c", _ => "u" },
-            viewbox.StretchDirection switch { StretchDirection.UpOnly => "u", StretchDirection.DownOnly => "d", _ => "b" },
-            across.ToString(),
-            down.ToString(),
-            viewbox.HorizontalAlignment switch { HorizontalAlignment.Left => "0", HorizontalAlignment.Right => "1", _ => "0.5" },
-            viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" })
-            + Stacked(viewbox, down);
-        context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;transform-origin:0 0;pointer-events:auto}}\n");
+        var fit = FitOf(viewbox, across, down);
+        context.Sheet.AddRule(FittedChild, $".{FittedChild}{{position:absolute;left:0;top:0;width:max-content;display:flex;flex-direction:column;transform-origin:0 0;pointer-events:auto}}\n");
+        if (context.Flags.Framed)
+        {
+            style.Append(CultureInfo.InvariantCulture, $"{FitProperty}:{fit};");
+        }
+
         context.Plan.Literal("<div");
         context.Root(viewbox, null, style, attributes: false);
         var clipped = Clipping.Clips(viewbox) ? " " + ClippedChild : string.Empty;
@@ -246,12 +241,32 @@ internal static class MediaWriters
             context.Sheet.AddRule(ClippedChild, $".{ClippedChild}{{overflow:clip}}\n");
         }
 
-        context.Plan.Literal($" data-aioros-fit=\"{fit}\"><div class=\"{FittedChild}{clipped}\">");
+        context.Plan.Literal($" data-aioros-fit=\"{(context.Flags.Framed ? FromStyle : fit)}\"><div class=\"{FittedChild}{clipped}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }
 
+    private static string FitOf(Viewbox viewbox, char across, char down) =>
+        string.Join(' ',
+            viewbox.Stretch switch { Stretch.None => "n", Stretch.Fill => "f", Stretch.UniformToFill => "c", _ => "u" },
+            viewbox.StretchDirection switch { StretchDirection.UpOnly => "u", StretchDirection.DownOnly => "d", _ => "b" },
+            across.ToString(),
+            down.ToString(),
+            viewbox.HorizontalAlignment switch { HorizontalAlignment.Left => "0", HorizontalAlignment.Right => "1", _ => "0.5" },
+            viewbox.VerticalAlignment switch { VerticalAlignment.Top => "0", VerticalAlignment.Bottom => "1", _ => "0.5" })
+        + Stacked(viewbox, down);
+
     private const string FittedChild = "vbf";
+
+    /// <summary>
+    /// The custom property that carries a fitted viewbox's fit inside a container query or a flagged panel, where its
+    /// lengths, limits and alignment differ by state: CSS varies the box's rule under each <c>@container</c>, so every
+    /// state writes the same element and the fit module reads the state's fit from the box's computed style, marked by
+    /// <see cref="FromStyle"/> in the attribute.
+    /// </summary>
+    private const string FitProperty = "--aioros-fit";
+
+    private const string FromStyle = "v";
 
     /// <summary>
     /// The class that clips a fitted child to its own box, which the fit module scales to the viewbox's: Avalonia's
@@ -280,7 +295,7 @@ internal static class MediaWriters
         style.Append("display:flex;");
         style.Append(across is 'g' or 'r' ? $"justify-content:safe {Place(viewbox.HorizontalAlignment == HorizontalAlignment.Left ? 0 : viewbox.HorizontalAlignment == HorizontalAlignment.Right ? 2 : 1)};" : string.Empty);
         style.Append(down is 'g' or 'r' ? $"align-items:safe {Place(viewbox.VerticalAlignment == VerticalAlignment.Top ? 0 : viewbox.VerticalAlignment == VerticalAlignment.Bottom ? 2 : 1)};" : "align-items:flex-start;");
-        context.Sheet.AddRule(UnscaledChild, $".{UnscaledChild}{{flex:none;width:max-content;pointer-events:auto}}\n");
+        context.Sheet.AddRule(UnscaledChild, $".{UnscaledChild}{{flex:none;width:max-content;display:flex;flex-direction:column;pointer-events:auto}}\n");
         context.Plan.Literal("<div");
         context.Root(viewbox, null, style, attributes: false);
         context.Plan.Literal($"><div class=\"{UnscaledChild}\">");

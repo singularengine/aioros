@@ -413,6 +413,33 @@ public sealed class LabPlacementTests(EngineFixture fixture)
             """, 500, 400, model, "300", "Below");
     }
 
+    [Fact]
+    [Trait("AC", "MEDIA-290")]
+    public async Task AFittedViewboxDockedToASideTakesItsScaledChildsLengthAsync()
+    {
+        const string Body = """
+            <DockPanel Container.Name="plot" Container.Sizing="Width">
+              <TextBlock DockPanel.Dock="Top" Text="Face" />
+              <Viewbox DockPanel.Dock="Bottom" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,12,0,0">
+                <Canvas Width="420" Height="90"><TextBlock Canvas.Left="174" Canvas.Top="60" Text="{Binding Name}" /></Canvas>
+              </Viewbox>
+              <Viewbox DockPanel.Dock="Right" StretchDirection="DownOnly" VerticalAlignment="Top">
+                <Canvas Width="120" Height="200"><TextBlock Canvas.Left="20" Canvas.Top="150" Text="Side" /></Canvas>
+              </Viewbox>
+              <TextBlock Text="Stone" />
+            </DockPanel>
+            """;
+        string[] texts = ["Face", "Ada", "Side", "Stone"];
+        var model = await fixture.Engine.DispatchAsync(static () => new Crew(), TestContext.Current.CancellationToken);
+        var page = await fixture.CompileAsync(Body, model);
+        var desktop = Placed((await fixture.CaptureInAsync(Body, new CaptureOptions("light", 800, 500), model)).Texts, texts);
+        var web = Placed(await BrowserLayout.TextsAsync(page, EngineFixture.Body(page, model), 800, 500, [Aioros.Targets.Ssr.Documents.FitScript.Bytes]), texts);
+
+        Assert.All(desktop.Zip(web), pair => Assert.True(
+            Math.Abs(pair.First.X - pair.Second.X) <= 2 && Math.Abs(pair.First.Y - pair.Second.Y) <= 2 && Math.Abs(pair.First.Width - pair.Second.Width) <= 2,
+            $"{pair.First.Text}: the desktop at {pair.First.X:0},{pair.First.Y:0} {pair.First.Width:0} wide, the web at {pair.Second.X:0},{pair.Second.Y:0} {pair.Second.Width:0} wide"));
+    }
+
     private Task SamePlacesAsync(string body, int width, int height, params string[] texts) => SamePlacesAsync(body, width, height, null, texts);
 
     private async Task SamePlacesAsync(string body, int width, int height, object? model, params string[] texts)

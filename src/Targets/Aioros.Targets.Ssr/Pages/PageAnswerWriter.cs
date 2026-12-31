@@ -176,7 +176,7 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
     /// headers are written and copy it again.
     /// </summary>
     /// <param name="language">The document's language, or null for the navigation script's answer, which has no document start.</param>
-    private static void WriteStart(PooledBuffer writer, CachedPage entry, HeadMetadata head, AntiforgeryTokenSet? token, string? language, string? layout, RenderedBody body, long? liveAt)
+    private static void WriteStart(PooledBuffer writer, CachedPage entry, HeadMetadata head, AntiforgeryTokenSet? token, string? language, string? layout, RenderedBody body, string? liveAt)
     {
         var slots = body.Hashes;
         var output = new HtmlOutput(writer);
@@ -200,12 +200,12 @@ internal sealed class PageAnswerWriter(PageHandler handler, SsrOptions options)
             head.Write(ref output);
         }
 
-        if (liveAt is { } clock)
+        if (liveAt is { } stamp)
         {
             output.WriteUtf8("<meta name=\""u8);
             output.WriteText(Live.LiveStamps.Meta);
             output.WriteUtf8("\" content=\""u8);
-            output.WriteText(clock.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            output.WriteText(stamp);
             output.WriteUtf8("\">\n"u8);
         }
 

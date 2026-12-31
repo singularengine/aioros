@@ -87,7 +87,8 @@ internal sealed class LiveConnection(HttpContext http, PageDefinition page, Page
 
     /// <summary>
     /// Wakes the stream at once when a key its page read was invalidated after the page was loaded (<see cref="LiveStamps"/>),
-    /// which no stream was open to hear, so its first push brings the page up to date.
+    /// which no stream was open to hear, or when another process loaded the page or its stamp cannot be read, so its first
+    /// push brings the page up to date.
     /// </summary>
     public void CatchUp()
     {

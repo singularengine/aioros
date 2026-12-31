@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 
@@ -33,6 +35,18 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
 
     /// <summary>The current clock: the stamp of a read that starts now.</summary>
     public long Clock => Volatile.Read(ref _state).Clock;
+
+    /// <summary>
+    /// What tells these versions from those of another process, or of this app before it restarted, whose clocks count
+    /// from zero again: drawn at random when the versions are created.
+    /// </summary>
+    public string Epoch { get; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+
+    /// <summary>
+    /// The stamp of a read that starts now, for whatever carries it outside the process (a page that sends it back when
+    /// its stream opens): the <see cref="Epoch"/> and the <see cref="Clock"/>, separated by a dot.
+    /// </summary>
+    public string Stamp => Epoch + "." + Clock.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Marks every read of <paramref name="key"/> stamped before now stale.</summary>
     public void Invalidate(string key)
@@ -151,6 +165,14 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
 
         return true;
     }
+
+    /// <summary>
+    /// Whether a read stamped <paramref name="stamp"/> (a <see cref="Stamp"/>) that read <paramref name="keys"/> is still
+    /// current: never when the stamp names another epoch, since its clock counted elsewhere, nor when it cannot be read.
+    /// </summary>
+    public bool Current(string? stamp, ImmutableArray<string> keys) =>
+        stamp is not null && stamp.IndexOf('.', StringComparison.Ordinal) is var dot and > 0 && stamp.AsSpan(0, dot).SequenceEqual(Epoch)
+        && long.TryParse(stamp.AsSpan(dot + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var clock) && Current(clock, keys);
 
     private void Refused(string page, string? key)
     {

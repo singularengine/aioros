@@ -336,16 +336,16 @@ public sealed class LiveKeyTests
         await site.Handler.GetAsync(answer, page);
         answer.Response.Body.Position = 0;
         var html = await new StreamReader(answer.Response.Body).ReadToEndAsync(token);
-        var at = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"aioros-live-at\" content=\"(\\d+)\">").Groups[1].Value;
+        var at = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"aioros-live-at\" content=\"([0-9a-f]{16}\\.\\d+)\">").Groups[1].Value;
         versions.Invalidate("sales");
-        var now = versions.Clock.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var now = versions.Stamp;
         (Task Live, SignalStream Stream) Open(string clock, CancellationTokenSource abort)
         {
             var stream = new SignalStream();
             var http = Site.Http(body: stream);
             http.RequestServices = services.CreateScope().ServiceProvider;
             http.Request.Path = "/inbox/live";
-            http.Request.QueryString = new QueryString("?_at=" + clock);
+            http.Request.QueryString = new QueryString("?_at=" + Uri.EscapeDataString(clock));
             http.RequestAborted = abort.Token;
             return (LiveUpdates.StreamAsync(http, page, site.Handler), stream);
         }
@@ -364,7 +364,7 @@ public sealed class LiveKeyTests
         await second.CancelAsync();
         await current.Live;
 
-        Assert.Equal("0", at);
+        Assert.Equal(versions.Epoch + ".0", at);
         Assert.Equal("data: <p>run 2</p>\n\n", caught);
         Assert.Equal("data: <p>run 4</p>\n\n", later);
     }

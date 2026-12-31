@@ -9,7 +9,10 @@ let stream = null,
   streamedUrl,
   connection = null,
   pushes = 0,
-  answeredPushes = 0;
+  answeredPushes = 0,
+  reopenTimer = 0,
+  reopenWanted = false,
+  reopenAttempt = 0;
 let morphDepth = 0;
 let heldPlaces = new Map();
 function holdingFocus(update) {
@@ -275,7 +278,18 @@ const retireStyles = styles => {
     revealModule ? revealModule.i() : importWhenPresent("[data-aioros-reveal],[data-aioros-count],[data-aioros-spotlight],[data-aioros-parallax]", "/_aioros/reveal.js", x => revealModule = x);
   };
 const currentForm = () => document.querySelector("form");
+const reopenLiveStream = () => {
+    reopenTimer = 0;
+    document.hidden ? reopenWanted = true : openLiveStream();
+  },
+  reopenLater = () => {
+    reopenTimer = setTimeout(reopenLiveStream, Math.random() * Math.min(3e4, 1e3 * 2 ** reopenAttempt++));
+  },
+  reopenNow = () => (reopenTimer || reopenWanted) && !document.hidden && openLiveStream();
 function openLiveStream() {
+  clearTimeout(reopenTimer);
+  reopenTimer = 0;
+  reopenWanted = false;
   stream && stream.close();
   stream = null;
   connection = null;
@@ -289,8 +303,10 @@ function openLiveStream() {
   const at = document.querySelector("meta[name=aioros-live-at]");
   if (at) q2.set("_at", at.content);
   const qs = q2.toString();
-  stream = new EventSource(location.pathname.replace(/\/$/, "") + "/live" + (qs ? "?" + qs : ""));
+  const opened = stream = new EventSource(location.pathname.replace(/\/$/, "") + "/live" + (qs ? "?" + qs : ""));
+  opened.onerror = () => opened === stream && opened.readyState === EventSource.CLOSED && reopenLater();
   stream.addEventListener("connection", e => {
+    reopenAttempt = 0;
     connection = e.data;
     pushes = answeredPushes = 0;
     document.documentElement.dataset.aiorosLive = "";
@@ -1300,6 +1316,7 @@ const markSync = (form, v) => form && (v ? form.setAttribute("data-aioros-sync",
     }, Math.min(3e4, 1e3 * 2 ** retryDelay++));
   };
 addEventListener("online", () => {
+  reopenNow();
   if (pendingFields.length) {
     clearTimeout(retryTimer);
     retryDelay = 0;
@@ -1602,7 +1619,11 @@ addEventListener("popstate", () => {
   stepFrom = history.state?.aiorosFrom || null;
   go(location.href, false).finally(() => stepFrom = null);
 });
+document.addEventListener("visibilitychange", reopenNow);
 addEventListener("pagehide", () => {
+  clearTimeout(reopenTimer);
+  reopenTimer = 0;
+  reopenWanted = false;
   stream && stream.close();
   stream = null;
   streamedUrl = null;

@@ -253,6 +253,36 @@ public sealed class AnywhereCommandGeneratorTests
     }
 
     [Fact]
+    [Trait("AC", "GENERATOR-735")]
+    public void PageCommandsReachedThroughTheRootsNameAreListedWithTheirDepth()
+    {
+        var result = Harness()
+            .Xaml("Pages/board/Page.axaml", """
+                <ItemsControl>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:Row">
+                      <StackPanel>
+                        <Button Command="{Binding #Root.((vm:BoardModel)DataContext).Clear}" />
+                        <Button Command="{Binding #Other.((vm:BoardModel)DataContext).Rename}" />
+                        <Button Command="{Binding #Root.((vm:Row)DataContext).Fetch}" />
+                        <ItemsControl>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:Row"><Button Command="{Binding #Root.((vm:BoardModel)DataContext).MoveCommand}" /></DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                """, "BoardModel", " x:Name=\"Root\"")
+            .Run();
+        var page = Assert.Single(result.Pages(out _), page => page.Route == "/board");
+
+        Assert.Empty(result.WarningsAsErrors());
+        Assert.Equal(["^1.Clear", "^2.MoveCommand"], page.AnywhereCommands);
+    }
+
+    [Fact]
     [Trait("AC", "GENERATOR-121")]
     public void CommandsThatMayTouchAvaloniaAreNotListed()
     {

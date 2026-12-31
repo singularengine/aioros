@@ -374,6 +374,12 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** those whose commands touch no Avalonia (GENERATOR-120's rules) are listed in `AnywhereCommands` with the depth of the outer scope the plan reads them, `^1.Clear` and `^2.MoveCommand`; one whose command touches Avalonia, one naming another element in brackets (`$parent[StackPanel]`) and one casting to another type are not listed.
 
+### GENERATOR-735: Page commands reached through the root's name are listed with their depth
+
+- **Given** a page whose root is named (`x:Name="Root"`) and whose templates bind commands of the page's own model through that name, `#Root.((vm:BoardModel)DataContext).Clear` (CpanelProof's chat rows, `#Root.((m:PhoneModel)DataContext).OpenChatCommand`), one inside one template and one inside two nested templates, beside one naming another element (`#Other.((vm:BoardModel)DataContext).Rename`) and one casting the root to another type
+- **When** the page registry is generated
+- **Then** the first two are listed in `AnywhereCommands` with the depth the plan reads them at, `^1.Clear` and `^2.MoveCommand`, as their `$parent[UserControl]` form is (GENERATOR-124), and the other two are not, so a tap on such a row is answered by the page's plan instead of the engine's render of the whole page.
+
 ### GENERATOR-420: Commands of a referenced project's models are read from its sources
 
 - **Given** pages whose `x:DataType` is a view model of a project the app references, an assembly that references Avalonia (an attached property of its own), whose C# sources and compiler arguments the build passes to the generator (`AdditionalFiles` marked `AiorosReferencedSource` and `AiorosReferencedProject`, PRODUCTION-40), with CommunityToolkit commands over `[ObservableProperty]` partial properties: a `[RelayCommand]` that sets them and raises `OnPropertyChanged`, an async one that awaits the project's service interface (judged by the project's implementation) and calls a static helper of the project, one with a command parameter, one with a `CanExecute` method, and one reached from a template through `$parent[UserControl]`

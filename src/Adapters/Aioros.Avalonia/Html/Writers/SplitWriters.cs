@@ -7,13 +7,14 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
 internal static class SplitWriters
 {
-    private const string Chevron = "<svg viewBox=\"0 0 2048 2048\" width=\"12\" height=\"12\" fill=\"currentColor\" style=\"flex-shrink:0\"><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg>";
+    private const string Chevron = "<svg viewBox=\"0 0 2048 2048\" width=\"12\" height=\"12\" fill=\"currentColor\" style=\"flex-shrink:0;align-self:center\"><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg>";
     public const string IncreaseGlyph = Increase;
 
     public const string DecreaseGlyph = Decrease;
@@ -33,7 +34,7 @@ internal static class SplitWriters
         BoxStyles.Font(style, button.FontSize, button.FontWeight, button.Foreground);
         var look = ThemeLooks.Of(button, "RootBorder", button.Flyout is not null && button.IsEffectivelyEnabled ? ButtonWriters.FlyoutStates : ThemeLooks.PressStates);
         style.Append(look.Css);
-        style.Append(CultureInfo.InvariantCulture, $"padding:{CssValues.Px(button.Padding.Top)} 10px {CssValues.Px(button.Padding.Bottom)} {CssValues.Px(button.Padding.Left)};display:inline-flex;align-items:center;justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
+        style.Append(CultureInfo.InvariantCulture, $"padding:{CssValues.Px(button.Padding.Top)} 10px {CssValues.Px(button.Padding.Bottom)} {CssValues.Px(button.Padding.Left)};display:inline-flex;{ContentPlacements.Items(button, "align-items:center;")}justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
         style.Append(OneLineTexts.Of(button));
         style.Append(button.MinHeight > 0 ? $"min-height:{CssValues.Px(button.MinHeight)};" : string.Empty);
         var states = context.Sheet.States(look);
@@ -151,7 +152,11 @@ internal static class SplitWriters
         style.Append("display:inline-flex;flex-direction:row;align-items:stretch;");
         style.Append(spinner.MinHeight > 0 ? $"min-height:{CssValues.Px(spinner.MinHeight)};" : string.Empty);
         var content = new StringBuilder("flex:1 1 auto;min-width:0;display:flex;flex-direction:column;");
+        var presenter = ContentPlacements.Part(spinner) as ContentPresenter;
+        content.Append(presenter is not null && ContentPlacements.Down(presenter) is not (VerticalAlignment.Top or VerticalAlignment.Stretch) and var down ? $"justify-content:{ContentPlacements.Text(down)};" : string.Empty);
+        content.Append(presenter is null ? string.Empty : ContentPlacements.Along(presenter));
         content.Append(spinner.Padding != default ? $"padding:{BoxStyles.Edges(spinner.Padding)};" : string.Empty);
+        content.Append(spinner.Content is Control ? string.Empty : "white-space:pre;overflow:clip;overflow-clip-margin:content-box;");
         var left = spinner.ButtonSpinnerLocation == Location.Left;
         context.Plan.Literal("<div");
         context.Root(spinner, null, style);
@@ -266,7 +271,7 @@ internal static class SplitWriters
         var look = StateLooks.Resolve(toggle, [new(":checked", string.Empty)], () => ThemeLooks.Snapshot(toggle, presenter));
         var style = new StringBuilder(string.Concat(look.Rest.Select(static declaration => $"{declaration.Key}:{declaration.Value};")));
         style.Append(presenter.Padding != default ? $"padding:{BoxStyles.Edges(presenter.Padding)};" : string.Empty);
-        style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;align-items:center;cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;{Placed(part, secondary)}cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
         style.Append(secondary ? "justify-content:center;" : Primary);
         var rules = string.Concat(look.Rules.Select(static rule => string.Concat(rule.Rule.Select(static declaration => $"{declaration.Key}:{declaration.Value};"))));
         var name = "ts" + CssValues.Hash(rules + secondary);
@@ -283,10 +288,13 @@ internal static class SplitWriters
             style.Append(CssValues.Brush(presenter.Foreground) is { } color ? $"color:{color};" : string.Empty);
         }
 
-        style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;align-items:center;cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
+        style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;{Placed(part, secondary)}cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
         style.Append(secondary ? "justify-content:center;" : Primary);
         return style;
     }
+
+    /// <summary>Where a split button's part places its content: the primary part as its presenter does, by the split button's content alignment (BUTTONS-360), the chevron centered.</summary>
+    private static string Placed(Button part, bool secondary) => secondary ? "align-items:center;" : ContentPlacements.Items(part, "align-items:center;");
 
     private static string GroupLook(HtmlContext context, SplitButton split)
     {

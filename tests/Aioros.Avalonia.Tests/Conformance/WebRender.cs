@@ -116,7 +116,7 @@ internal sealed class WebRender : IAsyncDisposable
             const [y0, y1] = [r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop), r.bottom - parseFloat(s.borderBottomWidth) - parseFloat(s.paddingBottom)]
             const line = parseFloat(s.lineHeight) || (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)
             const left = s.textAlign === 'center' ? (x0 + x1 - width) / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? x1 - width : x0
-            const field = fielded(f)
+            const field = f.tagName === 'SELECT' ? (CSS.supports('appearance', 'base-select') ? ({ start: 'flex-start', 'flow-start': 'flex-start', 'flex-start': 'flex-start', end: 'flex-end', 'flow-end': 'flex-end', 'flex-end': 'flex-end' }[s.alignItems.replace('safe ', '')] ?? 'center') : 'center') : fielded(f)
             const top = f.tagName === 'TEXTAREA' || field === 'flex-start' ? y0 : field === 'flex-end' ? y1 - line : (y0 + y1 - line) / 2
             const seen = visible(f, [left, top, width, line], null)
             if (seen[2] > 0 && seen[3] > 0) texts.push({ text: value.trim(), box: seen })

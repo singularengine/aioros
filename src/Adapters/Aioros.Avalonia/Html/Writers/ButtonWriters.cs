@@ -348,7 +348,7 @@ internal static class ButtonWriters
             style.Append("padding:").Append(BoxStyles.Edges(link.Padding)).Append(';');
         }
 
-        style.Append(link.Content is Control ? "display:inline-flex;align-items:center;" : "display:inline-flex;align-items:center;white-space:pre;overflow:clip;overflow-clip-margin:content-box;");
+        style.Append("display:inline-flex;" + ContentPlacements.Items(link, "align-items:center;") + (link.Content is Control ? string.Empty : "white-space:pre;overflow:clip;overflow-clip-margin:content-box;"));
         style.Append(link.HorizontalContentAlignment switch
         {
             HorizontalAlignment.Center => "justify-content:center;",

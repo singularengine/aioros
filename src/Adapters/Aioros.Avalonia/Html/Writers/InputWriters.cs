@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 
@@ -32,14 +33,14 @@ internal static partial class InputWriters
             BoxStyles.Font(box, check.FontSize, check.FontWeight, check.Foreground);
             return MarkLooks.Frame(check, box);
         });
-        var mark = MarkLooks.Class(context, check, style, own: own);
-        style.Append(mark is null ? string.Empty : MarkLooks.Padding(check, typeof(CheckBox)));
+        var mark = MarkLooks.Class(context, check, style, own: own, content: ContentPlacements.Of(check));
+        style.Append(mark is null ? string.Empty : MarkLooks.Padding(check));
         style.Append(mark is null ? NativeCheck(check) : string.Empty);
         style.Append(mark is not null ? string.Empty : context.MinHeight(check) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(check))};" : "min-height:32px;");
         context.Plan.Literal("<label");
         context.Root(check, mark, style, attributes: false);
         context.Plan.Literal(">");
-        WriteCheckInput(context, check, mark is null ? $" style=\"width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:{Accent(check)}\">" : ">");
+        WriteCheckInput(context, check, mark is null ? $" style=\"width:20px;height:20px;flex:0 0 20px;margin:0;align-self:center;accent-color:{Accent(check)}\">" : ">");
         WritePress(context, check);
         if (mark is null)
         {
@@ -104,7 +105,7 @@ internal static partial class InputWriters
     {
         var state = check.IsChecked == true ? "Checked" : "Unchecked";
         var disabled = check.IsEffectivelyEnabled ? string.Empty : $"color:{ThemeResources.Paint(check, $"CheckBoxForeground{state}Disabled") ?? "GrayText"};";
-        return disabled + "display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer;";
+        return disabled + "display:flex;flex-direction:row;" + ContentPlacements.Items(check, "align-items:center;") + "gap:8px;cursor:pointer;";
     }
 
     private static string Accent(CheckBox check) =>
@@ -149,6 +150,7 @@ internal static partial class InputWriters
             BoxStyles.Fill(style, combo.Background, combo.BorderBrush, combo.BorderThickness, combo.CornerRadius, combo.Padding);
         }
 
+        style.Append(ContentPlacements.Part(combo, "ContentPresenter") is { } shown ? $"align-items:{ContentPlacements.Text(ContentPlacements.Down(shown))};white-space:nowrap;" : string.Empty);
         style.Append(double.IsNaN(combo.Height) && LineSpacing.Line(combo, combo.FontSize) is { } line
             ? $"height:{CssValues.Px(Math.Max(context.MinHeight(combo), line + combo.Padding.Top + combo.Padding.Bottom + combo.BorderThickness.Top + combo.BorderThickness.Bottom))};"
             : context.MinHeight(combo) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(combo))};" : string.Empty);

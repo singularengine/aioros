@@ -63,7 +63,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
         Assert.Matches(":has\\(>input:checked\\)>input\\{[^}]*background-color:#171717;border-color:#171717;[^}]*background-image:url\\(\"data:image/svg\\+xml,%3Csvg[^\"]*stroke='%23fafafa'", themed);
         Assert.Matches(":has\\(>input:focus-visible\\)>input\\{box-shadow:0px 0px 0px 3px rgba\\(161,161,161,0\\.502\\);\\}", themed);
         Assert.Contains("outline:none;", themed, StringComparison.Ordinal);
-        Assert.Matches("\\.k[0-9a-f]+\\{[^}]*display:flex;flex-direction:row;align-items:center;gap:12px;min-height:16px;line-height:14px;", themed);
+        Assert.Matches("\\.k[0-9a-f]+\\{[^}]*display:flex;flex-direction:row;align-items:stretch;gap:12px;min-height:16px;line-height:14px;", themed);
         Assert.Matches("<label class=\"[^\"]*mk[0-9a-f]+[^\"]*\"[^>]*><input type=\"checkbox\"[^>]* checked>Accept</label>", html);
         var fluent = Rules(page, html, 1);
         Assert.Matches(">input\\{appearance:none;[^}]*width:20px;height:20px;", fluent);

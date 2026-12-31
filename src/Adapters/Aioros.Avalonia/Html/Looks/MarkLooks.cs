@@ -30,6 +30,15 @@ internal sealed record MarkLook(Size Size, StateLook States, string? Transition,
     /// that also holds content presenters, as a toggle switch's holds its on and off texts, moves with them (BUTTONS-356).
     /// </summary>
     public bool Topped { get; init; }
+
+    /// <summary>
+    /// The vertical margins that make the parts beside the mark (a switch's on and off texts) span the rows of the panel that
+    /// holds it, under content above the mark, where the panel's first row went into the gap below that content (BUTTONS-358).
+    /// </summary>
+    public Thickness Beside { get; init; }
+
+    /// <summary>The top of the padding the label holds the content in, which the mark, outside the content's margin in the template, stands above.</summary>
+    public double Inset { get; init; }
 }
 
 internal static class MarkLooks
@@ -92,8 +101,20 @@ internal static class MarkLooks
         var colors = presenter is null || !InheritedValues.Own(presenter, ContentPresenter.ForegroundProperty) ? null : StateLooks.Resolve(control, states, () => new Dictionary<string, string>(StringComparer.Ordinal) { ["color"] = CssValues.Brush(presenter.Foreground) ?? "inherit" });
         var rest = colors is { Rules.Count: > 0 } ? colors.Rest["color"] : color;
 
-        return new MarkLook(rect.Size, look, transition, gap, above, margin, line, rest, noOutline, above ? 0 : (2 * rect.Top) + rect.Height) { Colors = colors, Topped = Topped(elements[0], control) };
+        return new MarkLook(rect.Size, look, transition, gap, above, margin, line, rest, noOutline, above ? 0 : (2 * rect.Top) + rect.Height) { Colors = colors, Topped = Topped(elements[0], control), Beside = Beside(control, elements[0], rect, margin), Inset = Padding(control).Length > 0 ? control.Padding.Top : 0 };
     }
+
+    /// <summary>The margins of the parts beside the mark from the mark's box and the space below it to the rows of its panel.</summary>
+    private static Thickness Beside(TemplatedControl control, Control mark, Rect rect, Thickness margin) =>
+        mark.GetVisualParent() is Control panel && panel != control && Rows(panel, control) is { Width: > 0 } rows
+            ? new Thickness(0, rows.Top - rect.Top, 0, rect.Bottom + margin.Bottom - rows.Bottom)
+            : new Thickness(0, margin.Top, 0, margin.Bottom);
+
+    /// <summary>The rows a panel lays its children in: its box, or the room its children take with their margins where a control squeezed below them gave the panel less.</summary>
+    private static Rect Rows(Control panel, TemplatedControl control) =>
+        panel.GetVisualChildren().OfType<Control>().Where(static child => child.IsVisible)
+            .Select(child => Placed(child, control).Inflate(child.Margin))
+            .Aggregate(Placed(panel, control), static (union, next) => union.Union(next));
 
     private static bool Topped(Control mark, TemplatedControl control) =>
         mark.GetVisualAncestors().TakeWhile(ancestor => ancestor != control).OfType<Layoutable>()
@@ -236,10 +257,12 @@ internal static class MarkLooks
     /// targeting <paramref name="target"/>), and the label's own layout (the gap to the content, its line height and color)
     /// appended to <paramref name="style"/>; under content above the mark, the parts <paramref name="beside"/>
     /// the input (a switch's on and off texts) take its vertical margins, so they center on its box as Fluent centers
-    /// both in one row, where the input's top margin went into the gap below the header (BUTTONS-355); null when the theme
+    /// both in one row, where the input's top margin went into the gap below the header (BUTTONS-355), over the rows of the
+    /// mark's panel, so their own alignment places them as the template does (BUTTONS-358); <paramref name="content"/> places
+    /// the content beside the mark as its presenter does, the mark keeping its own place (BUTTONS-357); null when the theme
     /// draws no mark the web can follow.
     /// </summary>
-    public static string? Class(HtmlContext context, TemplatedControl control, StringBuilder style, string target = ">input", string input = "input", IReadOnlyList<WebState>? states = null, string? mark = null, StateLook? own = null, string? beside = null)
+    public static string? Class(HtmlContext context, TemplatedControl control, StringBuilder style, string target = ">input", string input = "input", IReadOnlyList<WebState>? states = null, string? mark = null, StateLook? own = null, string? beside = null, string? content = null)
     {
         if (Of(control, states ?? States(control, input), mark) is not { } look)
         {
@@ -248,14 +271,14 @@ internal static class MarkLooks
 
         var css = new StringBuilder();
         css.Append(CultureInfo.InvariantCulture, $".$${target}{{{InputCss(look)}}}");
-        css.Append(beside is null || !look.Above ? string.Empty : $".$${beside}{{margin:{Vertical(look)}}}");
+        css.Append(Placing(look, target, beside, content));
         css.Append(look.States.Css("$$", target));
         css.Append(look.Colors?.Css("$$", string.Empty) ?? string.Empty);
         css.Append(own?.Css("$$", string.Empty) ?? string.Empty);
         css.Append(look.NoOutline || !control.IsEffectivelyEnabled ? string.Empty : $".$$:has(>{input}:focus-visible){{outline:2px solid;{FocusRings.Inside}}}");
         var name = "mk" + CssValues.Hash(css.ToString());
         context.Sheet.AddRule(name, css.ToString().Replace("$$", name, StringComparison.Ordinal) + "\n");
-        style.Append(look.Above ? "display:inline-flex;flex-direction:column;align-items:flex-start;" : "display:flex;flex-direction:row;align-items:center;");
+        style.Append(look.Above ? "display:inline-flex;flex-direction:column;align-items:flex-start;" : $"display:flex;flex-direction:row;align-items:{Across(content)};");
         style.Append(look.Gap > 0 ? $"gap:{CssValues.Px(look.Gap)};" : string.Empty);
         var height = Math.Max(context.MinHeight(control), look.Height);
         style.Append(height > 0 ? $"min-height:{CssValues.Px(height)};" : string.Empty);
@@ -283,11 +306,22 @@ internal static class MarkLooks
         return style;
     }
 
-    /// <summary>The padding a style gives a choice around its content beside the mark, whose start the gap already holds (BUTTONS-301).</summary>
-    public static string Padding(TemplatedControl control, Type type) =>
-        ThemeLooks.Restyled(control, type, TemplatedControl.PaddingProperty) && control.Padding is var padding && (padding.Top, padding.Right, padding.Bottom) != (0, 0, 0)
+    /// <summary>The padding a style or a theme gives a choice around its content beside the mark, whose start the gap already holds (BUTTONS-301), and which places a content aligned to its top or its bottom (BUTTONS-357).</summary>
+    public static string Padding(TemplatedControl control) =>
+        control.Padding is var padding && (padding.Top, padding.Right, padding.Bottom) != (0, 0, 0)
             ? $"padding:{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} 0;"
             : string.Empty;
+
+    /// <summary>The content's alignment beside the mark: centered unless its presenter places it elsewhere.</summary>
+    private static string Across(string? content) => content is null or "safe center" ? "center" : content;
+
+    /// <summary>
+    /// The rules that keep the mark and the parts beside it where the template puts them: the parts over the rows of the mark's
+    /// panel under content above it, and the mark centered in its row when the content beside it is placed elsewhere.
+    /// </summary>
+    private static string Placing(MarkLook look, string target, string? beside, string? content) =>
+        (beside is null || !look.Above ? string.Empty : $".$${beside}{{margin:{CssValues.Px(look.Beside.Top)} 0 {CssValues.Px(look.Beside.Bottom)} 0}}")
+        + (Across(content) == "center" || look.Above || HeldAtTop(look) ? string.Empty : $".$${target}{{align-self:center}}");
 
     private static string Margin(MarkLook look) => HeldAtTop(look) ? Vertical(look) + ";align-self:flex-start" : Vertical(look);
 
@@ -295,7 +329,7 @@ internal static class MarkLooks
 
     private static string Vertical(MarkLook look) => look switch
     {
-        _ when HeldAtTop(look) => $"{CssValues.Px((look.Height - look.Size.Height) / 2)} 0 0 0",
+        _ when HeldAtTop(look) => $"{CssValues.Px(((look.Height - look.Size.Height) / 2) - look.Inset)} 0 0 0",
         { Margin: var margin } when margin == default => "0",
         _ => $"{CssValues.Px(look.Margin.Top)} 0 {CssValues.Px(look.Margin.Bottom)} 0",
     };

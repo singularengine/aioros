@@ -1773,6 +1773,38 @@ A press of a button whose command only changes the view (GENERATOR-736) is warme
 - **When** a warmed chat row is clicked while its post is held, and the post is then answered
 - **Then** the popover is open where it was before the click on the frame the prediction is shown, and still there once the post is answered.
 
+### SSR-985: A hover warms a button only once the pointer rests on it
+
+*A warm-up runs the app's code on the server for a hover, so a pointer passing over buttons must not run it. instant.page, InstantClick's successor, preloads a link once the mouse has rested on it for 65 ms (`_delayOnHover = 65`, `data-instant-intensity`) and drops the timer on `mouseout`; Turbo's handbook waits 100 ms after the hover before prefetching. A pointer going down still warms at once, as both preload on `mousedown` and `touchstart`.*
+
+- **Given** the page of SSR-977, its timers run by the test
+- **When** the mouse rests 64 ms on a chat row and leaves it for a paragraph, rests 64 ms on a second row and moves to a third, where it rests 65 ms
+- **Then** one warm-up is sent, for the third row, and it is answered with its patch; the server saw no other.
+
+### SSR-986: A hover sweep across the rows runs at most one warm-up
+
+- **Given** the page of SSR-977 tall enough to show its 30 rows, its timers run by the test
+- **When** the mouse sweeps down across the 30 rows, 20 ms on each, and rests on the last
+- **Then** the server sees a single warm-up, for the last row, instead of one per row.
+
+### SSR-987: A newer warm-up cancels the one still in flight
+
+- **Given** the page of SSR-977, its timers run by the test, with the warm-up of one row held on its way to the server
+- **When** the mouse rests on that row, then on a second row
+- **Then** the first warm-up's request is aborted by the browser and the second is sent and answered, so a visitor's browser has at most one warm-up in flight, as Turbo cancels the prefetch of a link the pointer left.
+
+### SSR-988: A visitor's newer warm-up cancels the one the server still runs
+
+- **Given** the server's warm-up gate (`WarmUpGate`), which keys a warm-up by its visitor: the signed-in user, the browser's visitor cookie, or else its address
+- **When** a visitor's warm-up runs, another visitor's starts, and the first visitor starts a second
+- **Then** the first visitor's first warm-up is cancelled (it is answered `204`), the second runs, and the other visitor's is not cancelled, so a visitor runs at most one warm-up at a time.
+
+### SSR-989: A visitor starts a bounded number of warm-ups each second
+
+- **Given** the server's warm-up gate, timed by a fake `TimeProvider`
+- **When** a visitor starts 9 warm-ups in the same second, another visitor starts one, 4,096 visitors are warming up at once, and the second passes
+- **Then** the first 8 are let run and the ninth is refused (answered `429`, and the click posts as before), the other visitor's runs, no new visitor is let in while 4,096 are kept, the visitor is let in again once the second has passed, and the visitors whose second passed and that run nothing are dropped to make room.
+
 ## Delayed change script
 
 ### SSR-199: A text field with a delay is posted once the visitor pauses

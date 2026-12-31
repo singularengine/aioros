@@ -6,6 +6,7 @@ using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Live;
 using Aioros.Targets.Ssr.Themes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Aioros.Targets.Ssr.Pages;
 
@@ -16,12 +17,16 @@ namespace Aioros.Targets.Ssr.Pages;
 /// hold), and the answer is what it changes in the page's dynamics (<see cref="DynamicsPatch"/>). The script shows it on
 /// the frame after the click and posts the click as before, whose answer confirms it or replaces it; nothing the visitor
 /// sees or keeps is changed by the warm-up, as Next.js and Turbo prefetch only what a GET would answer. Anything else is
-/// answered <c>204</c>, and the post alone shows it.
+/// answered <c>204</c>, and the post alone shows it. Each visitor (the signed-in user, the browser's visitor cookie, or
+/// else its address) runs one warm-up at a time and starts a bounded number each second (<see cref="WarmUpGate"/>); one
+/// over the bound is answered <c>429</c>, and one a newer warm-up cancels, <c>204</c>.
 /// </summary>
 internal sealed class InstantAnswers(PageHandler handler, PlanCache cache, SsrOptions options, IFieldResolver? fields)
 {
     /// <summary>The header naming a post as a warm-up.</summary>
     public const string Header = "X-Aioros-Instant";
+
+    private readonly WarmUpGate _gate = new();
 
     /// <summary>Which buttons of a template the script warms up: those whose commands the template's pages list as view-only; none when they list none.</summary>
     public static Func<SlotSpec, bool>? Buttons(IEnumerable<string> routes, IReadOnlyDictionary<string, ImmutableArray<string>>? instant)
@@ -42,12 +47,32 @@ internal sealed class InstantAnswers(PageHandler handler, PlanCache cache, SsrOp
             return;
         }
 
+        using var lease = _gate.Enter(Visitor(http), http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
+        if (lease is null)
+        {
+            http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            return;
+        }
+
+        using var running = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, lease.Token);
+        try
+        {
+            await WriteAsync(http, page, values, theme, entry, pressed, running.Token);
+        }
+        catch (OperationCanceledException) when (lease.Token.IsCancellationRequested && !http.RequestAborted.IsCancellationRequested)
+        {
+            http.Response.StatusCode = StatusCodes.Status204NoContent;
+        }
+    }
+
+    private async Task WriteAsync(HttpContext http, PageDefinition page, ImmutableDictionary<string, string> values, string theme, CachedPage entry, string pressed, CancellationToken cancellationToken)
+    {
         using var locals = LocalValues.Use();
         values = ListWindows.Use(values);
-        var copy = await CopyAsync(http, page, values, theme);
+        var copy = await CopyAsync(http, page, values, theme, cancellationToken);
         using var kept = copy.Kept;
-        using var patch = copy.Models.IsDefault ? null : await PatchAsync(http, page, entry, copy.Models, pressed);
-        if (patch is null)
+        using var patch = copy.Models.IsDefault || cancellationToken.IsCancellationRequested ? null : await PatchAsync(http, page, entry, copy.Models, pressed);
+        if (patch is null || cancellationToken.IsCancellationRequested)
         {
             http.Response.StatusCode = StatusCodes.Status204NoContent;
             return;
@@ -63,10 +88,10 @@ internal sealed class InstantAnswers(PageHandler handler, PlanCache cache, SsrOp
     /// on the connection, which they are not taken from) or what the post's sealed snapshot holds; none when the page
     /// stopped or the state could not be taken.
     /// </summary>
-    private async Task<(ImmutableArray<object?> Models, KeptStates? Kept)> CopyAsync(HttpContext http, PageDefinition page, ImmutableDictionary<string, string> values, string theme)
+    private async Task<(ImmutableArray<object?> Models, KeptStates? Kept)> CopyAsync(HttpContext http, PageDefinition page, ImmutableDictionary<string, string> values, string theme, CancellationToken cancellationToken)
     {
         var request = PageModels.Request(http);
-        var loaded = await handler.LoadPostAsync(http.RequestServices, page, request, theme, http.RequestAborted);
+        var loaded = await handler.LoadPostAsync(http.RequestServices, page, request, theme, cancellationToken);
         if (loaded.Outcome is { Stops: true })
         {
             return (default, null);
@@ -99,6 +124,8 @@ internal sealed class InstantAnswers(PageHandler handler, PlanCache cache, SsrOp
 
         return (models, kept);
     }
+
+    private static string Visitor(HttpContext http) => PostVisitors.Known(http) ?? "address:" + http.Connection.RemoteIpAddress;
 
     /// <summary>What running the pressed command changes in the copy's dynamics, with the rule sets the browser does not hold; nothing when it did not run.</summary>
     private async Task<PooledBuffer?> PatchAsync(HttpContext http, PageDefinition page, CachedPage entry, ImmutableArray<object?> models, string pressed)

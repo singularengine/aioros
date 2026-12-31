@@ -385,7 +385,10 @@ function fillTemplate(template, dynamics) {
   return html;
 }
 let shownDynamics = null,
-  ahead = null;
+  ahead = null,
+  warming = null,
+  hovered = 0,
+  hoveredButton = null;
 const instantTokens = new Set(),
   warmed = new Map(),
   fillPage = (t, d) => {
@@ -418,6 +421,10 @@ const instantTokens = new Set(),
       v = b.value,
       w = warmed.get(v);
     if (w && Date.now() - w.t < 3e3 || posting || queueRunning || pendingFields.length || typedFields(form).length || !shownDynamics) return;
+    if (warming) {
+      warming.c.abort();
+      warmed.get(warming.v) === warming && warmed.delete(warming.v);
+    }
     const data = new FormData(form, b);
     if ([...data.values()].some(x => x instanceof File)) return;
     const h = navigationHeaders(),
@@ -425,7 +432,9 @@ const instantTokens = new Set(),
       e = epoch,
       o = {
         t: Date.now(),
-        r: null
+        r: null,
+        v,
+        c: new AbortController()
       };
     if (!h["X-Aioros-Plan"]) return;
     h["X-Aioros-Instant"] = "1";
@@ -434,8 +443,13 @@ const instantTokens = new Set(),
     o.p = fetch(location.href, {
       method: "POST",
       body: new URLSearchParams(data),
-      headers: h
-    }).then(x => x.status === 200 ? x.json() : null).catch(() => null).then(r => e === epoch ? o.r = r : null);
+      headers: h,
+      signal: o.c.signal
+    }).then(x => x.status === 200 ? x.json() : null).catch(() => null).then(r => {
+      warming === o && (warming = null);
+      return e === epoch ? o.r = r : null;
+    });
+    warming = o;
     warmed.set(v, o);
   },
   holdPlaces = () => heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()])),
@@ -455,9 +469,22 @@ const instantTokens = new Set(),
     ahead = null;
     a && a.shown && showDynamics(shownDynamics) && loadModules();
   };
-["pointerdown", "pointerover"].forEach(n => document.addEventListener(n, e => {
+["pointerdown", "pointerover", "pointerout"].forEach(n => document.addEventListener(n, e => {
   const b = e.target.closest && e.target.closest("button[name=_btn]");
-  (n === "pointerdown" || e.pointerType === "mouse") && instantButton(b) && !b.disabled && warmUp(b);
+  if (n === "pointerout") {
+    b && b === hoveredButton && !b.contains(e.relatedTarget) && (clearTimeout(hovered), hoveredButton = null);
+    return;
+  }
+  if (n === "pointerover" && (e.pointerType !== "mouse" || b === hoveredButton)) return;
+  clearTimeout(hovered);
+  hoveredButton = null;
+  if (!instantButton(b) || b.disabled) return;
+  if (n === "pointerdown") return warmUp(b);
+  hoveredButton = b;
+  hovered = setTimeout(() => {
+    hoveredButton = null;
+    b.isConnected && instantButton(b) && !b.disabled && warmUp(b);
+  }, 65);
 }, true));
 const isPageAnswer = ct => ct.includes("text/html") || ct.includes("application/json");
 const prefetched = new Map();

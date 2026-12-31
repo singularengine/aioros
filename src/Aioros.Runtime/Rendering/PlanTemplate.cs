@@ -31,16 +31,19 @@ public sealed record PlanTemplate(string Fingerprint, int Length)
         return new PlanTemplate(hash.ToString("x16", CultureInfo.InvariantCulture), buffer.WrittenSpan.Length);
     }
 
-    /// <summary>Writes the template of a body as JSON.</summary>
-    public static void Write(IBufferWriter<byte> writer, ImmutableArray<IPlanNode> body)
+    /// <summary>
+    /// Writes the template of a body as JSON; with <paramref name="instant"/>, each level names in <c>i</c> the slots of the
+    /// buttons whose commands it takes (those that only change the view, which the script warms up as they are pressed).
+    /// </summary>
+    public static void Write(IBufferWriter<byte> writer, ImmutableArray<IPlanNode> body, Func<SlotSpec, bool>? instant = null)
     {
         using var json = new Utf8JsonWriter(writer, Options);
-        Write(json, body);
+        Write(json, body, instant);
     }
 
-    private static void Write(Utf8JsonWriter json, ImmutableArray<IPlanNode> nodes)
+    private static void Write(Utf8JsonWriter json, ImmutableArray<IPlanNode> nodes, Func<SlotSpec, bool>? instant)
     {
-        var parts = new Parts();
+        var parts = new Parts(instant);
         parts.Collect(nodes);
         parts.Statics.Add(parts.Current.ToString());
         json.WriteStartObject();
@@ -51,12 +54,23 @@ public sealed record PlanTemplate(string Fingerprint, int Length)
         }
 
         json.WriteEndArray();
-        Nested(json, "c", parts.Conditions);
-        Nested(json, "r", parts.Repeats);
+        Nested(json, "c", parts.Conditions, instant);
+        Nested(json, "r", parts.Repeats, instant);
+        if (parts.Instant.Count > 0)
+        {
+            json.WriteStartArray("i");
+            foreach (var slot in parts.Instant)
+            {
+                json.WriteNumberValue(slot);
+            }
+
+            json.WriteEndArray();
+        }
+
         json.WriteEndObject();
     }
 
-    private static void Nested(Utf8JsonWriter json, string name, List<(int Slot, ImmutableArray<IPlanNode> Body)> nested)
+    private static void Nested(Utf8JsonWriter json, string name, List<(int Slot, ImmutableArray<IPlanNode> Body)> nested, Func<SlotSpec, bool>? instant)
     {
         if (nested.Count == 0)
         {
@@ -67,15 +81,17 @@ public sealed record PlanTemplate(string Fingerprint, int Length)
         foreach (var (slot, body) in nested)
         {
             json.WritePropertyName(slot.ToString(CultureInfo.InvariantCulture));
-            Write(json, body);
+            Write(json, body, instant);
         }
 
         json.WriteEndObject();
     }
 
-    private sealed class Parts
+    private sealed class Parts(Func<SlotSpec, bool>? instant)
     {
         public List<string> Statics { get; } = [];
+
+        public List<int> Instant { get; } = [];
 
         public StringBuilder Current { get; } = new();
 
@@ -103,6 +119,9 @@ public sealed record PlanTemplate(string Fingerprint, int Length)
                         break;
                     case RepeatNode { Positional: false } repeat:
                         Repeats.Add((Slot(), repeat.Body));
+                        break;
+                    case IdNode { Button: true, Field: { } field } when instant?.Invoke(field) == true:
+                        Instant.Add(Slot());
                         break;
                     default:
                         Slot();

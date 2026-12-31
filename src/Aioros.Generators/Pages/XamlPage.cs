@@ -162,8 +162,9 @@ internal sealed class XamlPage
 
     /// <summary>
     /// The <c>Command</c> bindings of the file that reach the page's own model from inside its templates, the way Avalonia
-    /// writes it, <c>$parent[UserControl].((vm:BoardModel)DataContext).PlaceCommand</c>: the root element's type named in
-    /// brackets and its <c>x:DataType</c> named in the cast, with the member path after it and the number of templates the
+    /// writes it, <c>$parent[UserControl].((vm:BoardModel)DataContext).PlaceCommand</c> or, through the root's
+    /// <c>x:Name</c>, <c>#Root.((vm:BoardModel)DataContext).PlaceCommand</c>: the root element's type named in brackets or
+    /// its name after <c>#</c>, and its <c>x:DataType</c> named in the cast, with the member path after it and the number of templates the
     /// binding is written in, the depth of the outer scope the plan reads it from (<c>^1.PlaceCommand</c>).
     /// </summary>
     public IEnumerable<(string DataType, string Path, int Depth)> PageCommandBindings()
@@ -192,7 +193,8 @@ internal sealed class XamlPage
 
         var path = text.Substring(open, text.Length - open - 1).Trim();
         path = path.StartsWith("Path=", StringComparison.Ordinal) ? path.Substring(5) : path;
-        var prefix = "$parent[" + root.Name.LocalName + "].((";
+        var named = root.Attribute(XName.Get("Name", XamlNamespace))?.Value.Trim() is { Length: > 0 } name ? "#" + name + ".((" : null;
+        var prefix = named is not null && path.StartsWith(named, StringComparison.Ordinal) ? named : "$parent[" + root.Name.LocalName + "].((";
         var cast = path.IndexOf(")DataContext).", StringComparison.Ordinal);
         if (!path.StartsWith(prefix, StringComparison.Ordinal) || cast < 0 || path.IndexOf(',') >= 0
             || Resolve(element, path.Substring(prefix.Length, cast - prefix.Length)) != page)

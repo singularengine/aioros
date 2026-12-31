@@ -1,5 +1,6 @@
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
+using Aioros.Pages;
 using static Aioros.Generators.Tests.Pages.Snapshots;
 
 namespace Aioros.Generators.Tests.Pages;
@@ -264,5 +265,48 @@ public sealed class SnapshotIsolationGeneratorTests
         Assert.Equal("The Name field is required.", Assert.Single(((IEnumerable)back.Donor.GetErrors("Name")).Cast<ValidationResult>()).ErrorMessage);
         Assert.Equal(("Grace", false), ((string)desk.Donor.Name, (bool)desk.Donor.HasErrors));
         Assert.Empty((IEnumerable)desk.Donor.GetErrors("Name"));
+    }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-738")]
+    public void WhatAModelIsGivenIsLeftOutWhenItsStateIsCarriedOntoAModelGivenAnew()
+    {
+        var result = new GeneratorHarness()
+            .Source("""
+                namespace App.Models;
+                using System.Linq;
+                public sealed record Chat(string Id, double Cost);
+                public sealed record View(string Title, Chat[] Chats)
+                {
+                    public static View Make(string title, int count) => new(title, [.. Enumerable.Range(0, count).Select(index => new Chat("s" + index, index))]);
+                }
+                public sealed class PhoneModel(View view)
+                {
+                    private View _view = view;
+                    public string Title => _view.Title;
+                    public string Tab { get; set; } = "chats";
+                    public Chat? Picked { get; set; }
+                    public void Select(string tab) => Tab = tab;
+                    public void Receive(View next) => _view = next;
+                }
+                """)
+            .Xaml("Pages/Page.axaml", "<TextBlock />", "PhoneModel")
+            .Run();
+        var page = result.Pages(out var assembly).Single();
+        var model = assembly.GetType("App.Models.PhoneModel")!;
+        var view = assembly.GetType("App.Models.View")!;
+        var later = view.GetMethod("Make")!.Invoke(null, ["Later", 2])!;
+        var held = (dynamic)Activator.CreateInstance(model, view.GetMethod("Make")!.Invoke(null, ["Earlier", 1]))!;
+        var fresh = (dynamic)Activator.CreateInstance(model, later)!;
+        held.Select("today");
+        var snapshot = page.Snapshot!;
+        var entries = SnapshotDelta.Between(snapshot, ModelGraph.Capture(snapshot, [(object)fresh]), ModelGraph.Capture(snapshot, [(object)held])).Json();
+        using var restore = SnapshotRestore.Read(snapshot, System.Text.Encoding.UTF8.GetBytes(entries), [], out var why);
+
+        Assert.Empty(result.Diagnostics);
+        Assert.Null(why);
+        Assert.True(restore!.Apply([(object)fresh]), restore.Refusal);
+        Assert.Equal("today", (string)fresh.Tab);
+        Assert.Same(later, Field(fresh, "_view"));
     }
 }

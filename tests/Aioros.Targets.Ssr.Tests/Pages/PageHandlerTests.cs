@@ -1011,9 +1011,9 @@ public sealed class PageHandlerTests
         await site.Handler.PostAsync(posted, page);
         var template = Site.Http();
         var routes = new Dictionary<string, System.Collections.Immutable.ImmutableArray<PageAccess>> { [page.Route] = [] };
-        await PageHandler.TemplateAsync(template, site.Cache, fingerprint, routes);
+        await PlanTemplates.AnswerAsync(template, site.Cache, fingerprint, routes);
         var unknown = Site.Http();
-        await PageHandler.TemplateAsync(unknown, site.Cache, "ffffffffffffffff", routes);
+        await PlanTemplates.AnswerAsync(unknown, site.Cache, "ffffffffffffffff", routes);
         var literal = new Site();
         literal.Engine.Reusable = false;
         var dynamic = Site.Http();

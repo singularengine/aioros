@@ -1719,6 +1719,92 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the button is clicked, which hides the tip (OVERLAY-08), and the post's answer writes the same button and tip again while the pointer stays
 - **Then** the tip is still hidden, as Avalonia's `ToolTipService` reopens a tip only when the pointer comes to another control (Avalonia 12.2.1 `src/Avalonia.Controls/ToolTipService.cs:96-102`, `Update` at `:114`); once the pointer leaves and comes back, it shows again.
 
+## Instant answer script
+
+A press of a button whose command only changes the view (GENERATOR-736) is warmed up while the pointer is down or over it, and shown on the frame after the click; the post still decides. Precedents: Next.js `<Link>` and Turbo prefetch what a press will show before it commits, and only for requests with no effect (`GET`); InstantClick starts on `mousedown`/`touchstart` and commits nothing before the release; Phoenix LiveView's JS commands change the page before the server answers; React's `useOptimistic` and TanStack Query keep an optimistic state over the updates that arrive under it and drop it for the server's answer; Avalonia's `Button` activates on release (`ClickMode.Release`).
+
+### SSR-977: A warm-up answers what a view-only command changes and changes nothing kept
+
+- **Given** a live page in Chromium whose plan has a list of 30 chat rows, each a button whose command (`OpenCommand`, listed in `ViewCommands`) opens that chat, after its stream pushed the page's dynamics once
+- **When** the pointer goes down on a row's button and stays down
+- **Then** one post marked `X-Aioros-Instant: 1` is sent and answered `200` with `application/json` holding `p`, the paths and values that change in the page's dynamics, among them the open chat's title; the model the live connection holds still has no chat open, its command ran on a copy alone, the page shows no change and the stream pushes nothing for it.
+
+### SSR-978: A warm-up of anything else is answered with no content
+
+- **Given** the page of SSR-977
+- **When** the script posts a warm-up for a button whose command is not listed in `ViewCommands` (a data command), for a view-only button whose command cannot execute, and for a button the page does not hold
+- **Then** each is answered `204` with nothing run on any model, so the click is posted and shown as before.
+
+### SSR-979: A click on a warmed view-only button shows its answer before the post's answer
+
+- **Given** the page of SSR-977, a row's warm-up answered, and the click's post held on its way to the server
+- **When** the row is clicked
+- **Then** before the post is answered the page shows the chat open with its title, as the warm-up's patch applied over the dynamics last shown; once the post is answered with the same page, nothing in the body changes again (no mutation), and the post carried the snapshot the page had before the click.
+
+### SSR-980: A prediction a live update or the server overrides is replaced once, with no step back
+
+- **Given** the page of SSR-979 with the row's prediction shown and its post held, its frames recorded one by one (`requestAnimationFrame`)
+- **When** a live update renames that chat and is pushed before the post is answered, then the post is answered
+- **Then** every frame from the click on shows the chat open: the push keeps the prediction over its dynamics, the title changes once, from the predicted to the server's, and no frame shows the chat closed again or the list as it was before the click.
+
+### SSR-981: A second press while a post is in flight waits for its answer
+
+- **Given** the page of SSR-979 with the row's prediction shown and its post held
+- **When** the back button, also view-only, is clicked before the answer
+- **Then** no second post is sent until the first is answered; then the back press is posted and the chat closes, and the recorded frames go from closed to open to closed, never back to open.
+
+### SSR-982: A swipe across the rows runs no command
+
+- **Given** the page of SSR-977 on a touch screen
+- **When** a finger goes down on a row at the bottom of the screen and moves up across the rows to the top, scrolling the list, before it lifts
+- **Then** no post presses a button (at most one warm-up is sent, for the row the finger went down on), the page opens no chat and its address does not change, as a native button activates only on a release without travel.
+
+### SSR-983: A data command is shown when its post is answered
+
+- **Given** the page of SSR-977
+- **When** the pointer goes down on the save button, whose command is not view-only, and it is clicked while its post is held
+- **Then** no warm-up is sent and the page does not change until the post is answered, which shows the saved count.
+
+### SSR-984: An open popover whose anchor the prediction hides stays where it was
+
+*Found in the lab's Claim: its confirmation flyout stays open after "Yes, hand it over" (NAVIGATION-98), whose view-only command hides the panel holding the flyout's button. The prediction hid the button before the post noted where open popovers were, so the flyout fell back to the page's corner, where the post's answer (SSR-975) keeps it where it was.*
+
+- **Given** the page of SSR-977 with an open popover anchored to a button shown only while no chat is open
+- **When** a warmed chat row is clicked while its post is held, and the post is then answered
+- **Then** the popover is open where it was before the click on the frame the prediction is shown, and still there once the post is answered.
+
+### SSR-985: A hover warms a button only once the pointer rests on it
+
+*A warm-up runs the app's code on the server for a hover, so a pointer passing over buttons must not run it. instant.page, InstantClick's successor, preloads a link once the mouse has rested on it for 65 ms (`_delayOnHover = 65`, `data-instant-intensity`) and drops the timer on `mouseout`; Turbo's handbook waits 100 ms after the hover before prefetching. A pointer going down still warms at once, as both preload on `mousedown` and `touchstart`.*
+
+- **Given** the page of SSR-977, its timers run by the test
+- **When** the mouse rests 64 ms on a chat row and leaves it for a paragraph, rests 64 ms on a second row and moves to a third, where it rests 65 ms
+- **Then** one warm-up is sent, for the third row, and it is answered with its patch; the server saw no other.
+
+### SSR-986: A hover sweep across the rows runs at most one warm-up
+
+- **Given** the page of SSR-977 tall enough to show its 30 rows, its timers run by the test
+- **When** the mouse sweeps down across the 30 rows, 20 ms on each, and rests on the last
+- **Then** the server sees a single warm-up, for the last row, instead of one per row.
+
+### SSR-987: A newer warm-up cancels the one still in flight
+
+- **Given** the page of SSR-977, its timers run by the test, with the warm-up of one row held on its way to the server
+- **When** the mouse rests on that row, then on a second row
+- **Then** the first warm-up's request is aborted by the browser and the second is sent and answered, so a visitor's browser has at most one warm-up in flight, as Turbo cancels the prefetch of a link the pointer left.
+
+### SSR-988: A visitor's newer warm-up cancels the one the server still runs
+
+- **Given** the server's warm-up gate (`WarmUpGate`), which keys a warm-up by its visitor: the signed-in user, the browser's visitor cookie, or else its address
+- **When** a visitor's warm-up runs, another visitor's starts, and the first visitor starts a second
+- **Then** the first visitor's first warm-up is cancelled (it is answered `204`), the second runs, and the other visitor's is not cancelled, so a visitor runs at most one warm-up at a time.
+
+### SSR-989: A visitor starts a bounded number of warm-ups each second
+
+- **Given** the server's warm-up gate, timed by a fake `TimeProvider`
+- **When** a visitor starts 9 warm-ups in the same second, another visitor starts one, 4,096 visitors are warming up at once, and the second passes
+- **Then** the first 8 are let run and the ninth is refused (answered `429`, and the click posts as before), the other visitor's runs, no new visitor is let in while 4,096 are kept, the visitor is let in again once the second has passed, and the visitors whose second passed and that run nothing are dropped to make room.
+
 ## Delayed change script
 
 ### SSR-199: A text field with a delay is posted once the visitor pauses

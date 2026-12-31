@@ -302,7 +302,8 @@ function openLiveStream() {
       const j = JSON.parse(h);
       if (!t) return;
       document.title = j.t;
-      h = fillTemplate(t, j.d);
+      shownDynamics = j.d;
+      h = fillPage(t, ahead && ahead.shown && patched(j.d, ahead.p) || j.d);
       j.s && parseFragment(j.s);
     }
     livePush = true;
@@ -378,10 +379,113 @@ function fillTemplate(template, dynamics) {
       v = dynamics[i],
       a = template.c && template.c[k],
       b = template.r && template.r[k];
+    template.i && template.i.includes(i) && instantTokens.add(v);
     html += (a ? v ? fillTemplate(a, v) : "" : b ? v.map(x => fillTemplate(b, x)).join("") : v) + template.s[i + 1];
   }
   return html;
 }
+let shownDynamics = null,
+  ahead = null,
+  warming = null,
+  hovered = 0,
+  hoveredButton = null;
+const instantTokens = new Set(),
+  warmed = new Map(),
+  fillPage = (t, d) => {
+    instantTokens.clear();
+    return fillTemplate(t, d);
+  },
+  patched = (d, p) => {
+    const x = structuredClone(d);
+    for (const [path, v] of p) {
+      let o = x;
+      for (let i = 0; i < path.length - 1; i++) {
+        o = o && o[path[i]];
+        if (!Array.isArray(o)) return null;
+      }
+      if (!path.length) return v;
+      if (!Array.isArray(o) || path[path.length - 1] >= o.length) return null;
+      o[path[path.length - 1]] = v;
+    }
+    return x;
+  },
+  showDynamics = d => {
+    const t = templates.get(planFingerprint());
+    if (!t || !d) return false;
+    morphChildren(document.querySelector(".aioros-body"), parseFragment(fillPage(t, d)));
+    return true;
+  },
+  instantButton = b => b && b.name === "_btn" && b.form === currentForm() && instantTokens.has(b.value.slice(0, b.value.indexOf("|"))),
+  warmUp = b => {
+    const form = currentForm(),
+      v = b.value,
+      w = warmed.get(v);
+    if (w && Date.now() - w.t < 3e3 || posting || queueRunning || pendingFields.length || typedFields(form).length || !shownDynamics) return;
+    if (warming) {
+      warming.c.abort();
+      warmed.get(warming.v) === warming && warmed.delete(warming.v);
+    }
+    const data = new FormData(form, b);
+    if ([...data.values()].some(x => x instanceof File)) return;
+    const h = navigationHeaders(),
+      y = [...document.head.querySelectorAll(styleSelector)].map(e => e.dataset.aiorosStyle).join(" "),
+      e = epoch,
+      o = {
+        t: Date.now(),
+        r: null,
+        v,
+        c: new AbortController()
+      };
+    if (!h["X-Aioros-Plan"]) return;
+    h["X-Aioros-Instant"] = "1";
+    if (y) h["X-Aioros-Styles"] = y;
+    if (connection) h["X-Aioros-Live"] = connection;
+    o.p = fetch(location.href, {
+      method: "POST",
+      body: new URLSearchParams(data),
+      headers: h,
+      signal: o.c.signal
+    }).then(x => x.status === 200 ? x.json() : null).catch(() => null).then(r => {
+      warming === o && (warming = null);
+      return e === epoch ? o.r = r : null;
+    });
+    warming = o;
+    warmed.set(v, o);
+  },
+  holdPlaces = () => heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()])),
+  showAhead = (v, r) => {
+    if (!r || !shownDynamics || !ahead || ahead.v !== v || ahead.shown) return;
+    const d = patched(shownDynamics, r.p);
+    if (!d) return;
+    posting || holdPlaces();
+    r.s && parseFragment(r.s);
+    ahead.p = r.p;
+    ahead.shown = 1;
+    showDynamics(d);
+    loadModules();
+  },
+  settleAhead = () => {
+    const a = ahead;
+    ahead = null;
+    a && a.shown && showDynamics(shownDynamics) && loadModules();
+  };
+["pointerdown", "pointerover", "pointerout"].forEach(n => document.addEventListener(n, e => {
+  const b = e.target.closest && e.target.closest("button[name=_btn]");
+  if (n === "pointerout") {
+    b && b === hoveredButton && !b.contains(e.relatedTarget) && (clearTimeout(hovered), hoveredButton = null);
+    return;
+  }
+  if (n === "pointerover" && (e.pointerType !== "mouse" || b === hoveredButton)) return;
+  clearTimeout(hovered);
+  hoveredButton = null;
+  if (!instantButton(b) || b.disabled) return;
+  if (n === "pointerdown") return warmUp(b);
+  hoveredButton = b;
+  hovered = setTimeout(() => {
+    hoveredButton = null;
+    b.isConnected && instantButton(b) && !b.disabled && warmUp(b);
+  }, 65);
+}, true));
 const isPageAnswer = ct => ct.includes("text/html") || ct.includes("application/json");
 const prefetched = new Map();
 const reportFault = r => {
@@ -470,7 +574,9 @@ async function showAnswer(r, push, keep) {
     setLayoutSignature(r.layout);
     j.o && showSources(j.o);
     j.s && parseFragment(j.s);
-    await swapOutlets(keep, () => morphChildren(document.querySelector(".aioros-body"), parseFragment(fillTemplate(t, j.d))));
+    ahead = null;
+    shownDynamics = j.d;
+    await swapOutlets(keep, () => morphChildren(document.querySelector(".aioros-body"), parseFragment(fillPage(t, j.d))));
     if (push) {
       history.pushState({ aiorosIndex: ++historyIndex, aiorosFrom: location.href }, "", r.url);
       shownAddress = pageAddress();
@@ -489,6 +595,9 @@ async function showAnswer(r, push, keep) {
     return;
   }
   document.title = d.title;
+  ahead = shownDynamics = null;
+  instantTokens.clear();
+  warmed.clear();
   const dropStylesheets = await adoptStylesheets(d);
   for (const n of ["aioros-live", "aioros-live-at", "aioros-plan", "aioros-layout", "aioros-slots", "aioros-sources"]) {
     const o = document.querySelector("meta[name=" + n + "]"),
@@ -783,7 +892,7 @@ async function send(form, data) {
   prefetched.clear();
   data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
-  heldPlaces = new Map([...document.querySelectorAll("[popover]")].filter(p => p.id && p.matches(":popover-open")).map(p => [p.id, p.getBoundingClientRect()]));
+  ahead && ahead.shown || holdPlaces();
   posting = true;
   const e = epoch;
   form.setAttribute("aria-busy", "true");
@@ -792,7 +901,7 @@ async function send(form, data) {
   const h = navigationHeaders(),
     k = slotsMeta(),
     y = [...document.head.querySelectorAll(styleSelector)].map(e => e.dataset.aiorosStyle).join(" ");
-  if (k) h["X-Aioros-Slots"] = k.content;
+  if (k && !(ahead && ahead.shown)) h["X-Aioros-Slots"] = k.content;
   if (y) h["X-Aioros-Styles"] = y;
   const c = connection;
   if (c) h["X-Aioros-Live"] = c;
@@ -902,7 +1011,7 @@ async function applyAnswer(r) {
   }
   recovering = 0;
   if (r.kept && r.c === connection) {
-    if (pushes > r.at) return;
+    if (pushes > r.at) return settleAhead();
     answeredPushes = r.at;
   }
   if (r.s !== null) {
@@ -958,16 +1067,25 @@ document.addEventListener("submit", async e => {
   chosenMenu = 0;
   if (posting) {
     e.preventDefault();
-    if (queueRunning && s && s.name && !heldPress) heldPress = [s.name, s.value, shapeMarks(form)];
+    if ((queueRunning || instantButton(s)) && s && s.name && !heldPress) heldPress = [s.name, s.value, shapeMarks(form)];
     return;
   }
   e.preventDefault();
-  const data = new FormData(form, s),
+  const w = instantButton(s) && !typedFields(form).length && !pendingFields.length && warmed.get(s.value),
+    data = new FormData(form, s),
     nr = s && s.closest(".notice [data-replay],.notice[data-replay]");
   if (nr) data.set("_prompt", nr.dataset.replay);
   if (s && s.name[0] === "f" && s.hasAttribute("data-change")) data.set("_chg", s.name.slice(1));
+  warmed.clear();
+  if (w) {
+    ahead = {
+      v: s.value
+    };
+    w.r ? showAhead(s.value, w.r) : w.p.then(r => showAhead(s.value, r));
+  }
   const r = await send(form, data);
   if (r && r.left) return;
+  if (!r || failed(r) || r.fault) settleAhead();
   if (!r || r.left) {
     markSync(form, "unsaved");
     markBusy(form);
@@ -991,6 +1109,7 @@ document.addEventListener("submit", async e => {
     return;
   }
   await applyAnswer(r);
+  ahead = null;
   changing = null;
   loadModules();
   postPendingFields();

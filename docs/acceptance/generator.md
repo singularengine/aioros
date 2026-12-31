@@ -374,6 +374,30 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** those whose commands touch no Avalonia (GENERATOR-120's rules) are listed in `AnywhereCommands` with the depth of the outer scope the plan reads them, `^1.Clear` and `^2.MoveCommand`; one whose command touches Avalonia, one naming another element in brackets (`$parent[StackPanel]`) and one casting to another type are not listed.
 
+### GENERATOR-735: Page commands reached through the root's name are listed with their depth
+
+- **Given** a page whose root is named (`x:Name="Root"`) and whose templates bind commands of the page's own model through that name, `#Root.((vm:BoardModel)DataContext).Clear` (CpanelProof's chat rows, `#Root.((m:PhoneModel)DataContext).OpenChatCommand`), one inside one template and one inside two nested templates, beside one naming another element (`#Other.((vm:BoardModel)DataContext).Rename`) and one casting the root to another type
+- **When** the page registry is generated
+- **Then** the first two are listed in `AnywhereCommands` with the depth the plan reads them at, `^1.Clear` and `^2.MoveCommand`, as their `$parent[UserControl]` form is (GENERATOR-124), and the other two are not, so a tap on such a row is answered by the page's plan instead of the engine's render of the whole page.
+
+### GENERATOR-736: Commands that only change the view are listed
+
+- **Given** a page whose model (CommunityToolkit `[ObservableProperty]` partial properties, `[RelayCommand]` methods) has: a command that switches a tab and closes a pushed screen; one with a parameter that sets an id, calls a private method that reads the data the model was given (`_view.Chats.FirstOrDefault(…)`), sets an owned child's property (`ChatTile.Prov`, created in place) and brings an owned list in line through the app's static helper with lambdas and a method group (CpanelProof's `Lists.Sync`, whose rows' abstract `Update` each override sets its own properties); a `[RelayCommand]` with a `CanExecute` property; a public method command; and an `ICommand` property created in place from a lambda that toggles a flag; one of them bound from a template through `#Root`
+- **When** the page registry is generated
+- **Then** the page lists all of them in `ViewCommands`, in the paths `AnywhereCommands` uses (`OpenChatCommand`, `Toggle`, `Open()`, `^1.OpenChatCommand`).
+
+### GENERATOR-737: Commands with effects beyond the view are not listed
+
+- **Given** a page whose model has commands that: return a `Task`; call an interface (a `[ServerFunctions]` one and a service the constructor is given); set a property of an object the constructor is given; add to a list a static member holds; write a static field; read the clock (`DateTime.Now`); call a library outside the base types (`Console.WriteLine`, Avalonia's dispatcher); subscribe to an event; read a property whose getter calls a service; set a property whose change handler, subscribed in the model's constructor, calls a service; set a `[NotifyPropertyChangedRecipients]` property; and a multi-part path (`Child.ResetCommand`)
+- **When** the page registry is generated
+- **Then** none of them is in `ViewCommands`, and a page without commands lists none, so the server never runs any of them ahead.
+
+### GENERATOR-739: A command whose change is heard beyond the view is not listed
+
+- **Given** a page whose model has commands that each only assign a property or add to an owned list, where what the assignment runs or raises reaches a service, the console or a library that observes changes: a hand-written setter that calls a service the constructor is given; an `[ObservableProperty]` whose `partial void On…Changed` hook calls that service; a property of an owned child whose `OnPropertyChanged` override writes to the console; a property of an owned child whose `PropertyChanged` the model's constructor subscribes with a handler that calls the service; an owned list whose `CollectionChanged` the constructor subscribes the same way; a property the constructor observes through ReactiveUI's `WhenAnyValue(…).Subscribe(…)` on the model; and a ReactiveUI `[Reactive]` property of an owned `ReactiveObject`, beside a command that sets a property of an owned child nothing hears
+- **When** the page registry is generated
+- **Then** only the last is in `ViewCommands`: a setter is followed into its body, its change hooks, its type's `OnPropertyChanged` overrides, every handler the app's code subscribes to that type's change events wherever it subscribes them, and the changes ReactiveUI, DynamicData and Rx observe, and a type whose change notification comes from a library base other than CommunityToolkit's is never proven, so no visitor sees a tap predicted whose answer runs anything beyond the view.
+
 ### GENERATOR-420: Commands of a referenced project's models are read from its sources
 
 - **Given** pages whose `x:DataType` is a view model of a project the app references, an assembly that references Avalonia (an attached property of its own), whose C# sources and compiler arguments the build passes to the generator (`AdditionalFiles` marked `AiorosReferencedSource` and `AiorosReferencedProject`, PRODUCTION-40), with CommunityToolkit commands over `[ObservableProperty]` partial properties: a `[RelayCommand]` that sets them and raises `OnPropertyChanged`, an async one that awaits the project's service interface (judged by the project's implementation) and calls a static helper of the project, one with a command parameter, one with a `CanExecute` method, and one reached from a template through `$parent[UserControl]`
@@ -1120,6 +1144,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **Given** a library's `ObservableValidator` keeping its errors in a private dictionary and count, a `Donor` deriving from it held by a singleton `Desk`, and a model whose `Donor` is the desk's
 - **When** one visitor empties the donor's name, another fixes it on the desk, and the first visitor's snapshot is restored into a model built anew
 - **Then** the restored model's donor is not the desk's, has an empty name and the required error; the desk's donor is still Grace with no error: a library's fields are written only into objects the request owns, and the dictionary and its lists are copied with the object that holds them.
+
+### GENERATOR-738: What a model is given is left out when its state is carried onto a model given anew
+
+*Found in the lab's CpanelProof while measuring instant answers: its phone model is given the loader's `PhoneView` record, and a live page's loader gives each load a new one. Carrying the held model's state onto a model built anew compared the two records by reference, wrote the held one as an object of the graph, and the restore, which never writes what a model is given, refused the whole state ("the part at 1.1 is not a value").*
+
+- **Given** a model given a `View` record by its constructor, whose `Select` command sets its `Tab`, and a second model of the same page given another `View` record
+- **When** the first model's tab is selected and its state is carried onto the second model, as a live connection's held model is carried onto a model loaded again
+- **Then** the restore is not refused, the second model's tab is the one selected and it keeps the record it was given: what a model is given is walked read only, so a different object given there is no change of the model's state
 
 ## Forgotten and kept members
 

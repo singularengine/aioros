@@ -49,7 +49,27 @@ internal static class ViewboxSizes
         var down = Room.For(viewbox, horizontal: false);
         return Reset + (across.Slot is null && down.Slot is null
             ? Placed(viewbox, parent, Known(viewbox, child, across, down))
-            : Slotted(viewbox, child, across, down));
+            : Slotted(viewbox, child, across, down)) + Centered(viewbox, parent);
+    }
+
+    /// <summary>
+    /// The place of a stretched viewbox in its slot: <c>Layoutable.ArrangeCore</c> centers the scaled child's size it
+    /// arranges at, so a stretched axis is centered rather than filled (a column's main axis keeps the box's own height,
+    /// its desired size made up by margins), except in another viewbox, which arranges its child at its desired size.
+    /// </summary>
+    private static string Centered(Viewbox viewbox, ParentKind parent)
+    {
+        var across = viewbox.HorizontalAlignment == HorizontalAlignment.Stretch;
+        var down = viewbox.VerticalAlignment == VerticalAlignment.Stretch && double.IsNaN(viewbox.Height);
+        var (horizontal, vertical) = SelfAlignment.Fitted(viewbox) ? (string.Empty, "flex:none;") : parent switch
+        {
+            ParentKind.Column => ("align-self:center;", "flex:none;"),
+            ParentKind.Single => ("align-self:center;", "flex:none;margin-top:auto;margin-bottom:auto;"),
+            ParentKind.Row or ParentKind.Wrap => (string.Empty, "align-self:center;"),
+            ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Grid => ("justify-self:center;", "align-self:center;"),
+            _ => (string.Empty, string.Empty),
+        };
+        return (across ? horizontal : string.Empty) + (down ? vertical : string.Empty);
     }
 
     /// <summary>The box of a viewbox whose room is known on each axis, or none: the child scaled as <c>Stretch.CalculateScaling</c> scales it, within the room.</summary>

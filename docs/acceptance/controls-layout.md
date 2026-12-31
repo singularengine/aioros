@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-90 criteria. Each has an identifier and exactly one test.
+91 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -1456,4 +1456,12 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a text with a `MaxWidth` of 90 and a `Margin` of `10,4` in a grid's auto column, set locally and bound
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the text is 90 px wide, 10 px from the column's left edge, within 2 px.
+
+### LAYOUT-278: A control with its own width is centered by its alignment, not by its maximum width
+
+*Precedent: `Layoutable.ArrangeCore` arranges a stretched control at its size clamped by `MinMax`, where the width of its own wins over the maximum and the minimum over both (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:708`), then centers it in the slot inside its margins (`:718-727`). The web centered every stretched control with a finite `MaxWidth` by auto margins computed from that maximum, so a control with a width of its own, or whose minimum wins over the maximum, lost its margins in a parent sized by its content (a stack aligned left, a canvas) and was placed by a maximum Avalonia never used; found by the conformance matrix while fixing viewboxes.*
+
+- **Given** a border in a stack aligned left at 1600 px whose width of 150, height of 40, minimums of 260 by 70, maximums of 90 by 24 and margin of 10 and 4 are bound, a text of 20 px on a canvas at 390 px given the same lengths and limits by a container query, and a rectangle in an auto grid cell at 390 px given them by a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control holds the desktop's box: its minimum width, at its left margin in the stack and on the canvas, and centered in the cell.
 

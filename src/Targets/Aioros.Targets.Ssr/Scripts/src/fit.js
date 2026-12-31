@@ -46,7 +46,7 @@ function room(box, mode, axis, natural, down) {
     mode === "r" && (getComputedStyle(box.parentElement).display.includes("flex") ? box.style.alignSelf = "center" : box.style.justifySelf = "center");
     return laid(box, "width");
   }
-  if (mode === "a" || mode === "r") box.style[axis] = "100%";
+  if (mode === "a") box.style[axis] = "100%";
   return laid(box, axis);
 }
 function spec(box) {

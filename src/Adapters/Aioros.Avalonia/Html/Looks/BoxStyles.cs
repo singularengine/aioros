@@ -248,9 +248,9 @@ internal static class BoxStyles
         return sides == 0 ? "100%" : $"calc(100% - {CssValues.Px(sides)})";
     }
 
-    /// <summary>Whether a stretched control is centered in its slot by its <c>MaxWidth</c>: never a viewbox, centered at its scaled child's size, nor its child, arranged at its own size.</summary>
+    /// <summary>Whether a stretched control is centered in its slot by its <c>MaxWidth</c> (or its minimum, where it wins, as <c>MinMax</c> clamps): not one with a width of its own, which its alignment centers, nor a viewbox's child, arranged at its own size.</summary>
     public static bool CentersByMaxWidth(Control control) =>
-        !double.IsInfinity(control.MaxWidth) && control.HorizontalAlignment == HorizontalAlignment.Stretch && !InStack(control) && !SelfAlignment.Fitted(control) && !SelfAlignment.Scales(control);
+        !double.IsInfinity(control.MaxWidth) && double.IsNaN(control.Width) && control.HorizontalAlignment == HorizontalAlignment.Stretch && !InStack(control) && !SelfAlignment.Fitted(control);
 
     /// <summary>
     /// Whether the control sits in a horizontal stack or wrap panel, directly or as an item's content, whose slot is only
@@ -274,7 +274,7 @@ internal static class BoxStyles
         }
 
         var right = center ? "auto" : CssValues.Px(margin.Right);
-        var left = center ? Centered(margin, control.MaxWidth) : CssValues.Px(margin.Left);
+        var left = center ? Centered(margin, Math.Max(control.MaxWidth, control.MinWidth)) : CssValues.Px(margin.Left);
         style.Append(CultureInfo.InvariantCulture, $"margin:{CssValues.Px(margin.Top)} {right} {CssValues.Px(margin.Bottom)} {left};");
         if (center)
         {
@@ -573,7 +573,7 @@ internal static class BoxStyles
 
         style.Append(Placed(control) switch
         {
-            VerticalAlignment.Stretch when double.IsNaN(control.Height) && !SelfAlignment.Scales(control) => ScrolledOn(control, across: false) ? Grows : Fills,
+            VerticalAlignment.Stretch when double.IsNaN(control.Height) => ScrolledOn(control, across: false) ? Grows : Fills,
             VerticalAlignment.Top => string.Empty,
             _ when SelfAlignment.Fitted(control) => string.Empty,
             VerticalAlignment.Bottom => "margin-top:auto;",

@@ -112,6 +112,14 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
     public Task WhatAnSvgDrawsScaledIsClippedAtItsDrawnSizeAsync() =>
         HoldsAsync("""{"control":"TextBlock","parent":"viewbox","width":1600,"content":"short","source":"local"}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-278")]
+    public Task AControlWithItsOwnWidthIsCenteredByItsAlignmentAsync() =>
+        HoldsAsync(
+            """{"control":"Border","parent":"stack-left-max","width":1600,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","VerticalAlignment=Stretch","Margin=10,4","Padding=0"]}""",
+            """{"control":"TextBlock","parent":"canvas","width":390,"content":"long","source":"query","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","VerticalAlignment=Top","Margin=10,4","FontSize=20"]}""",
+            """{"control":"Rectangle","parent":"grid-auto","width":390,"content":"short","source":"query","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Stretch","VerticalAlignment=Top","Margin=10,4","ClipToBounds=False"]}""");
+
     private async Task HoldsAsync(params string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();

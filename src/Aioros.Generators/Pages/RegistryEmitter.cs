@@ -66,6 +66,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
 
     private readonly AvaloniaModels? _avalonia = compilation is null ? null : new AvaloniaModels(compilation);
     private readonly AnywhereCommands? _anywhere = compilation is null ? null : new AnywhereCommands(compilation, referenced, cancellationToken);
+    private readonly ViewCommands? _viewOnly = compilation is null ? null : new ViewCommands(compilation, cancellationToken);
     private readonly StringBuilder _pages = new();
     private string _notFound = "null";
     private string _error = "null";
@@ -96,7 +97,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     private readonly Dictionary<string, string> _viewFields = new(StringComparer.Ordinal);
 
     public void Add(FileRoute route, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views, string? platforms = null, IReadOnlyDictionary<string, (string Path, string Text)>? sources = null) =>
-        _pages.Append("        ").Append(Definition(route, page, layouts, views, platforms, sources is null ? null : _anywhere?.Of(route, views, sources))).Append(",\n");
+        _pages.Append("        ").Append(Definition(route, page, layouts, views, platforms, sources is null ? null : _anywhere?.Of(route, views, sources), sources is null ? null : _viewOnly?.Of(route, views, sources))).Append(",\n");
 
     public void SetNativeOnly(FileRoute route, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views) =>
         _nativeOnly = Definition(route, page, layouts, views);
@@ -107,7 +108,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
     public void SetError(FileRoute route, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views) =>
         _error = Definition(route, page, layouts, views);
 
-    private string Definition(FileRoute route, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views, string? platforms = null, IReadOnlyList<string>? commands = null)
+    private string Definition(FileRoute route, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views, string? platforms = null, IReadOnlyList<string>? commands = null, IReadOnlyList<string>? viewCommands = null)
     {
         var layoutList = string.Join(", ", layouts.Select(Layout));
         var initializers = new List<string>();
@@ -141,7 +142,7 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             initializers.Add("Design = " + design);
         }
 
-        initializers.AddRange(Threads(page, layouts, views, commands));
+        initializers.AddRange(Threads(page, layouts, views, commands, viewCommands));
 
         if (Snapshot?.Invoke([.. layouts.Select(static layout => (layout.Source, layout.Model.Type)), (route.Source, page.Type)]) is { } snapshot)
         {
@@ -183,8 +184,8 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
             + (members.Count == 0 ? string.Empty : " { " + string.Join(", ", members) + " }");
     }
 
-    /// <summary>Where the page's models are created and its commands run: on Avalonia's thread when the models use Avalonia, and the commands that run on any thread.</summary>
-    private IEnumerable<string> Threads((INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views, IReadOnlyList<string>? commands)
+    /// <summary>Where the page's models are created and its commands run: on Avalonia's thread when the models use Avalonia, the commands that run on any thread, and those that only change the view.</summary>
+    private IEnumerable<string> Threads((INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) page, IReadOnlyList<(string Source, (INamedTypeSymbol? Type, bool Live, PageLoader? Loader, string? Head) Model)> layouts, IReadOnlyList<PlacedView> views, IReadOnlyList<string>? commands, IReadOnlyList<string>? viewCommands)
     {
         if (UsesAvalonia(layouts.Select(layout => layout.Model).Append(page).Concat(views.Select(view => view.Model))))
         {
@@ -194,6 +195,11 @@ internal sealed class RegistryEmitter(INamedTypeSymbol? application, string dire
         if (commands is { Count: > 0 })
         {
             yield return "AnywhereCommands = [" + string.Join(", ", commands.Select(Literal)) + "]";
+        }
+
+        if (viewCommands is { Count: > 0 })
+        {
+            yield return "ViewCommands = [" + string.Join(", ", viewCommands.Select(Literal)) + "]";
         }
     }
 

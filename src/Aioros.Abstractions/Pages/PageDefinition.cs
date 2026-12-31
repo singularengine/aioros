@@ -93,6 +93,13 @@ public sealed record PageDefinition(
     /// </summary>
     public ImmutableArray<string> AnywhereCommands { get; init; } = [];
 
+    /// <summary>
+    /// The planned paths of the commands the generator proved only change the view (they await nothing and assign only
+    /// what the visitor's models own): the server may run one ahead on a copy of the visitor's models, so the browser
+    /// shows its answer before the post's arrives.
+    /// </summary>
+    public ImmutableArray<string> ViewCommands { get; init; } = [];
+
     /// <summary>The source of the app's view error template (<c>Pages/ViewError.axaml</c>), shown where a view's loader failed.</summary>
     public string? ViewError { get; init; }
 

@@ -380,6 +380,18 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** the first two are listed in `AnywhereCommands` with the depth the plan reads them at, `^1.Clear` and `^2.MoveCommand`, as their `$parent[UserControl]` form is (GENERATOR-124), and the other two are not, so a tap on such a row is answered by the page's plan instead of the engine's render of the whole page.
 
+### GENERATOR-736: Commands that only change the view are listed
+
+- **Given** a page whose model (CommunityToolkit `[ObservableProperty]` partial properties, `[RelayCommand]` methods) has: a command that switches a tab and closes a pushed screen; one with a parameter that sets an id, calls a private method that reads the data the model was given (`_view.Chats.FirstOrDefault(…)`), sets an owned child's property (`ChatTile.Prov`, created in place) and brings an owned list in line through the app's static helper with lambdas and a method group (CpanelProof's `Lists.Sync`, whose rows' abstract `Update` each override sets its own properties); a `[RelayCommand]` with a `CanExecute` property; a public method command; and an `ICommand` property created in place from a lambda that toggles a flag; one of them bound from a template through `#Root`
+- **When** the page registry is generated
+- **Then** the page lists all of them in `ViewCommands`, in the paths `AnywhereCommands` uses (`OpenChatCommand`, `Toggle`, `Open()`, `^1.OpenChatCommand`).
+
+### GENERATOR-737: Commands with effects beyond the view are not listed
+
+- **Given** a page whose model has commands that: return a `Task`; call an interface (a `[ServerFunctions]` one and a service the constructor is given); set a property of an object the constructor is given; add to a list a static member holds; write a static field; read the clock (`DateTime.Now`); call a library outside the base types (`Console.WriteLine`, Avalonia's dispatcher); subscribe to an event; read a property whose getter calls a service; set a property whose change handler, subscribed in the model's constructor, calls a service; set a `[NotifyPropertyChangedRecipients]` property; and a multi-part path (`Child.ResetCommand`)
+- **When** the page registry is generated
+- **Then** none of them is in `ViewCommands`, and a page without commands lists none, so the server never runs any of them ahead.
+
 ### GENERATOR-420: Commands of a referenced project's models are read from its sources
 
 - **Given** pages whose `x:DataType` is a view model of a project the app references, an assembly that references Avalonia (an attached property of its own), whose C# sources and compiler arguments the build passes to the generator (`AdditionalFiles` marked `AiorosReferencedSource` and `AiorosReferencedProject`, PRODUCTION-40), with CommunityToolkit commands over `[ObservableProperty]` partial properties: a `[RelayCommand]` that sets them and raises `OnPropertyChanged`, an async one that awaits the project's service interface (judged by the project's implementation) and calls a static helper of the project, one with a command parameter, one with a `CanExecute` method, and one reached from a template through `$parent[UserControl]`

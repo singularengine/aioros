@@ -2,7 +2,7 @@
 
 Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/LayoutFamily.cs` and the tree writer).
 
-91 criteria. Each has an identifier and exactly one test.
+190 criteria. Each has an identifier and exactly one test.
 
 ## Layout controls
 
@@ -1465,3 +1465,27 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each control holds the desktop's box: its minimum width, at its left margin in the stack and on the canvas, and centered in the cell.
 
+
+### LAYOUT-279: A centered or stretched control taller than its parent's room overhangs both of its edges
+
+*Precedent: Avalonia's `Layoutable.ArrangeCore` arranges a control at its slot less its margins, its `MinMax` limits applied after, so a `Height` or `MinHeight` larger than the slot makes it taller than the slot, and then centers it there when it is stretched or centered (`originY += (availableSizeMinusMargins.Height - size.Height) / 2`, Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:708-733`), so it overhangs the top and the bottom equally. The web centered an only child with auto margins or grew it with `flex:1 1 0%`, and a flex container treats auto margins as 0 when its free space is negative, so the child started at the top and overhung only the bottom (CSS Flexible Box Layout 1, §8.1, "auto margins"). The parent's `justify-content:center` aligns that negative free space as Avalonia does: it does not move a child that fits, since auto margins or growth take all the free space first (§9.5, step 12), and it centers the margin box, which is Avalonia's place for equal margins and, with the relative shift that replaces margins that differ (LAYOUT-214), for any. Found by the conformance matrix: 98 of its 3,780 cases, two in each of 55 controls, in the 220 × 64 border whose room is 50 px tall.*
+
+- **Given** the matrix's 220 × 64 border with a padding of 6 holding, at 390 px, a button centered by a control theme with every length and limit of the matrix (70 px tall from its `MinHeight`) and a `Margin` of `10,4`, a stack panel stretched with the same lengths and limits bound from the model, and a polygon with them set locally
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control's box and its texts are where the desktop puts them: the box 3 px above the border's top edge and overhanging its bottom by as much, within 2 px.
+
+### LAYOUT-280: A control aligned to the bottom and taller than its parent's room overhangs its top
+
+*Precedent: `Layoutable.ArrangeCore` puts a control aligned `Bottom` at `availableSizeMinusMargins.Height - size.Height` below its slot's top, a negative offset when the control is taller (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:735-737`); the web's `margin-top:auto` is 0 when the free space is negative (CSS Flexible Box Layout 1, §8.1), so the control started at the top. The parent's `justify-content:flex-end` ends the margin box at the bottom instead.*
+
+- **Given** the matrix's 220 × 64 border holding a border with a `MinHeight` of 70 aligned `Bottom`, set locally, and a text with a `MinHeight` of 70 and a `Margin` of `10,4` aligned `Bottom` by a style
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control ends where the desktop ends it, at the bottom of the border's room less its bottom margin, and overhangs the top, within 2 px.
+
+### LAYOUT-281: A centered control whose content alone is taller than its parent's room keeps its top
+
+*Precedent: without a `Height` or a `MinHeight` of its own, a control is never taller than its slot in Avalonia: `Layoutable.MeasureCore` clamps its desired size to the room it is measured in (`src/Avalonia.Base/Layout/Layoutable.cs:609-610`) and `ArrangeCore` arranges it at the smaller of that and the slot, so it starts at the slot's top and its content runs past the bottom. Only a control with a length or a minimum of its own has its parent align its overhang (LAYOUT-279); the web's box of such a content is as tall as the content, and centering it would lift the content above the slot.*
+
+- **Given** a 200 × 60 border holding a stack of six texts aligned `Center`, 102 px tall, with no height or minimum of its own
+- **When** the page is laid out in Chromium beside Avalonia's render
+- **Then** every text stands where the desktop puts it, the first at the border's top, within 2 px.

@@ -120,6 +120,21 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"TextBlock","parent":"canvas","width":390,"content":"long","source":"query","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","VerticalAlignment=Top","Margin=10,4","FontSize=20"]}""",
             """{"control":"Rectangle","parent":"grid-auto","width":390,"content":"short","source":"query","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Stretch","VerticalAlignment=Top","Margin=10,4","ClipToBounds=False"]}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-279")]
+    public Task ACenteredOrStretchedControlTallerThanItsParentsRoomOverhangsBothOfItsEdgesAsync() =>
+        HoldsAsync(
+            """{"control":"Button","parent":"border","width":390,"content":"long","source":"theme","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Center","VerticalAlignment=Center","Margin=10,4"]}""",
+            """{"control":"StackPanel","parent":"border","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Stretch","Margin=10,4"]}""",
+            """{"control":"Polygon","parent":"border","width":390,"content":"short","source":"local","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","Margin=10,4","ClipToBounds=True"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-280")]
+    public Task AControlAlignedToTheBottomAndTallerThanItsParentsRoomOverhangsItsTopAsync() =>
+        HoldsAsync(
+            """{"control":"Border","parent":"border","width":390,"content":"short","source":"local","sets":["MinHeight=70","VerticalAlignment=Bottom"]}""",
+            """{"control":"TextBlock","parent":"border","width":390,"content":"long","source":"style","sets":["MinHeight=70","VerticalAlignment=Bottom","Margin=10,4"]}""");
+
     private async Task HoldsAsync(params string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();

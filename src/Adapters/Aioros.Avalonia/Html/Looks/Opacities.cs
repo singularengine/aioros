@@ -116,6 +116,9 @@ internal sealed class Opacities(Control owner)
 
     private const string Content = ":not(input,[popover],dialog)";
 
+    /// <summary>The wrappers a control's element may sit in that make no box of their own (<c>display:contents</c>): a context menu's, a hover's, a list item's, a flyout's, a tooltip's, a tree item's and a view's.</summary>
+    public const string Wrappers = ":is(.ctx,.hv,.li,.mf,.tip,.tvl,.vw)";
+
     private const string Rules =
         "@property --aio-o{syntax:\"<number>\";inherits:false;initial-value:1}\n"
         + "@property --aio-po{syntax:\"<number>\";inherits:false;initial-value:1}\n"
@@ -125,6 +128,6 @@ internal sealed class Opacities(Control owner)
         + ".ao{--aio-po:var(--aio-o)}"
         + ".ao.ao.ao{opacity:1!important;background-color:rgb(from var(--aio-f) r g b/calc(alpha*var(--aio-o)))!important}"
         + ".aob.aob.aob{border-color:rgb(from var(--aio-bc) r g b/calc(alpha*var(--aio-o)))!important}"
-        + ".ao>" + Content + ",.ao>:is(.ctx,.hv,.li,.mf,.tip,.tvl,.vw)>" + Content + "{--aio-po:inherit;opacity:var(--aio-po)}"
+        + ".ao>" + Content + ",.ao>" + Wrappers + ">" + Content + "{--aio-po:inherit;opacity:var(--aio-po)}"
         + "}\n";
 }

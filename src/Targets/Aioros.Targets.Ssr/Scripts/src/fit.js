@@ -109,20 +109,25 @@ function lines(e) {
 function count(rects) {
   return new Set(rects.map(r => Math.round(r.top))).size;
 }
+const ownMaxWidths = new WeakMap();
+function cap(e, width) {
+  const own = ownMaxWidths.get(e);
+  e.style.maxWidth = width === "" || !own ? width || own : `min(${own},${width})`;
+}
 function shrink() {
   const texts = [...document.querySelectorAll(`[${shrinkAttribute}]`)];
-  texts.forEach(e => e.style.maxWidth = "");
+  texts.forEach(e => (ownMaxWidths.has(e) || ownMaxWidths.set(e, e.style.maxWidth), cap(e, "")));
   const widest = texts.map(e => {
     const rects = lines(e), many = count(rects);
     if (many < 2) return 0;
     const c = getComputedStyle(e), outer = c.boxSizing === "border-box", most = e.getBoundingClientRect().width - (outer ? 0 : frame(c));
     return { many, most, wide: Math.min(most, Math.ceil(Math.max(...rects.map(r => r.right)) - Math.min(...rects.map(r => r.left))) + (outer ? frame(c) : 0)) };
   });
-  texts.forEach((e, i) => widest[i] && (e.style.maxWidth = widest[i].wide + "px"));
+  texts.forEach((e, i) => widest[i] && cap(e, widest[i].wide + "px"));
   texts.forEach((e, i) => {
     if (!widest[i] || count(lines(e)) <= widest[i].many) return;
     widest[i].wide = widest[i].most;
-    e.style.maxWidth = "";
+    cap(e, "");
   });
   const rooms = texts.map((e, i) => {
     const p = e.parentElement, c = p && getComputedStyle(p), own = getComputedStyle(e);
@@ -130,7 +135,7 @@ function shrink() {
     return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - parseFloat(own.marginLeft) - parseFloat(own.marginRight);
   });
   texts.forEach((e, i) => {
-    if (rooms[i] > widest[i].wide + 0.5) e.style.maxWidth = Math.min(rooms[i], widest[i].most) + "px";
+    if (rooms[i] > widest[i].wide + 0.5) cap(e, Math.min(rooms[i], widest[i].most) + "px");
   });
 }
 const breakpoints = new Set();

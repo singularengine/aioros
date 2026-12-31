@@ -564,8 +564,8 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
     {
         const string Xaml = """
             <StackPanel>
-              <Border Height="4" Background="Red" Padding="{Binding Pad}" CornerRadius="{Binding Radius}" />
-              <Border Height="4" Background="Red" Padding="{Binding Number}" CornerRadius="{Binding Text}" Margin="{Binding Text}" />
+              <Border Height="20" Background="Red" Padding="{Binding Pad}" CornerRadius="{Binding Radius}" />
+              <Border Height="20" Background="Red" Padding="{Binding Number}" CornerRadius="{Binding Text}" Margin="{Binding Text}" />
             </StackPanel>
             """;
         foreach (var (from, to) in new[] { (Shaped.On, Shaped.Off), (Shaped.Off, Shaped.On) })
@@ -573,7 +573,7 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
             var planned = await fixture.CompileAsync(Xaml, from);
             var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
             var expected = EngineFixture.Body(await fixture.CompileAsync(Xaml, to), to);
-            var literal = await fixture.CompileAsync($"""<Border Height="4" Background="Red" Padding="{to.Pad}" CornerRadius="{to.Radius}" />""");
+            var literal = await fixture.CompileAsync($"""<Border Height="20" Background="Red" Padding="{to.Pad}" CornerRadius="{to.Radius}" />""");
 
             Assert.True(planned.Reusable, planned.Failure);
             Assert.Equal(expected, EngineFixture.Body(planned, to));

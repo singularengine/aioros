@@ -121,13 +121,20 @@ internal static class DockAreas
     }
 
     /// <summary>
+    /// A docked child's track: as wide as the child where it fits, and never more than the room left to it where it does
+    /// not, as Avalonia's <c>DockPanel</c> arranges a docked child at the smaller of its desired size and the room the
+    /// children before it left (LAYOUT-283), where an <c>auto</c> track's minimum is its child's min-content width.
+    /// </summary>
+    private const string SideTrack = "minmax(0,max-content)";
+
+    /// <summary>
     /// The tracks on one axis: one per child docked at its start, the free track, one per child docked at its end from the
     /// innermost out; a child that claims the rest (<see cref="ViewportShells.Claimant"/>) takes the free room, and the
     /// children after it, the free track included, get none, as Avalonia measures them with the room left.
     /// </summary>
     private static string Tracks(Panel panel, Dock start, Dock end, int claimant)
     {
-        string Track(int index) => claimant < 0 ? "auto" : index < claimant ? "auto" : index == claimant ? "1fr" : "0px";
+        string Track(int index) => claimant < 0 || index < claimant ? SideTrack : index == claimant ? "1fr" : "0px";
         var sides = Enumerable.Range(0, panel.Children.Count).Select(index => (Index: index, Side: Side(panel, index))).ToList();
         return string.Join(' ', sides.Where(entry => entry.Side == start).Select(entry => Track(entry.Index))
             .Append(claimant < 0 ? "minmax(0,1fr)" : "0px")

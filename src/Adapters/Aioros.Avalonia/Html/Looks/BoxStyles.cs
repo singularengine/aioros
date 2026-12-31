@@ -223,7 +223,7 @@ internal static class BoxStyles
         if (control.HorizontalAlignment == HorizontalAlignment.Stretch || !double.IsNaN(control.Width) || ScrolledOn(control, across: true)
             || parent is not (ParentKind.Column or ParentKind.Single or ParentKind.Overlay or ParentKind.Dock or ParentKind.Uniform or ParentKind.Grid))
         {
-            return max;
+            return max ?? (ScrolledOn(control, across: true) ? null : PanelRooms.Clamp(control, parent));
         }
 
         var slot = Slot(control);

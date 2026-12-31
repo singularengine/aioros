@@ -131,4 +131,52 @@ public sealed class LabMotionTests(EngineFixture fixture)
         Assert.Matches("<div class=\"(k[0-9a-f]+)\">1 added</div>", after);
         Assert.DoesNotMatch($"\\.{Regex.Match(after, "<div class=\"(k[0-9a-f]+)\">1 added").Groups[1].Value}\\{{[^}}]*opacity:0[;}}]", outcome.Page.Css);
     }
+
+    [Fact]
+    [Trait("AC", "MOTION-114")]
+    public async Task ATransitionOfASizeLimitAnimatesItWithTheBorderAndPaddingItSqueezesAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="Border.card"><Setter Property="MaxHeight" Value="220" /></Style>
+                <Style Selector="Border.card.gone"><Setter Property="MaxHeight" Value="0" /></Style>
+              </StackPanel.Styles>
+              <Border Classes="card gone" Padding="16,14" BorderThickness="1" BorderBrush="Gray">
+                <Border.Transitions><Transitions><DoubleTransition Property="MaxHeight" Duration="0:0:0.34" Delay="0:0:0.22" Easing="CubicEaseInOut" /></Transitions></Border.Transitions>
+                <TextBlock Text="Card" />
+              </Border>
+            </StackPanel>
+            """);
+
+        var rule = Regex.Match(page.Css, "\\{(?<rule>[^}]*transition:max-height[^}]*)\\}").Groups["rule"].Value;
+
+        Assert.Matches("transition:max-height 340ms (?<easing>cubic-bezier\\([^()]*\\)) 220ms,padding 340ms \\k<easing> 220ms,border-width 340ms \\k<easing> 220ms;", rule);
+        Assert.Contains("max-height:0px;", rule, StringComparison.Ordinal);
+        Assert.Contains("border-width:0px 1px 0px 1px;", rule, StringComparison.Ordinal);
+        Assert.Contains("padding:0px 16px 0px 16px;", rule, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("AC", "MOTION-115")]
+    public async Task AKeyFrameOfASizeLimitIsWrittenAsALengthWithTheBorderAndPaddingItSqueezesAsync()
+    {
+        var page = await fixture.CompileAsync("""
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="Border.grows">
+                  <Style.Animations>
+                    <Animation Duration="0:0:0.5">
+                      <KeyFrame Cue="0%"><Setter Property="MaxHeight" Value="0" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="MaxHeight" Value="400" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+              </StackPanel.Styles>
+              <Border Classes="grows" Padding="8"><TextBlock Text="Row" /></Border>
+            </StackPanel>
+            """);
+
+        Assert.Matches("@keyframes a[0-9a-f]+\\{0%\\{max-height:0px;padding:0px 8px 0px 8px;\\}100%\\{max-height:400px;\\}\\}", page.Css);
+    }
 }

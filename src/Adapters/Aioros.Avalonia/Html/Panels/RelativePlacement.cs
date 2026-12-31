@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -22,8 +23,9 @@ internal static class RelativePlacement
     /// otherwise, as Avalonia's <c>RelativePanel</c> clips by default (LAYOUT-215); a panel without a height of its own as
     /// tall as Avalonia measures its children, and one without a width that does not stretch across, or is given an unbounded
     /// width, as wide as they are (<c>RelativePanel.MeasureOverride</c> desires its children's bounds on an axis where it has
-    /// no size and does not stretch, LAYOUT-246); a panel that stretches is given its room by its parent's chain
-    /// (<see cref="ViewportShells"/>, <see cref="DockAreas"/>).
+    /// no size and does not stretch, LAYOUT-246); a panel that stretches across a bounded room desires all of it
+    /// (<c>RelativePanelGraph.GetBoundingSize</c>), so it is as wide as its parent's room even where the parent is sized by
+    /// its content, an infinite width held by <c>max-width:stretch</c> (LAYOUT-287).
     /// </summary>
     public static void Layout(RelativePanel panel, StringBuilder style)
     {
@@ -39,10 +41,33 @@ internal static class RelativePlacement
             style.Append(CultureInfo.InvariantCulture, $"min-height:{CssValues.Px(panel.DesiredSize.Height - panel.Margin.Top - panel.Margin.Bottom)};");
         }
 
-        if (double.IsNaN(panel.Width) && (panel.HorizontalAlignment != HorizontalAlignment.Stretch || panel.GetVisualParent() is StackPanel { Orientation: Orientation.Horizontal } or WrapPanel or Canvas))
+        if (double.IsNaN(panel.Width) && (panel.HorizontalAlignment != HorizontalAlignment.Stretch || Writers.MeasureRoom.Unbounded(panel, horizontal: true)))
         {
             style.Append(CultureInfo.InvariantCulture, $"min-width:{CssValues.Px(panel.DesiredSize.Width - panel.Margin.Left - panel.Margin.Right)};");
         }
+        else if (double.IsNaN(panel.Width) && !LocalBindings.IsBound(panel, Layoutable.WidthProperty))
+        {
+            style.Append(double.IsPositiveInfinity(panel.MaxWidth) && !LocalBindings.IsBound(panel, Layoutable.MaxWidthProperty) ? "width:calc(infinity * 1px);max-width:stretch;" : "width:calc(infinity * 1px);");
+        }
+
+        style.Append(Filled(panel));
+    }
+
+    /// <summary>
+    /// The height of a stretched panel in a wrap panel's line: the whole room the wrap panel measures it in, as Avalonia's
+    /// <c>RelativePanel.MeasureOverride</c> desires its room on an axis where it stretches and has no length, and the line
+    /// is as tall as its tallest item (LAYOUT-287); a stack, a grid row or a dock already stretches it there.
+    /// </summary>
+    private static string Filled(RelativePanel panel)
+    {
+        if (!double.IsNaN(panel.Height) || panel.VerticalAlignment != VerticalAlignment.Stretch || panel.GetVisualParent() is not WrapPanel
+            || LocalBindings.IsBound(panel, Layoutable.HeightProperty) || Writers.MeasureRoom.Unbounded(panel, horizontal: false))
+        {
+            return string.Empty;
+        }
+
+        var sides = panel.Margin.Top + panel.Margin.Bottom;
+        return sides == 0 ? "height:100%;" : $"height:calc(100% - {CssValues.Px(sides)});";
     }
 
     public static string Of(Control child)
@@ -61,6 +86,27 @@ internal static class RelativePlacement
         Horizontal(panel, child, style);
         Vertical(panel, child, style);
         return style.Append(Layer(panel, child)).ToString();
+    }
+
+    /// <summary>
+    /// The largest width of a child, the room Avalonia's <c>RelativePanel</c> measures it with: the panel's width less the
+    /// offsets its left and right edges have before it is measured, from the panel's edges, an aligned edge or a sibling
+    /// it is right of (<c>RelativePanel.cs:300-386</c>), which the box's inset-modified containing block gives
+    /// (<c>stretch</c>). A sibling it is left of or centered with sets no offset before the measure (<c>:389-392</c>), so
+    /// such a child has the panel's whole width less its margins, and no limit where its left edge is placed as well.
+    /// </summary>
+    public static string? Room(Control child)
+    {
+        if (child.GetVisualParent() is not RelativePanel panel)
+        {
+            return "stretch";
+        }
+
+        var left = RelativePanel.GetAlignLeftWithPanel(child) || Target(panel, child, RelativePanel.AlignLeftWithProperty) is not null || Target(panel, child, RelativePanel.RightOfProperty) is not null;
+        var right = RelativePanel.GetAlignRightWithPanel(child) || Target(panel, child, RelativePanel.AlignRightWithProperty) is not null;
+        var leftOf = !right && Target(panel, child, RelativePanel.LeftOfProperty) is not null;
+        var centered = !left && !right && Target(panel, child, RelativePanel.AlignHorizontalCenterWithProperty) is not null;
+        return leftOf && left ? null : leftOf || centered ? BoxStyles.Slot(child) : "stretch";
     }
 
     private static void Horizontal(RelativePanel panel, Control child, StringBuilder style)

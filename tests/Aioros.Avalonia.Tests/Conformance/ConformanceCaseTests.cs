@@ -135,6 +135,45 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"Border","parent":"border","width":390,"content":"short","source":"local","sets":["MinHeight=70","VerticalAlignment=Bottom"]}""",
             """{"control":"TextBlock","parent":"border","width":390,"content":"long","source":"style","sets":["MinHeight=70","VerticalAlignment=Bottom","Margin=10,4"]}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-282")]
+    public Task AWrapPanelsChildIsNeverWiderThanThePanelsRoomAsync() =>
+        HoldsAsync(
+            """{"control":"WrapPanel","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Width=150"]}""",
+            """{"control":"WrapPanel","parent":"grid","width":1600,"content":"long","source":"theme","sets":["MaxWidth=90"]}""",
+            """{"control":"WrapPanel","parent":"wrap","width":390,"content":"long","source":"query","sets":["Width=150"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-283")]
+    public Task ADockPanelsDockedChildIsNeverWiderThanTheRoomLeftToItAsync() =>
+        HoldsAsync(
+            """{"control":"DockPanel","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Width=150"]}""",
+            """{"control":"DockPanel","parent":"grid","width":1600,"content":"long","source":"theme","sets":["MaxWidth=90"]}""",
+            """{"control":"DockPanel","parent":"wrap","width":390,"content":"long","source":"query","sets":["Width=150"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-284")]
+    public Task ARelativePanelsChildIsNeverWiderThanTheRoomItsPlaceLeavesItAsync() =>
+        HoldsAsync(
+            """{"control":"RelativePanel","parent":"stack-v","width":1600,"content":"long","source":"style","sets":["Width=150"]}""",
+            """{"control":"RelativePanel","parent":"grid","width":1600,"content":"long","source":"theme","sets":["MaxWidth=90"]}""",
+            """{"control":"RelativePanel","parent":"stack-v","width":390,"content":"long","source":"query","sets":["Width=150"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-286")]
+    public Task ABoxTheFitModuleNarrowsKeepsTheMaximumWidthTheModelGivesItAsync() =>
+        HoldsAsync(
+            """{"control":"WrapPanel","parent":"grid-auto","width":1600,"content":"long","source":"bound","sets":["MaxWidth=90"]}""",
+            """{"control":"TextBlock","parent":"grid-auto","width":1600,"content":"long","source":"bound","sets":["MaxWidth=90","TextWrapping=Wrap"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-287")]
+    public Task AStretchedRelativePanelTakesItsWholeRoomInAParentSizedByItsContentAsync() =>
+        HoldsAsync(
+            """{"control":"RelativePanel","parent":"stack-left-max","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Stretch"]}""",
+            """{"control":"RelativePanel","parent":"wrap","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Center"]}""",
+            """{"control":"RelativePanel","parent":"wrap","width":1600,"content":"short","source":"local","sets":["VerticalAlignment=Top"]}""");
+
     private async Task HoldsAsync(params string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();

@@ -107,11 +107,11 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Shapes.Rectangle` | Media | A CSS box (fill, stroke as border, dashed or dotted by its dash array, radius); an SVG `<rect>` inside a `Canvas` or with a size and a gradient or dashes | done | MEDIA-04, MEDIA-11, MEDIA-14, MEDIA-17, MEDIA-22, LAYOUT-52, ENGINE-509, MEDIA-128, MEDIA-279, MEDIA-284 |
 | `Avalonia.Controls.Shapes.Sector` | Media | Inline `<svg>` path of its geometry laid out at its size | done | MEDIA-05, MEDIA-12 |
 | `Avalonia.Controls.Viewbox` | Media | `<svg>` view box scaling its child in a `<foreignObject>`, sized as the scaled child within its room; a child showing the model's values, bound lengths or a container query's styles scaled in the browser by the fit module | done | MEDIA-07, MEDIA-18, MEDIA-37, MEDIA-40, MEDIA-42, MEDIA-52, MEDIA-55, MEDIA-132, MEDIA-286, MEDIA-287, MEDIA-288, MEDIA-289, MEDIA-290 |
-| `Avalonia.Controls.Border` | Layout | Flex and CSS grid, borders (gradient backgrounds and border brushes placed as Avalonia places them, a rounded gradient border around no fill drawn as a ring), scrolling; a child taller than its room, by its own height or minimum, aligned across both edges as Avalonia arranges it | done | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-50, LAYOUT-51, LAYOUT-52, LAYOUT-58, LAYOUT-243, LAYOUT-279, LAYOUT-280, LAYOUT-281 |
+| `Avalonia.Controls.Border` | Layout | Flex and CSS grid, borders (gradient backgrounds and border brushes placed as Avalonia places them, a rounded gradient border around no fill drawn as a ring), scrolling; a child taller than its room, by its own height or minimum, aligned across both edges as Avalonia arranges it; its border and padding squeezed into a limit below them | done | LAYOUT-04, LAYOUT-21, LAYOUT-22, LAYOUT-50, LAYOUT-51, LAYOUT-52, LAYOUT-58, LAYOUT-243, LAYOUT-279, LAYOUT-280, LAYOUT-281, LAYOUT-285 |
 | `Avalonia.Controls.ContentControl` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06, LAYOUT-56 |
 | `Avalonia.Controls.Control` | Layout | Its template; a self-drawn control is an inline SVG recorded from its `Render`, or a PNG of its Avalonia render when SVG cannot reproduce it | done | LAYOUT-20, LAYOUT-23, LAYOUT-25, LAYOUT-26 |
 | `Avalonia.Controls.Decorator` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06 |
-| `Avalonia.Controls.DockPanel` | Layout | CSS grid with a track per docked child | done | LAYOUT-08 |
+| `Avalonia.Controls.DockPanel` | Layout | CSS grid with a track per docked child, never wider than the room left to it | done | LAYOUT-08, LAYOUT-283 |
 | `Avalonia.Controls.ExperimentalAcrylicBorder` | Layout | Material colors with `backdrop-filter:blur()` | done | LAYOUT-18 |
 | `Avalonia.Controls.Grid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-02, LAYOUT-55, LAYOUT-111, LAYOUT-112, LAYOUT-114, LAYOUT-115 |
 | `Avalonia.Controls.GridSplitter` | Layout | The WAI-ARIA window splitter: a focusable `role="separator"` with its value and limits, holding its template's parts, resized by the split module with the pointer and the keys and kept across answers | done | LAYOUT-11, LAYOUT-59, LAYOUT-62, LAYOUT-61, LAYOUT-249, LAYOUT-250 |
@@ -121,7 +121,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.Primitives.HeaderedContentControl` | Layout | Its Fluent template (header row above content) | done | LAYOUT-16 |
 | `Avalonia.Controls.Primitives.TemplatedControl` | Layout | Any control: its template is rendered, its clipping parts with their radius | done | LAYOUT-20, LAYOUT-57 |
 | `Avalonia.Controls.Primitives.UniformGrid` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-03 |
-| `Avalonia.Controls.RelativePanel` | Layout | Absolute positioning with CSS anchors; anchors precede their dependents | done | LAYOUT-09, LAYOUT-246 |
+| `Avalonia.Controls.RelativePanel` | Layout | Absolute positioning with CSS anchors; anchors precede their dependents; children held to the room their place leaves; a stretched panel takes its whole room | done | LAYOUT-09, LAYOUT-246, LAYOUT-284, LAYOUT-287, LAYOUT-288, LAYOUT-289 |
 | `Avalonia.Controls.ReversibleStackPanel` | Layout | Flex with a reversed direction | done | LAYOUT-10 |
 | `Avalonia.Controls.ScrollViewer` | Layout | Flex and CSS grid, borders, scrolling; a viewer whose own theme frames its content is one scrolling box with the frame and thin bars | done | LAYOUT-05, LAYOUT-60, LAYOUT-110, LAYOUT-113, SSR-650 |
 | `Avalonia.Controls.Separator` | Layout | `<hr>` with the theme stroke | done | LAYOUT-14 |
@@ -130,7 +130,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.UserControl` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06 |
 | `Avalonia.Controls.VirtualizingCarouselPanel` | Layout | Written by its `Carousel` as scroll-snap slides | done | ITEMS-08 |
 | `Avalonia.Controls.VirtualizingStackPanel` | Layout | Every item realized, as a flex stack | done | LAYOUT-19 |
-| `Avalonia.Controls.WrapPanel` | Layout | Flex and CSS grid, borders, scrolling; as wide as its widest line in a box sized by its content | done | LAYOUT-03, LAYOUT-244 |
+| `Avalonia.Controls.WrapPanel` | Layout | Flex and CSS grid, borders, scrolling; as wide as its widest line in a box sized by its content; items held to its room | done | LAYOUT-03, LAYOUT-244, LAYOUT-282, LAYOUT-286 |
 | `Avalonia.Controls.Embedding.EmbeddableControlRoot` | — | Native embedding | n/a | |
 | `Avalonia.Controls.NativeControlHost` | — | Hosts a native OS control | n/a | |
 | `Avalonia.Controls.NativeMenuBar` | — | Native OS menu bar | n/a | |

@@ -33,7 +33,7 @@ internal static class PanelSurfaces
         }
         else if (control is Decorator { Padding: var padding } && padding != default && !BoundStyles.Padding(control))
         {
-            style.Append("padding:").Append(BoxStyles.Edges(padding)).Append(';');
+            style.Append("padding:").Append(BoxStyles.Edges(BoxFloors.Squeezed(control, default, padding).Padding)).Append(';');
         }
         else if (control is Panel panel && !BoundStyles.Inlined(panel, Panel.BackgroundProperty) && CssValues.Paint(panel.Background, BoxStyles.Sized(panel)) is { } background)
         {
@@ -49,16 +49,17 @@ internal static class PanelSurfaces
         var padding = BoundStyles.Padding(border) ? default : border.Padding;
         var background = BoundStyles.Inlined(border, Border.BackgroundProperty) ? null : border.Background;
         var size = BoxStyles.Sized(border);
-        BoxStyles.Fill(style, background, border.BorderBrush, border.BorderThickness, radius, padding, resetBorder: false, size: size, ringed: true);
+        var (thickness, inside) = BoxFloors.Squeezed(border, border.BorderThickness, padding);
+        BoxStyles.Fill(style, background, border.BorderBrush, thickness, radius, inside, resetBorder: thickness != border.BorderThickness, size: size, ringed: true);
         style.Append(border.BoxShadow.Count > 0 && !BoundStyles.Shadow(border) ? "box-shadow:" + BoxStyles.Shadow(border.BoxShadow) + ";" : string.Empty);
-        if (BoxStyles.RingGradient(background, border.BorderBrush, border.BorderThickness, radius, size) is not { } gradient)
+        if (BoxStyles.RingGradient(background, border.BorderBrush, thickness, radius, size) is not { } gradient)
         {
             return null;
         }
 
         style.Append(style.ToString().Contains("position:", StringComparison.Ordinal) ? string.Empty : "position:relative;");
-        var name = "rg" + CssValues.Hash(gradient + BoxStyles.Edges(border.BorderThickness));
-        sheet.AddRule(name, BoxStyles.Ring(name, gradient, border.BorderThickness));
+        var name = "rg" + CssValues.Hash(gradient + BoxStyles.Edges(thickness));
+        sheet.AddRule(name, BoxStyles.Ring(name, gradient, thickness));
         return name;
     }
 
@@ -95,7 +96,8 @@ internal static class PanelSurfaces
 
     private static void Presented(ContentPresenter presenter, StringBuilder style)
     {
-        BoxStyles.Fill(style, BoundStyles.Inlined(presenter, ContentPresenter.BackgroundProperty) ? null : presenter.Background, presenter.BorderBrush, presenter.BorderThickness, presenter.CornerRadius, presenter.Padding, resetBorder: false, size: BoxStyles.Sized(presenter));
+        var (thickness, inside) = BoxFloors.Squeezed(presenter, presenter.BorderThickness, presenter.Padding);
+        BoxStyles.Fill(style, BoundStyles.Inlined(presenter, ContentPresenter.BackgroundProperty) ? null : presenter.Background, presenter.BorderBrush, thickness, presenter.CornerRadius, inside, resetBorder: thickness != presenter.BorderThickness, size: BoxStyles.Sized(presenter));
         style.Append(presenter.BoxShadow.Count > 0 ? "box-shadow:" + BoxStyles.Shadow(presenter.BoxShadow) + ";" : string.Empty);
     }
 

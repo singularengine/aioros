@@ -24,6 +24,10 @@ internal static partial class MotionStyles
         ["StrokeDashOffset"] = "stroke-dashoffset",
         ["BoxShadow"] = "box-shadow",
         ["Effect"] = "filter",
+        ["MaxHeight"] = "max-height",
+        ["MaxWidth"] = "max-width",
+        ["MinHeight"] = "min-height",
+        ["MinWidth"] = "min-width",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     public static HashSet<string> Append(Control control, StringBuilder style, StyleSheet sheet)
@@ -82,7 +86,7 @@ internal static partial class MotionStyles
 
     private static void Transitions(Control control, StringBuilder style)
     {
-        var own = control.Transitions is { Count: > 0 } transitions ? TransitionList(transitions) : null;
+        var own = Panels.BoxFloors.Following(control, control.Transitions is { Count: > 0 } transitions ? TransitionList(transitions) : null);
         var moved = own is not null && own.Split(',').Any(item => item.StartsWith("transform ", StringComparison.Ordinal)) ? null : TransformTransition(control);
         if (string.Join(',', new[] { own, moved }.OfType<string>()) is { Length: > 0 } css)
         {
@@ -205,6 +209,7 @@ internal static partial class MotionStyles
             {
                 animated.Add(property);
                 declarations.Append(CultureInfo.InvariantCulture, $"{property}:{FrameValue(property, setter.Value, control)};");
+                declarations.Append(Panels.BoxFloors.Frame(control, property, setter.Value));
             }
         }
 
@@ -229,7 +234,7 @@ internal static partial class MotionStyles
         IEffect effect => EffectStyles.Filter(effect) ?? "none",
         null when property == "filter" => "none",
         double offset when property == "stroke-dashoffset" => CssValues.Px(offset * (control is global::Avalonia.Controls.Shapes.Shape shape ? shape.StrokeThickness : 1)),
-        double length when property is "width" or "height" => CssValues.Px(length),
+        double length when property.EndsWith("width", StringComparison.Ordinal) || property.EndsWith("height", StringComparison.Ordinal) => CssValues.Px(length),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture),
     };
 

@@ -1248,3 +1248,21 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a container whose query below 760 px gives a note `Border` 52 px instead of 76, holding a tab control whose tab has an `ItemsRepeater` of eight cards in a `UniformGridLayout` with a `MinItemWidth` of 250 and a `MinItemHeight` of 200, each card holding a note
 - **When** the page is planned and written for its model
 - **Then** the plan is reusable and writes what Avalonia writes, every card's note in one class whose rule under the query is `height:52px`.
+
+## Conformance matrix
+
+### ITEMS-391: A combo box places its selected item by its content alignment
+
+*Precedent: Fluent's `ComboBox` template shows the selection box item in a `ContentControl` stretched over its first column, its content placed by the combo's `VerticalContentAlignment` within its padding (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ComboBox.xaml:112-120`); a stretched content shows its text at the top. A `<select>` drawn with `appearance:base-select` is a flex container whose `align-items` places its button (CSS Form Control Styling, customizable select); the web centered it, and the conformance matrix's web reader, which reads a select's text from its box, now reads it where that alignment puts it.*
+
+- **Given** combo boxes 40 px tall with their selected item aligned `Top`, `Bottom` and `Stretch`, and one at its theme's `Center`
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every selected item's text is where Avalonia places it, within 2 px.
+
+### ITEMS-392: A combo box keeps its selected item's text on one line
+
+*Precedent: the selection box item's `ContentControl` shows a text item in a `TextBlock` with no wrapping, cut at the combo's edge (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ComboBox.xaml:112-120`, `TextBlock.TextWrapping` defaults to `NoWrap`); a `<select>` drawn with `appearance:base-select` lays the selected option's label out with the white space rules it inherits, which wrap it (CSS Text 3, `white-space`).*
+
+- **Given** a combo box 200 px wide and 70 px tall, its selected item a text longer than its width, aligned `Top`
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** the text takes one line at the top, as on the desktop, and no ink is drawn in the rows below it but the drop-down glyph's.

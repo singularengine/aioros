@@ -878,3 +878,43 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** each track's filled rows are the rows Avalonia fills, within 1 px, so the track stays centered on its on text, and the texts are where Avalonia places them, within 2 px.
 
+
+### BUTTONS-357: A check box and a radio button place their content by its content alignment
+
+*Precedent: Fluent's `CheckBox` and `RadioButton` templates hold the mark in a 32 px row at the top and give the content presenter the control's `VerticalContentAlignment` as its own `VerticalAlignment`, over the control's whole height less its padding (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/CheckBox.xaml:39-67`, `RadioButton.xaml:35-72`); `Layoutable.ArrangeCore` puts a presenter aligned `Top`, `Center` or `Bottom` there at its desired height, and one that stretches shows its text at its top (`src/Avalonia.Base/Layout/Layoutable.cs:708-737`). The web centered the content whatever its alignment.*
+
+- **Given** check boxes, a three-state check box and radio buttons 60 px tall, with their content aligned `Top`, `Bottom`, `Stretch` and `Center`, and a check box aligned `Top` whose control theme pads its content `14,6`
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every label is where Avalonia places it, within 2 px: at the control's top for `Top` and `Stretch`, at its bottom for `Bottom`, in its middle for `Center`, and below its padding for the padded one, whose mark stays in the top row, as the template keeps the mark outside the presenter's margin.
+
+### BUTTONS-358: A toggle switch places its on and off texts by its content alignment
+
+*Precedent: Fluent's `ToggleSwitch` template spans the on and off presenters over the switch's three rows, 6 px, the track's 20 px and 6 px, each aligned by the switch's `VerticalContentAlignment` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ToggleSwitch.xaml:50-91`), so a text aligned `Top` starts 6 px above the track, under a header too, where the header's margin and the first row make the gap. The web centered the texts on the track.*
+
+- **Given** checked toggle switches with on texts aligned `Top`, `Bottom` and `Stretch`, with a header and without one
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every on text and header is where Avalonia places it, within 2 px.
+
+### BUTTONS-359: A link button places its content by its content alignment
+
+*Precedent: Fluent's `HyperlinkButton` template is a `ContentPresenter` given the button's `VerticalContentAlignment`, which the theme leaves at `ContentControl`'s default, `Stretch` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/HyperlinkButton.xaml:15-47`), and a stretched text shows at its top; `ContentPresenter.ArrangeOverride` places a content aligned `Center` or `Bottom` there. The web centered a link's text in a taller box.*
+
+- **Given** link buttons 40 px tall at their default content alignment and aligned `Center` and `Bottom`, and one with a `MinHeight` of 70
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every link's text is where Avalonia places it, within 2 px: at the top less the padding by default.
+
+### BUTTONS-360: Drop-down, split and toggle split buttons and a button spinner place their content by its content alignment
+
+*Precedent: Fluent's `DropDownButton` gives its content presenter the button's `VerticalContentAlignment` beside a chevron centered on its own (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/DropDownButton.xaml:46-64`), `SplitButton` gives it to its primary button, whose presenter places the content, beside a centered secondary one (`SplitButton.xaml:45-56`, `:143-163`), and `ButtonSpinner` to its content presenter beside its spin buttons (`ButtonSpinner.xaml:132-138`, `Center` by its theme, `:84`). The web centered the buttons' content whatever its alignment, and drew the spinner's content at its top.*
+
+- **Given** a drop-down button, a split button and a toggle split button 40 px tall, aligned `Top`, `Bottom` and `Stretch`, and button spinners 60 px tall at their theme's alignment and aligned `Bottom`
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every text is where Avalonia places it, within 2 px.
+
+### BUTTONS-361: A button spinner places its content across by its content alignment and keeps a text on one line
+
+*Precedent: `ButtonSpinner`'s content presenter takes the spinner's `HorizontalContentAlignment` too (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ButtonSpinner.xaml:132-138`), and shows a text content in a `TextBlock` that does not wrap, cut at the presenter's box by the clip every templated control draws inside. The web drew the content at the start and let a long text wrap below its line.*
+
+- **Given** button spinners 200 px wide whose text is aligned `Center` and `Right`, and one 150 px wide and 60 px tall whose text is longer than its width
+- **When** the page is written and laid out in Chromium beside Avalonia's render
+- **Then** every text starts where Avalonia places it, within 2 px, the long one on one line in the middle of the spinner.

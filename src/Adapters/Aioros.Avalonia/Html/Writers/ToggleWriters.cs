@@ -254,12 +254,12 @@ internal static class ToggleWriters
             BoxStyles.Font(box, radio.FontSize, radio.FontWeight, radio.Foreground);
             return MarkLooks.Frame(radio, box);
         });
-        var mark = MarkLooks.Class(context, radio, style, own: own);
-        style.Append(mark is null ? string.Empty : MarkLooks.Padding(radio, typeof(RadioButton)));
+        var mark = MarkLooks.Class(context, radio, style, own: own, content: ContentPlacements.Of(radio));
+        style.Append(mark is null ? string.Empty : MarkLooks.Padding(radio));
         if (mark is null)
         {
             style.Append(radio.IsEffectivelyEnabled ? string.Empty : $"color:{ThemeResources.Paint(radio, "RadioButtonForegroundDisabled") ?? "GrayText"};");
-            style.Append("display:flex;flex-direction:row;align-items:center;gap:8px;cursor:pointer;");
+            style.Append("display:flex;flex-direction:row;" + ContentPlacements.Items(radio, "align-items:center;") + "gap:8px;cursor:pointer;");
         }
 
         style.Append(mark is not null ? string.Empty : context.MinHeight(radio) > 0 ? $"min-height:{CssValues.Px(context.MinHeight(radio))};" : "min-height:32px;");
@@ -413,6 +413,7 @@ internal static class ToggleWriters
         });
         var mark = MarkLooks.Class(context, toggle, style, target: ">.tsr>input", input: ".tsr>input", own: own, beside: ">.tsr>:is(.off,.on)");
         style.Append(mark is null ? "display:inline-flex;flex-direction:column;align-items:flex-start;cursor:pointer;user-select:none;" : string.Empty);
+        style.Append(ContentPlacements.Of(toggle, "PART_OnContentPresenter") is { } beside ? $"--aioros-beside:{beside};" : string.Empty);
         context.Plan.Literal("<label");
         context.Root(toggle, mark ?? SwitchLook(context, toggle), style, attributes: false);
         context.Plan.Literal(">");
@@ -423,7 +424,7 @@ internal static class ToggleWriters
             context.Plan.Literal("</span>");
         }
 
-        context.Sheet.AddRule("tsr", ".tsr{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;column-gap:12px}.tsr>.off,.tsr>.on{grid-area:1/2}.tsr>input:checked~.off,.tsr>input:not(:checked)~.on{visibility:hidden}\n");
+        context.Sheet.AddRule("tsr", ".tsr{display:grid;grid-auto-flow:column;justify-content:start;align-items:center;column-gap:12px}.tsr>.off,.tsr>.on{grid-area:1/2;align-self:var(--aioros-beside,auto)}.tsr>input:checked~.off,.tsr>input:not(:checked)~.on{visibility:hidden}\n");
         context.Plan.Literal("<span class=\"tsr\"><input type=\"checkbox\" role=\"switch\"");
         context.Attributes(toggle);
         context.Plan.Literal(" name=\"f");
@@ -461,13 +462,15 @@ internal static class ToggleWriters
             BoxStyles.Font(box, check.FontSize, check.FontWeight, check.Foreground);
             return box;
         });
-        context.Sheet.AddRule("tri", ".tri>label{display:none;position:relative;flex-direction:row;align-items:center;cursor:pointer;user-select:none}.tri:not(.trm)>label{gap:8px;min-height:32px}"
+        context.Sheet.AddRule("tri", ".tri>label{display:none;position:relative;flex-direction:row;cursor:pointer;user-select:none}.tri:not(.trm)>label{align-items:center;gap:8px;min-height:32px}"
             + ".tri:has(input[value=false]:checked)>.u3,.tri:has(input[value=true]:checked)>.c3,.tri:has(input[value=null]:checked)>.i3{display:flex}"
             + ".tri:not(.trm) .box{width:20px;height:20px;flex:0 0 20px;display:flex;align-items:center;justify-content:center;border:1px solid;border-radius:4px}"
             + $".tri:not(.trm):has(input:focus-visible){{outline:2px solid;{FocusRings.Inside}}}\n");
         AddHidden(context);
         var labelStyle = new StringBuilder();
-        var mark = MarkLooks.Class(context, check, labelStyle, target: ">.box", states: ThreeStates(check));
+        var mark = MarkLooks.Class(context, check, labelStyle, target: ">.box", states: ThreeStates(check), content: ContentPlacements.Of(check));
+        labelStyle.Append(mark is null ? string.Empty : "flex:1 1 auto;");
+        style.Append(mark is null ? string.Empty : "display:flex;flex-direction:column;");
         var label = mark is null ? string.Empty : " " + context.Sheet.Class(mark, labelStyle);
         context.Plan.Literal("<div");
         var classes = mark is null ? CssValues.Join("tri", BoxLook(context, check)) : "tri trm";
@@ -551,7 +554,7 @@ internal static class ToggleWriters
         var css = new StringBuilder();
         var states = radio.IsEffectivelyEnabled ? new[] { (string.Empty, string.Empty), (":hover", "PointerOver"), (":active", "Pressed") } : [(string.Empty, "Disabled")];
         var name = "rb" + CssValues.Hash(string.Concat(states.Select(state => Paint("OuterEllipseStroke", state.Item2) + Ring(state.Item2))));
-        css.Append(CultureInfo.InvariantCulture, $".{name}{{appearance:none;width:20px;height:20px;flex:0 0 20px;margin:0;border:1px solid;border-radius:50%;cursor:pointer}}");
+        css.Append(CultureInfo.InvariantCulture, $".{name}{{appearance:none;width:20px;height:20px;flex:0 0 20px;margin:0;align-self:center;border:1px solid;border-radius:50%;cursor:pointer}}");
         foreach (var (selector, state) in states)
         {
             css.Append(CultureInfo.InvariantCulture, $".{name}{selector}{{border-color:{Paint("OuterEllipseStroke", state)};background:{Paint("OuterEllipseFill", state)}}}");

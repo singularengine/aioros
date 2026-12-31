@@ -146,13 +146,13 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Contains("display:grid;min-width:0;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;column-gap:4px;row-gap:2px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("display:grid;min-width:0;grid-template-columns:minmax(0,max-content) minmax(0,1fr) minmax(0,max-content);grid-template-rows:minmax(0,max-content) minmax(0,1fr) minmax(0,max-content);column-gap:4px;row-gap:2px;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-area:1/1/2/4;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-area:2/1/4/2;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-area:2/3/4/4;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-area:3/2/4/3;", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-area:2/2/3/3;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);", page.Css, StringComparison.Ordinal);
+        Assert.Contains("grid-template-columns:minmax(0,1fr) minmax(0,max-content);grid-template-rows:minmax(0,1fr);", page.Css, StringComparison.Ordinal);
         Assert.Contains("grid-area:1/2/2/3;", page.Css, StringComparison.Ordinal);
     }
 

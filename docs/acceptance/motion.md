@@ -395,3 +395,19 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a style that sets a border's `RenderTransform` to `scaleX(0)` with a 0.2 s `TransformOperationsTransition` delayed 0.2 s, and a border whose render transform is a `ScaleTransform` with `ScaleX="0"`
 - **When** the page is rendered
 - **Then** the first border's class is `transition:transform 200ms linear 200ms;` with `transform:scale(0,1);`, the function a transition interpolates, and the second keeps its matrix, `transform:matrix(0,0,0,1,0,0);`.
+
+### MOTION-114: A transition of a size limit animates it with the border and padding it squeezes
+
+*Precedent: Avalonia's `DoubleTransition` animates any double property, `MaxHeight` and `MaxWidth` included, and `Layoutable` clamps the whole box to the limit at every frame (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:580-581`); CSS transitions `max-height` and `max-width` as lengths (CSS Transitions 1, §2; CSS Values 4, interpolation of lengths), but they never squeeze a border box below its border and padding (CSS Box Sizing 3, §4), so the padding and the border widths a state squeezes (LAYOUT-285) move with the same timing. Found in the lab's CpanelProof, whose leaving card collapsed at once on the web.*
+
+- **Given** a border with a padding of `16,14`, a border of 1 and a `DoubleTransition` of `MaxHeight` lasting 0.34 s after 0.22 s, which a style holds at a `MaxHeight` of 220 and another, through a class it also holds, at 0
+- **When** the page is rendered
+- **Then** its class has `transition:max-height 340ms linear 220ms,padding 340ms linear 220ms,border-width 340ms linear 220ms;`, `max-height:0px;`, `border-width:0px 1px 0px 1px;` and `padding:0px 16px 0px 16px;`.
+
+### MOTION-115: A key frame of a size limit is written as a length with the border and padding it squeezes
+
+*Precedent: Avalonia's style animations animate `MaxHeight` like any double property (`Animation`, `KeyFrame`), the whole box clamped to it at every frame; a CSS keyframe of `max-height` needs a length, and squeezes the border and padding only if they are given in the same keyframe (LAYOUT-285). Found in the lab's CpanelProof, whose feed rows grow in from a `MaxHeight` of 0 on the desktop and appeared at once on the web.*
+
+- **Given** a style animation of a border with a padding of 8 whose `MaxHeight` goes from 0 at `0%` to 400 at `100%`
+- **When** the page is rendered
+- **Then** its keyframes are `0%{max-height:0px;padding:0px 8px 0px 8px;}100%{max-height:400px;}`, the frame that fits leaving the padding to the border's own.

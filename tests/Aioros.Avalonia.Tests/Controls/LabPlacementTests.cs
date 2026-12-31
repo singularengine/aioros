@@ -184,7 +184,7 @@ public sealed class LabPlacementTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Desk);
         var css = page.Css;
 
-        Assert.Matches("@container a-desk \\(max-width:700px\\)\\{\\.(f[0-9a-f]+)\\.\\1\\{grid-area:1/1;min-height:0;display:grid;min-width:0;grid-template-columns:auto minmax\\(0,1fr\\);grid-template-rows:auto minmax\\(0,1fr\\);", css);
+        Assert.Matches("@container a-desk \\(max-width:700px\\)\\{\\.(f[0-9a-f]+)\\.\\1\\{grid-area:1/1;min-height:0;display:grid;min-width:0;grid-template-columns:minmax\\(0,max-content\\) minmax\\(0,1fr\\);grid-template-rows:minmax\\(0,max-content\\) minmax\\(0,1fr\\);", css);
         await SamePlacesAsync(Desk, 600, 700, "List", "Conversation");
     }
 
@@ -388,6 +388,23 @@ public sealed class LabPlacementTests(EngineFixture fixture)
         Assert.Contains("overflow:clip;", panels[0], StringComparison.Ordinal);
         Assert.DoesNotContain("overflow:clip;", panels[1], StringComparison.Ordinal);
         Assert.InRange(Pixels.Differing(await fixture.CaptureAsync(body, null, 500, 500), await BrowserLayout.ScreenshotAsync(page, 500, 500), 500, 500), 0, 0.01);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-285")]
+    public async Task ABoxHeldBelowItsBorderAndPaddingTakesNoMoreRoomThanItsLimitAsync()
+    {
+        await SamePlacesAsync("""
+            <StackPanel Width="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <StackPanel.Styles>
+                <Style Selector="Border.gone"><Setter Property="MaxHeight" Value="0" /></Style>
+              </StackPanel.Styles>
+              <Border MaxHeight="0" Padding="16,14" BorderThickness="1" BorderBrush="Gray" Background="#eeeeee" ClipToBounds="True"><TextBlock Text="Zero" /></Border>
+              <Border Height="10" Padding="16,14" BorderThickness="1" BorderBrush="Gray" Background="#eeeeee" ClipToBounds="True"><TextBlock Text="Ten" /></Border>
+              <Border Classes="gone" Padding="16,14" BorderThickness="1" BorderBrush="Gray" Background="#eeeeee" ClipToBounds="True"><TextBlock Text="Styled" /></Border>
+              <TextBlock Text="Below" />
+            </StackPanel>
+            """, 500, 400, "Below");
     }
 
     private const string Desk = """

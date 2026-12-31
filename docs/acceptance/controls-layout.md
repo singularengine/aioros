@@ -1489,3 +1489,51 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a 200 × 60 border holding a stack of six texts aligned `Center`, 102 px tall, with no height or minimum of its own
 - **When** the page is laid out in Chromium beside Avalonia's render
 - **Then** every text stands where the desktop puts it, the first at the border's top, within 2 px.
+
+### LAYOUT-282: A wrap panel's child is never wider than the panel's room
+
+*Precedent: Avalonia's `WrapPanel` measures every child with its own room (`childConstraint`, Avalonia 12.2.1 `src/Avalonia.Controls/WrapPanel.cs:239-247`) and arranges it at its desired size, and `Layoutable.MeasureCore` never desires more than the room it is measured in (`src/Avalonia.Base/Layout/Layoutable.cs:609-613`), so a text on one line longer than the panel is a box as wide as the panel, its text cut at its edge. A flex item's automatic minimum is its min-content width (CSS Flexible Box Layout 1, §4.5), which for a text on one line is its whole length, so the web's item was as long as its text and ran past the panel. `max-width:stretch` holds the item to its container's room less its margins (CSS Box Sizing 4, §3.1, "stretch-fit size"), and a definite maximum also caps the automatic minimum (§4.5). Found by the conformance matrix: 29 of its cases, the wrap panel's own.*
+
+- **Given** a wrap panel holding a text longer than its room, 150 px wide from a style in a vertical stack at 1600 px, 90 px at most from a control theme in a grid at 1600 px, and 150 px wide from a container query in a wrap panel at 390 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the text's box is as wide as the panel, its text cut there, and its sibling is on the next line, as the desktop draws them.
+
+### LAYOUT-283: A dock panel's docked child is never wider than the room left to it
+
+*Precedent: Avalonia's `DockPanel` measures each docked child with the room the children before it left (`src/Avalonia.Controls/DockPanel.cs:139-143`) and arranges it at the smaller of its desired size and that room (`:235`, `:243`, `:251`, `:259`), so a child docked left whose text is longer than the panel takes the panel's width and the filling child gets none. The web's side track was `auto`, whose minimum is its item's min-content width (CSS Grid Layout 1, §11.5), so the track grew past the panel. A side track of `minmax(0,max-content)` keeps the child's width where it fits and gives it the free space up to its width where it does not (§11.6, "maximize tracks").*
+
+- **Given** a dock panel holding a text docked left that is longer than its room and a filling text, 150 px wide from a style in a vertical stack at 1600 px, 90 px at most from a control theme in a grid at 1600 px, and 150 px wide from a container query in a wrap panel at 390 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the docked text's box is as wide as the panel and the filling text has no room, as the desktop draws them.
+
+### LAYOUT-284: A relative panel's child is never wider than the room its place leaves it
+
+*Precedent: Avalonia's `RelativePanel` measures each child with the panel's room less the offsets its references give it (`src/Avalonia.Controls/RelativePanel.cs:386`) and arranges it in that rectangle (`:123`), so a text longer than the panel is as wide as the panel and a text placed right of it has no room. An absolutely positioned box's width is its shrink-to-fit width, which is never less than its min-content width (CSS 2.1, §10.3.7), so the web's text ran past the panel. `max-width:stretch` holds the box to its inset-modified containing block less its margins (CSS Box Sizing 4, §3.1; CSS Positioned Layout 3, §4.1), the room past an anchored edge included.*
+
+- **Given** a relative panel holding a text longer than its room and a text placed right of it, 150 px wide from a style in a vertical stack at 1600 px, 90 px at most from a control theme in a grid at 1600 px, and 150 px wide from a container query in a vertical stack at 390 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the first text's box is as wide as the panel, its text cut there, as the desktop draws it.
+
+### LAYOUT-285: A box held below its border and padding takes no more room than its limit
+
+*Precedent: Avalonia's `Layoutable.MeasureCore` clamps a control's whole desired size, border and padding included, to its `MinMax` limits (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:580-581`) and `ArrangeCore` arranges it at that size (`:708`), so a border with a padding of 14 and a `MaxHeight` of 0 takes no room and draws nothing outside its bounds. CSS never makes a border box smaller than its border and padding (CSS Box Sizing 3, §4, `box-sizing: border-box`: "the content width and height cannot be negative"), so the web's box kept 30 px. Found in the lab's CpanelProof, whose card leaving the Today page by `MaxHeight` 0 kept its padding on the web.*
+
+- **Given** a stack holding a border with a padding of `16,14` and a border of 1 whose `MaxHeight` is 0, one whose `Height` is 10, and one a style holds at a `MaxHeight` of 0 through a class, each holding a text, then a text "Below"
+- **When** the page is laid out in Chromium beside Avalonia's render
+- **Then** "Below" stands where the desktop puts it, 10 px below the stack's top, within 2 px.
+
+### LAYOUT-286: A box the fit module narrows keeps the maximum width the model gives it
+
+*Precedent: a bound `MaxWidth` is written on the element's own inline style (LAYOUT-271), and Avalonia's `Layoutable.MeasureCore` measures the control within that maximum (`src/Avalonia.Base/Layout/Layoutable.cs:562-566`), so a wrap panel or a wrapping text in an `Auto` column, whose maximum the model sets to 90, is 90 px wide. The fit module narrows such a box to its widest line (LAYOUT-235, LAYOUT-244) by its inline `max-width`, and cleared it first, the model's maximum with it, so the web's box took its whole content's width. Found by the conformance matrix while clamping wrap panels' children (LAYOUT-282).*
+
+- **Given** a wrap panel holding a text longer than its room and a wrapping text, each in a grid's `Auto` column at 1600 px with a `MaxWidth` of 90 bound from the model
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each box is 90 px wide as the desktop draws it, the panel's second text on the next line and the wrapping text on seven lines.
+
+### LAYOUT-287: A stretched relative panel takes its whole room in a parent sized by its content
+
+*Precedent: `RelativePanel.MeasureOverride` desires its whole available length on an axis where it stretches and has no length (Avalonia 12.2.1 `src/Avalonia.Controls/RelativePanel.cs:57-60`, `:523-527`, LAYOUT-246), so in a left-aligned stack 300 px wide at most it makes the stack 300 px wide, and in a wrap panel, which measures it with the panel's own room (`src/Avalonia.Controls/WrapPanel.cs:239-247`), it fills the panel's width, or its line's height. The web's panel, whose children are absolutely positioned, contributed no width to a parent sized by its content (CSS 2.1, §10.3.7), so the left-aligned stack had no width and hid the panel, and a wrap panel's item was as wide and as tall as the panel's children. An infinite width held by `max-width:stretch` is as wide as the parent's room once the parent is laid out and makes a parent sized by its content as wide as its own room (CSS Values 4, §10.7.1, `infinity`; CSS Box Sizing 4, §3.1); a wrap panel's line is as tall as the panel's definite height through `height:100%`.*
+
+- **Given** a stretched relative panel with no length, holding a text and a text placed right of it, in a stack aligned left with a `MaxWidth` of 300 at 1600 px from a style, in a wrap panel aligned `Center` at 1600 px, and in a wrap panel aligned `Top` at 1600 px set locally
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each panel and its texts are where the desktop draws them: 300 px wide in the stack, as tall as the wrap panel when centered and as wide as it when aligned to the top.

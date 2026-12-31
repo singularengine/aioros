@@ -1,6 +1,10 @@
 using System.Globalization;
+using System.Text;
 using Aioros.Avalonia.Html.Panels;
+using Aioros.Avalonia.Plans;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 
@@ -9,6 +13,84 @@ namespace Aioros.Avalonia.Html.Looks;
 /// <summary>Where a stretched control larger than its slot sits, as Avalonia's arrange places it.</summary>
 internal static class BoxOverhangs
 {
+    private static readonly (string Mark, string Name, string Place)[] Hangs =
+    [
+        ("--aioros-overhang:center;", "ohc", "center"),
+        ("--aioros-overhang:end;", "ohe", "flex-end"),
+    ];
+
+    /// <summary>
+    /// The mark of an only child that may be taller than its parent's room, which <see cref="Aligned"/> turns into the
+    /// class whose rule aligns its overhang: Avalonia's <c>Layoutable.ArrangeCore</c> applies a control's <c>Height</c>
+    /// and <c>MinHeight</c> after taking its slot, so they can make it taller than the slot, and then centers it there
+    /// when it is stretched or centered, or ends it at the slot's bottom when it is aligned there (LAYOUT-279,
+    /// LAYOUT-280). Without a length or a minimum of its own it is never taller than its slot, since
+    /// <c>Layoutable.MeasureCore</c> clamps its desired size to the room (LAYOUT-281); a scroll viewer's content and a
+    /// viewbox's child are arranged at their desired size and never overhang (<see cref="Unhung"/>).
+    /// </summary>
+    public static string Down(Control control, VerticalAlignment placed, bool scrolled) =>
+        scrolled || placed == VerticalAlignment.Top || !OwnHeight(control) || Unhung(control)
+            ? string.Empty
+            : placed == VerticalAlignment.Bottom ? Hangs[1].Mark : Hangs[0].Mark;
+
+    /// <summary>
+    /// Takes an overhang's mark out of a box and gives its class, whose rule has the parent align the child's margin box
+    /// with <c>justify-content</c>: a flex container gives its auto margins nothing when its free space is negative and
+    /// aligns that space by <c>justify-content</c> instead (CSS Flexible Box Layout 1, §8.1), so the rule moves only a
+    /// child taller than the room, which auto margins or its growth leave in place otherwise. The parent is the nearest one
+    /// with a box, past the wrappers that have none (<see cref="Opacities.Wrappers"/>); nothing for a box without the mark.
+    /// </summary>
+    public static string? Aligned(StringBuilder style, StyleSheet sheet)
+    {
+        foreach (var (mark, name, place) in Hangs)
+        {
+            var at = style.ToString().IndexOf(mark, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                style.Remove(at, mark.Length);
+                sheet.AddRule(name, $":has(>.{name},>{Opacities.Wrappers}>.{name}){{justify-content:{place}}}\n");
+                return name;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether the control cannot overhang its parent: a page's root, whose parent on the web is the document's wrapper
+    /// with no box of its own (LAYOUT-214), the child of a layout transform, which <c>LayoutTransformControl</c> arranges
+    /// at its own desired size, or a child whose length or minimum and margins fit the fixed height of its parent's room.
+    /// </summary>
+    private static bool Unhung(Control control) =>
+        control.Parent is TopLevel || control.GetVisualParent() is LayoutTransformControl
+        || (!LocalBindings.IsBound(control, Layoutable.HeightProperty) && !LocalBindings.IsBound(control, Layoutable.MinHeightProperty)
+            && Room(control.GetVisualParent()) is var room
+            && Math.Max(double.IsNaN(control.Height) ? 0 : control.Height, control.MinHeight) + control.Margin.Top + control.Margin.Bottom <= room);
+
+    /// <summary>The height a parent's child is arranged in when the parent's own is fixed when the page is written: its length within its limits, less its padding and border; infinite otherwise.</summary>
+    private static double Room(Visual? parent)
+    {
+        if (parent is not Layoutable box || double.IsNaN(box.Height) || LocalBindings.IsBound(box, Layoutable.HeightProperty)
+            || LocalBindings.IsBound(box, Layoutable.MinHeightProperty) || LocalBindings.IsBound(box, Layoutable.MaxHeightProperty))
+        {
+            return double.PositiveInfinity;
+        }
+
+        var inset = box switch
+        {
+            Border border => border.Padding.Top + border.Padding.Bottom + border.BorderThickness.Top + border.BorderThickness.Bottom,
+            Decorator decorator => decorator.Padding.Top + decorator.Padding.Bottom,
+            global::Avalonia.Controls.Presenters.ContentPresenter presenter => presenter.Padding.Top + presenter.Padding.Bottom + presenter.BorderThickness.Top + presenter.BorderThickness.Bottom,
+            TemplatedControl templated => templated.Padding.Top + templated.Padding.Bottom + templated.BorderThickness.Top + templated.BorderThickness.Bottom,
+            _ => double.PositiveInfinity,
+        };
+        return Math.Max(box.MinHeight, Math.Min(box.Height, box.MaxHeight)) - inset;
+    }
+
+    private static bool OwnHeight(Control control) =>
+        !double.IsNaN(control.Height) || control.MinHeight > 0
+        || LocalBindings.IsBound(control, Layoutable.HeightProperty) || LocalBindings.IsBound(control, Layoutable.MinHeightProperty);
+
     /// <summary>
     /// The margins that center a stretched control in a slot narrower than its <c>MinWidth</c>, as Avalonia's arrange
     /// centers a stretched child larger than its slot (<c>Layoutable.ArrangeCore</c>), where CSS would start it at the

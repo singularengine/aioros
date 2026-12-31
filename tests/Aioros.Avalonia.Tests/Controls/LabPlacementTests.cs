@@ -349,6 +349,18 @@ public sealed class LabPlacementTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-281")]
+    public async Task ACenteredControlWhoseContentAloneIsTallerThanItsParentsRoomKeepsItsTopAsync()
+    {
+        var texts = Enumerable.Range(1, 6).Select(static index => $"Line {index}").ToArray();
+        await SamePlacesAsync($"""
+            <Border Width="200" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Gray">
+              <StackPanel VerticalAlignment="Center">{string.Concat(texts.Select(static text => $"<TextBlock Text=\"{text}\" />"))}</StackPanel>
+            </Border>
+            """, 500, 400, texts);
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-215")]
     public async Task ARelativePanelClipsItsChildrenToItsBoundsAsync()
     {

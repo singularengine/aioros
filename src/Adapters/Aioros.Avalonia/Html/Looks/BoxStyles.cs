@@ -461,7 +461,7 @@ internal static class BoxStyles
         var at = style.ToString().IndexOf(CenteredMark, StringComparison.Ordinal);
         if (at < 0)
         {
-            return null;
+            return BoxOverhangs.Aligned(style, sheet);
         }
 
         style.Remove(at, CenteredMark.Length);
@@ -580,7 +580,7 @@ internal static class BoxStyles
             _ when Scrolled(control) && (control.Margin.Top != 0 || control.Margin.Bottom != 0 || BoundStyles.Margin(control)) => CenteredMark,
             _ when Math.Abs(control.Margin.Top - control.Margin.Bottom) > 0 && !BoundStyles.Margin(control) => $"margin-top:auto;margin-bottom:auto;position:relative;top:{CssValues.Px((control.Margin.Top - control.Margin.Bottom) / 2)};",
             _ => "margin-top:auto;margin-bottom:auto;",
-        });
+        }).Append(BoxOverhangs.Down(control, Placed(control), Scrolled(control) || ScrolledOn(control, across: false)));
     }
 
     /// <summary>

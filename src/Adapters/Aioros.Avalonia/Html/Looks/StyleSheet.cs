@@ -93,6 +93,7 @@ internal sealed class StyleSheet
 
     public string Class(string? baseClasses, StringBuilder style)
     {
+        baseClasses = CssValues.Join(baseClasses, BoxOverhangs.Aligned(style, this));
         var css = style.ToString();
         if (css.Length == 0)
         {

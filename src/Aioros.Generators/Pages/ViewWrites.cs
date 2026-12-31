@@ -45,7 +45,9 @@ internal sealed class ViewWrites(ViewCode code)
             return false;
         }
 
-        return InApp(property.Property) ? Setter(property.Property, value, scope) : property.Property.IsIndexer && ViewLibrary.Holds(property.Property.ContainingType);
+        return InApp(property.Property)
+            ? Setter(property.Property, value, scope) && code.Listeners.Heard(property.Instance?.Type ?? property.Property.ContainingType, property.Property.Name)
+            : property.Property.IsIndexer && ViewLibrary.Holds(property.Property.ContainingType) && code.Listeners.Heard(property.Property.ContainingType, null);
     }
 
     /// <summary>Whether reading a member only reads the view: the app's getter followed, a member of the base library's value and collection types, or any field.</summary>
@@ -123,7 +125,8 @@ internal sealed class ViewWrites(ViewCode code)
         return quiet;
     }
 
-    private bool Handled(AssignmentExpressionSyntax assignment, ViewScope root) =>
+    /// <summary>Whether a subscription to a change event hands it a lambda or a method group that only changes the view, read in the scope of the type that subscribes it.</summary>
+    public bool Handled(AssignmentExpressionSyntax assignment, ViewScope root) =>
         code.Semantic(assignment.SyntaxTree).GetOperation(assignment, code.Cancellation) is IEventAssignmentOperation { Adds: true } subscription
         && Unwrapped(subscription.HandlerValue) is { } handler && IsDelegate(handler) && code.Delegated(handler, root, [], out _);
 
@@ -193,7 +196,7 @@ internal sealed class ViewWrites(ViewCode code)
         {
             IdentifierNameSyntax name => GeneratedName(type, name.Identifier.ValueText),
             AssignmentExpressionSyntax { Left: IdentifierNameSyntax target } when scope.This && ObservedField(type, target.Identifier.ValueText) is { } field =>
-                Hooked(type, target.Identifier.ValueText, field, scope) && invalid.ChildOperations.All(child => child.Syntax == target || code.Runs(child, scope)),
+                Hooked(type, target.Identifier.ValueText, field, scope) && code.Listeners.Heard(type, target.Identifier.ValueText) && invalid.ChildOperations.All(child => child.Syntax == target || code.Runs(child, scope)),
             InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax command, Name.Identifier.ValueText: "NotifyCanExecuteChanged" } } =>
                 Generated(type, command.Identifier.ValueText) is not null,
             _ => false,

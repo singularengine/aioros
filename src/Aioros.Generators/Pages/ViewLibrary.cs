@@ -64,9 +64,12 @@ internal static class ViewLibrary
             return false;
         }
 
-        var changes = Changing.Contains(method.Name) && (!method.IsStatic || method.Parameters.Length > 0 && method.Parameters[0].Type is IArrayTypeSymbol);
-        return !changes || owned || type.SpecialType == SpecialType.System_String || (method.IsExtensionMethod && method.Name is "Append" or "Reverse");
+        return !Changes(method) || owned || type.SpecialType == SpecialType.System_String || (method.IsExtensionMethod && method.Name is "Append" or "Reverse");
     }
+
+    /// <summary>Whether a library method changes the collection or builder it runs on, or the array it is given first.</summary>
+    public static bool Changes(IMethodSymbol method) =>
+        Changing.Contains(method.Name) && (!method.IsStatic || method.Parameters.Length > 0 && method.Parameters[0].Type is IArrayTypeSymbol);
 
     /// <summary>Whether reading a library property is reading a value: not the clock nor anything outside the process.</summary>
     public static bool Reads(IPropertySymbol property) =>

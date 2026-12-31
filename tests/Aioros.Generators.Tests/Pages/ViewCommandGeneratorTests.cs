@@ -338,4 +338,177 @@ public sealed class ViewCommandGeneratorTests
         Assert.Empty(Assert.Single(pages, page => page.Route == "/phone").ViewCommands);
         Assert.Empty(Assert.Single(pages, page => page.Route == "/plain").ViewCommands);
     }
+
+    private const string Reactive = """
+        namespace ReactiveUI
+        {
+            public abstract class ReactiveObject : System.ComponentModel.INotifyPropertyChanged
+            {
+                public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+                protected void RaisePropertyChanged(string name) => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(name));
+            }
+
+            public static class WhenAnyMixin
+            {
+                public static System.IObservable<TResult> WhenAnyValue<TSender, TResult>(this TSender sender, System.Linq.Expressions.Expression<System.Func<TSender, TResult>> property) => throw new System.NotSupportedException();
+            }
+        }
+
+        namespace ReactiveUI.SourceGenerators
+        {
+            [System.AttributeUsage(System.AttributeTargets.Property | System.AttributeTargets.Field)]
+            public sealed class ReactiveAttribute : System.Attribute;
+        }
+
+        namespace System
+        {
+            public static class ObservableExtensions
+            {
+                public static IDisposable Subscribe<T>(this IObservable<T> source, Action<T> next) => throw new NotSupportedException();
+            }
+        }
+        """;
+
+    private const string Desk = """
+        using System;
+        using System.Collections.ObjectModel;
+        using System.ComponentModel;
+        using CommunityToolkit.Mvvm.ComponentModel;
+        using CommunityToolkit.Mvvm.Input;
+        using ReactiveUI;
+        using ReactiveUI.SourceGenerators;
+
+        namespace App.Models
+        {
+            public interface IAudit { void Note(string what); }
+
+            public sealed partial class Card : ObservableObject
+            {
+                [ObservableProperty]
+                public partial string? Title { get; set; }
+            }
+
+            public sealed partial class Pane : ObservableObject
+            {
+                [ObservableProperty]
+                public partial string? Picked { get; set; }
+            }
+
+            public sealed partial class Dial : ObservableObject
+            {
+                [ObservableProperty]
+                public partial int Level { get; set; }
+            }
+
+            public sealed partial class Side : ObservableObject
+            {
+                [ObservableProperty]
+                public partial int Width { get; set; }
+
+                protected override void OnPropertyChanged(PropertyChangedEventArgs e)
+                {
+                    Console.WriteLine(e.PropertyName);
+                    base.OnPropertyChanged(e);
+                }
+            }
+
+            public sealed partial class Watched : ReactiveObject
+            {
+                [Reactive]
+                public partial int Level { get; set; }
+            }
+
+            public sealed partial class DeskModel : ObservableObject
+            {
+                private readonly IAudit _audit;
+                private string _name = "";
+
+                public DeskModel(IAudit audit)
+                {
+                    _audit = audit;
+                    Card.PropertyChanged += (_, _) => _audit.Note("card");
+                    Items.CollectionChanged += (_, _) => _audit.Note("items");
+                    this.WhenAnyValue(model => model.Pane.Picked).Subscribe(picked => _audit.Note(picked ?? ""));
+                }
+
+                public string Name
+                {
+                    get => _name;
+                    set
+                    {
+                        _name = value;
+                        _audit.Note(value);
+                        OnPropertyChanged();
+                    }
+                }
+
+                [ObservableProperty]
+                public partial string? Filter { get; set; }
+
+                public Pane Pane { get; } = new();
+
+                public Card Card { get; } = new();
+
+                public Dial Dial { get; } = new();
+
+                public Side Side { get; } = new();
+
+                public Watched Watched { get; } = new();
+
+                public ObservableCollection<string> Items { get; } = [];
+
+                partial void OnFilterChanged(string? value) => _audit.Note(value ?? "");
+
+                [RelayCommand]
+                private void Rename() => Name = "desk";
+
+                [RelayCommand]
+                private void ClearFilter() => Filter = "";
+
+                [RelayCommand]
+                private void Fold() => Side.Width = 2;
+
+                [RelayCommand]
+                private void Retitle() => Card.Title = "card";
+
+                [RelayCommand]
+                private void Push() => Items.Add("item");
+
+                [RelayCommand]
+                private void Pick() => Pane.Picked = "row";
+
+                [RelayCommand]
+                private void Track() => Watched.Level = 3;
+
+                [RelayCommand]
+                private void Turn() => Dial.Level = 1;
+            }
+        }
+        """;
+
+    [Fact]
+    [Trait("AC", "GENERATOR-739")]
+    public void CommandsWhoseChangeIsHeardBeyondTheViewAreNotListed()
+    {
+        var commands = new[] { "Rename", "ClearFilter", "Fold", "Retitle", "Push", "Pick", "Track", "Turn" };
+        var result = new GeneratorHarness()
+            .Library("Avalonia.Base", ToolkitStubs.Avalonia, Libraries.Framework)
+            .Library("CommunityToolkit.Mvvm", ToolkitStubs.Toolkit, Libraries.Framework)
+            .Library("ReactiveUI", Reactive, Libraries.Framework)
+            .Source(Desk)
+            .Generated(Implementations("Card", "string? Title"))
+            .Generated(Implementations("Dial", "int Level"))
+            .Generated(Implementations("Side", "int Width"))
+            .Generated(Implementations("Pane", "string? Picked"))
+            .Generated(Implementations("DeskModel", "string? Filter"))
+            .Generated("namespace App.Models { partial class DeskModel { partial void OnFilterChanged(string? value); "
+                + string.Concat(commands.Select(command => $"public CommunityToolkit.Mvvm.Input.RelayCommand {command}Command => new(() => {{ }}); ")) + "} "
+                + "partial class Watched { public partial int Level { get => field; set { field = value; RaisePropertyChanged(nameof(Level)); } } } }")
+            .Xaml("Pages/desk/Page.axaml", "<StackPanel>" + string.Concat(commands.Select(command => $"<Button Command=\"{{Binding {command}Command}}\" />")) + "</StackPanel>", "DeskModel")
+            .Run();
+
+        Assert.Empty(result.WarningsAsErrors());
+        Assert.Equal(["TurnCommand"], Assert.Single(result.Pages(out _), page => page.Route == "/desk").ViewCommands);
+    }
 }

@@ -40,6 +40,7 @@ internal sealed class ViewCode
         Cancellation = cancellationToken;
         Writes = new ViewWrites(this);
         Owners = new ViewOwners(this);
+        Listeners = new ViewListeners(this);
     }
 
     public CancellationToken Cancellation { get; }
@@ -47,6 +48,12 @@ internal sealed class ViewCode
     public ViewWrites Writes { get; }
 
     public ViewOwners Owners { get; }
+
+    public ViewListeners Listeners { get; }
+
+    public IEnumerable<SyntaxTree> Trees => _app.SyntaxTrees;
+
+    public IEnumerable<string> References => _app.ReferencedAssemblyNames.Select(identity => identity.Name);
 
     public SemanticModel Semantic(SyntaxTree tree) => _app.GetSemanticModel(tree);
 
@@ -208,6 +215,7 @@ internal sealed class ViewCode
         var items = source is null || Owners.Own(source, scope);
         var notifies = scope.This && invocation.Instance is null or IInstanceReferenceOperation && scope.Type is { } type && Writes.Quiet(type);
         return ViewLibrary.Runs(method, method.IsStatic ? items : Owners.Receiver(invocation.Instance, scope), notifies)
+            && (!ViewLibrary.Changes(method) || source?.Type is not { } changed || Listeners.Heard(changed, null))
             && delegates.All(value => Delegated(value, scope, Items(value, items), out _));
     }
 

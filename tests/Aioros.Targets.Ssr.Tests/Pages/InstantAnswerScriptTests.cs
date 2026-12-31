@@ -22,6 +22,8 @@ public sealed class InstantAnswerScriptTests
 {
     private const string Frames = "() => { window.shown = []; const record = () => { window.shown.push(document.querySelector('#stack').className + '|' + (document.querySelector('#title')?.textContent ?? '')); requestAnimationFrame(record); }; record(); }";
 
+    private const string Recorded = "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(window.shown))))";
+
     [Fact(Timeout = 60_000)]
     [Trait("AC", "SSR-977")]
     public async Task AWarmUpAnswersWhatAViewOnlyCommandChangesAndChangesNothingKeptAsync()
@@ -117,7 +119,7 @@ public sealed class InstantAnswerScriptTests
         var shownOverPush = await page.EvaluateAsync<string>("() => document.querySelector('#stack').className + '|' + document.querySelector('#title').textContent");
         await post.ContinueAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('#title')?.textContent === 'Renamed' && !document.querySelector('form').hasAttribute('aria-busy')").WaitAsync(cancellationToken);
-        var frames = Shown(await page.EvaluateAsync<string[]>("() => window.shown"));
+        var frames = Shown(await page.EvaluateAsync<string[]>(Recorded));
 
         Assert.Equal("on|Chat s4", shownOverPush);
         Assert.Equal(["off|", "on|Chat s4", "on|Renamed"], frames);
@@ -146,7 +148,7 @@ public sealed class InstantAnswerScriptTests
         var pressed = second.Request.PostData ?? string.Empty;
         await second.ContinueAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('#stack').className === 'off' && !document.querySelector('form').hasAttribute('aria-busy')").WaitAsync(cancellationToken);
-        var frames = Shown(await page.EvaluateAsync<string[]>("() => window.shown"));
+        var frames = Shown(await page.EvaluateAsync<string[]>(Recorded));
 
         Assert.Equal(["post", "answer", "post", "answer"], await ReadAsync(order, 4));
         Assert.Contains(Uri.EscapeDataString(await page.GetAttributeAsync("#back", "value") ?? "-"), pressed, StringComparison.Ordinal);

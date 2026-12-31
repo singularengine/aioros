@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
+using Aioros.Runtime.Rendering;
 using Avalonia;
+using Avalonia.Layout;
 
 namespace Aioros.Avalonia.Tests.Controls;
 
@@ -83,14 +85,75 @@ public sealed class TextPlacementTests(EngineFixture fixture)
         Assert.Single(Regex.Matches(html, "<input type=\"number\"[^>]* class=\"(?:[^\"]* )?nub[ \"]"));
     }
 
+    [Fact]
+    [Trait("AC", "TEXT-244")]
+    public async Task AFieldWhoseContentAlignmentIsBoundPlacesItsTextAsTheModelsValueSaysAsync()
+    {
+        const string Bound = "VerticalContentAlignment=\"{Binding VerticalContentAlignment}\" Height=\"60\" VerticalAlignment=\"Top\"";
+        const string Body = $"""
+            <StackPanel Orientation="Horizontal" Spacing="20" Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <TextBox Text="Hg" {Bound} {Plain} />
+              <MaskedTextBox Mask="000" Text="123" {Bound} {Plain} />
+              <NumericUpDown Value="12" {Bound} {Plain} />
+            </StackPanel>
+            """;
+        var values = (VerticalAlignment[])[VerticalAlignment.Top, VerticalAlignment.Center, VerticalAlignment.Bottom];
+        var models = values.Select(static value => new ConformanceValues { VerticalContentAlignment = value }).ToArray();
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, models);
+        foreach (var model in models)
+        {
+            await PlacedLikeAvaloniaAsync(Body, model, [10, 130, 250], 40, 400, page);
+        }
+
+        var bottom = EngineFixture.Body(page, models[2]);
+        Assert.Equal(2, Framed(bottom));
+        Assert.Equal(2, Regex.Count(bottom, "<label class=\"tbw tbe"));
+        Assert.Single(Regex.Matches(bottom, "<input type=\"number\"[^>]* class=\"(?:[^\"]* )?nub[ \"]"));
+    }
+
+    [Fact]
+    [Trait("AC", "TEXT-245")]
+    public async Task AFieldAContainerQueryRealignsPlacesItsTextAsEachStateSaysAsync()
+    {
+        const string Body = $"""
+            <Border Container.Name="shell" Container.Sizing="Width" Margin="10" HorizontalAlignment="Stretch" VerticalAlignment="Top">
+              <Border.Styles>
+                <Style Selector="TextBox.wide"><Setter Property="VerticalContentAlignment" Value="Bottom" /></Style>
+                <Style Selector="TextBox.narrow"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+                <Style Selector="NumericUpDown.narrow"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+                <ContainerQuery Name="shell" Query="max-width:600">
+                  <Style Selector="TextBox.wide"><Setter Property="VerticalContentAlignment" Value="Top" /></Style>
+                  <Style Selector="TextBox.narrow"><Setter Property="VerticalContentAlignment" Value="Bottom" /></Style>
+                  <Style Selector="NumericUpDown.narrow"><Setter Property="VerticalContentAlignment" Value="Bottom" /></Style>
+                </ContainerQuery>
+              </Border.Styles>
+              <StackPanel Orientation="Horizontal" Spacing="20" VerticalAlignment="Top">
+                <TextBox Classes="wide" Text="Hg" Height="60" VerticalAlignment="Top" {Plain} />
+                <TextBox Classes="narrow" Text="Hg" Height="60" VerticalAlignment="Top" {Plain} />
+                <NumericUpDown Classes="narrow" Value="12" Height="60" VerticalAlignment="Top" {Plain} />
+              </StackPanel>
+            </Border>
+            """;
+
+        var page = await fixture.CompileAsync(Body, new Crew());
+        foreach (var width in (int[])[500, 900])
+        {
+            await PlacedLikeAvaloniaAsync(Body, new Crew(), [10, 130, 250], 40, width, page);
+        }
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Empty(page.Warnings);
+    }
+
     private static int Framed(string html) => Regex.Count(html, "<label class=\"[^\"]*tbw[^\"]*\"[^>]*><input");
 
-    private async Task<string> PlacedLikeAvaloniaAsync(string body, object model, int[] lefts, int across = 100)
+    private async Task<string> PlacedLikeAvaloniaAsync(string body, object model, int[] lefts, int across = 100, int width = 400, CompiledPage? compiled = null)
     {
-        var page = await fixture.CompileAsync(body, model);
+        var page = compiled ?? await fixture.CompileAsync(body, model);
         var html = EngineFixture.Body(page, model);
-        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, html, 400, 160));
-        var desktop = SkiaSharp.SKBitmap.Decode(await fixture.CaptureAsync(body, model, 400, 160));
+        var web = SkiaSharp.SKBitmap.Decode(await BrowserLayout.ScreenshotAsync(page, html, width, 160));
+        var desktop = SkiaSharp.SKBitmap.Decode(await fixture.CaptureAsync(body, model, width, 160));
         foreach (var left in lefts)
         {
             Assert.InRange(InkTop(web, left, across) - InkTop(desktop, left, across), -2, 2);

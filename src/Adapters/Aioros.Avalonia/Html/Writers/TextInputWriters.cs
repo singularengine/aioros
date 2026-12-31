@@ -57,7 +57,8 @@ internal static class TextInputWriters
 
     /// <summary>
     /// Opens a field: the <c>&lt;input&gt;</c> with the field's look; or, placed (TEXT-205), a <c>&lt;label&gt;</c> with its
-    /// border, padding, height and states holding the <c>&lt;input&gt;</c> at the top or the bottom, as the template's
+    /// border, padding, height and states holding the <c>&lt;input&gt;</c> at the top, the middle (inside a container query,
+    /// TEXT-245) or the bottom, as the template's
     /// <c>TextPresenter</c> sits in its border by its <c>VerticalContentAlignment</c>, the input keeping its text's classes.
     /// </summary>
     private static void Open(HtmlContext context, Control owner, TextBox field, ParentKind parent, Frame? frame, string open, string? classes, VerticalAlignment? placed)
@@ -72,10 +73,15 @@ internal static class TextInputWriters
         }
 
         var framed = FieldLooks.Classes(context, owner, parent, field, frame, null, framed: true);
-        context.Sheet.AddRule("tbw", ":where(.tbw){display:flex;flex-direction:column;justify-content:flex-start;cursor:text;line-height:normal}:where(.tbw)>input{flex:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:inherit}\n");
-        var end = placed == VerticalAlignment.Bottom ? Rule(context, "tbe", ".tbe{justify-content:flex-end}\n") : null;
+        context.Sheet.AddRule("tbw", ":where(.tbw){display:flex;flex-direction:column;cursor:text;line-height:normal}:where(.tbw)>input{flex:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:inherit}\n");
+        var place = placed switch
+        {
+            VerticalAlignment.Bottom => Rule(context, "tbe", ".tbe{justify-content:flex-end}\n"),
+            VerticalAlignment.Center => Rule(context, "tbc", ".tbc{justify-content:center}\n"),
+            _ => Rule(context, "tbs", ".tbs{justify-content:flex-start}\n"),
+        };
         context.Plan.Literal("<label");
-        context.Root(owner, CssValues.Join("tbw", CssValues.Join(end, framed.Classes)), framed.Style, attributes: false);
+        context.Root(owner, CssValues.Join("tbw", CssValues.Join(place, framed.Classes)), framed.Style, attributes: false);
         context.Plan.Literal(">" + open);
         Named(context, owner);
         var text = CssValues.Join(classes, FieldLooks.Text(context, field));
@@ -301,7 +307,8 @@ internal static class TextInputWriters
     }
 
     /// <summary>
-    /// The class that places a number box's line at the top or the bottom of its box (TEXT-243): the number input's text
+    /// The class that places a number box's line at the top, the middle (inside a container query, TEXT-245) or the bottom
+    /// of its box (TEXT-243): the number input's text
     /// field (<c>::-webkit-textfield-decoration-container</c>), which holds its text and its spin button, filled to the
     /// input's height and its text aligned there, so the spinner keeps the box's full height.
     /// </summary>
@@ -309,6 +316,7 @@ internal static class TextInputWriters
     {
         VerticalAlignment.Top => Rule(context, "nut", "input.nut::-webkit-textfield-decoration-container{height:100%;align-items:flex-start}\n"),
         VerticalAlignment.Bottom => Rule(context, "nub", "input.nub::-webkit-textfield-decoration-container{height:100%;align-items:flex-end}\n"),
+        VerticalAlignment.Center => Rule(context, "nuc", "input.nuc::-webkit-textfield-decoration-container{height:100%;align-items:center}\n"),
         _ => null,
     };
 

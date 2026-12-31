@@ -31,21 +31,35 @@ internal static class FieldPlacements
     /// Where a single-line field (<paramref name="field"/>, the owner's own or its template's text box) places its line,
     /// <c>Top</c> or <c>Bottom</c>, or nothing where Chromium's centred line is Avalonia's: by the height Avalonia lays the
     /// owner out at, which its height, its minimum or a parent that stretches it gives (TEXT-240); always when a size is
-    /// bound (TEXT-241) or another state of the queries around it is framed; never when the content alignment is bound,
-    /// which no class follows. A number box gives its own <paramref name="frame"/>, whose padding and border hold the line.
+    /// bound (TEXT-241). A bound content alignment is written once per value (<see cref="Variants.ValueVariants"/>), each
+    /// placed as that value says (TEXT-244). Inside a container query or a flagged panel the box is framed in every state,
+    /// <c>Center</c> included, so the states differ only in the class that places the line, which CSS varies (TEXT-245). A
+    /// number box gives its own <paramref name="frame"/>, whose padding and border hold the line.
     /// </summary>
     public static VerticalAlignment? Placed(HtmlContext context, Control owner, TextBox field, Frame? frame = null)
     {
-        var alignment = field.VerticalContentAlignment;
-        if (alignment == VerticalAlignment.Center || LocalBindings.IsBound(field, TextBox.VerticalContentAlignmentProperty) || LocalBindings.IsBound(owner, NumericUpDown.VerticalContentAlignmentProperty)
-            || (!double.IsNaN(field.LineHeight) && field.LineHeight > 0 ? field.LineHeight : LineSpacing.Line(field, field.FontSize)) is not { } text)
+        if ((!double.IsNaN(field.LineHeight) && field.LineHeight > 0 ? field.LineHeight : LineSpacing.Line(field, field.FontSize)) is not { } text)
         {
             return null;
         }
 
-        var placed = alignment == VerticalAlignment.Bottom ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-        if (Sizing.Any(property => LocalBindings.IsBound(owner, property))
-            || (frame is null && context.Flags.Framed && context.Flags.Outputs.Elsewhere(owner, static written => written.StartsWith("<label", StringComparison.Ordinal))))
+        var placed = field.VerticalContentAlignment switch
+        {
+            VerticalAlignment.Bottom => VerticalAlignment.Bottom,
+            VerticalAlignment.Center => VerticalAlignment.Center,
+            _ => VerticalAlignment.Top,
+        };
+        if (context.Flags.Framed)
+        {
+            return placed;
+        }
+
+        if (placed == VerticalAlignment.Center)
+        {
+            return null;
+        }
+
+        if (Sizing.Any(property => LocalBindings.IsBound(owner, property)))
         {
             return placed;
         }
@@ -64,9 +78,13 @@ internal static class FieldPlacements
         window.GetVisualDescendants().OfType<Control>().Any(static control => !control.IsArrangeValid && Candidate(control));
 
     private static bool Candidate(Control control) =>
-        control is TextBox { AcceptsReturn: false, TemplatedParent: null, VerticalContentAlignment: not VerticalAlignment.Center } or AutoCompleteBox or NumericUpDown { VerticalContentAlignment: not VerticalAlignment.Center }
+        control is TextBox { AcceptsReturn: false, TemplatedParent: null } or AutoCompleteBox or NumericUpDown
+        && (control is AutoCompleteBox || Alignment(control) is var alignment && (control.GetValue(alignment) != VerticalAlignment.Center || LocalBindings.IsBound(control, alignment)))
         && control.VerticalAlignment == VerticalAlignment.Stretch
         && control.GetVisualParent() is not (StackPanel { Orientation: Orientation.Vertical } or Canvas);
+
+    private static StyledProperty<VerticalAlignment> Alignment(Control control) =>
+        control is NumericUpDown ? NumericUpDown.VerticalContentAlignmentProperty : TextBox.VerticalContentAlignmentProperty;
 
     /// <summary>
     /// The height the box may draw its line in: the larger of its own height or minimum and the height Avalonia lays it out

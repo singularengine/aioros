@@ -15,6 +15,6 @@ internal static class PanelRooms
     public static string? Clamp(Control control, ParentKind parent) =>
         parent is ParentKind.Wrap or ParentKind.Relative && double.IsNaN(control.Width) && double.IsPositiveInfinity(control.MaxWidth)
         && !LocalBindings.IsBound(control, Layoutable.WidthProperty) && !LocalBindings.IsBound(control, Layoutable.MaxWidthProperty)
-            ? "stretch"
+            ? parent == ParentKind.Relative ? RelativePlacement.Room(control) : "stretch"
             : null;
 }

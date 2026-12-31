@@ -88,6 +88,27 @@ internal static class RelativePlacement
         return style.Append(Layer(panel, child)).ToString();
     }
 
+    /// <summary>
+    /// The largest width of a child, the room Avalonia's <c>RelativePanel</c> measures it with: the panel's width less the
+    /// offsets its left and right edges have before it is measured, from the panel's edges, an aligned edge or a sibling
+    /// it is right of (<c>RelativePanel.cs:300-386</c>), which the box's inset-modified containing block gives
+    /// (<c>stretch</c>). A sibling it is left of or centered with sets no offset before the measure (<c>:389-392</c>), so
+    /// such a child has the panel's whole width less its margins, and no limit where its left edge is placed as well.
+    /// </summary>
+    public static string? Room(Control child)
+    {
+        if (child.GetVisualParent() is not RelativePanel panel)
+        {
+            return "stretch";
+        }
+
+        var left = RelativePanel.GetAlignLeftWithPanel(child) || Target(panel, child, RelativePanel.AlignLeftWithProperty) is not null || Target(panel, child, RelativePanel.RightOfProperty) is not null;
+        var right = RelativePanel.GetAlignRightWithPanel(child) || Target(panel, child, RelativePanel.AlignRightWithProperty) is not null;
+        var leftOf = !right && Target(panel, child, RelativePanel.LeftOfProperty) is not null;
+        var centered = !left && !right && Target(panel, child, RelativePanel.AlignHorizontalCenterWithProperty) is not null;
+        return leftOf && left ? null : leftOf || centered ? BoxStyles.Slot(child) : "stretch";
+    }
+
     private static void Horizontal(RelativePanel panel, Control child, StringBuilder style)
     {
         var start = Edge(panel, child, RelativePanel.GetAlignLeftWithPanel(child), "left:0;", ("left", RelativePanel.AlignLeftWithProperty, "left"), ("left", RelativePanel.RightOfProperty, "right"));

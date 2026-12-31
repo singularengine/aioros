@@ -407,6 +407,18 @@ public sealed class LabPlacementTests(EngineFixture fixture)
             """, 500, 400, "Below");
     }
 
+    [Fact]
+    [Trait("AC", "LAYOUT-288")]
+    public async Task ARelativePanelsChildPlacedLeftOfASiblingMayReachPastThePanelsLeftEdgeAsync()
+    {
+        await SamePlacesAsync("""
+            <RelativePanel Width="300" Height="100" Margin="150,20" ClipToBounds="False" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <Border Name="Mid" Width="50" Height="50" Background="Blue" RelativePanel.AlignHorizontalCenterWithPanel="True" />
+              <Border Height="50" Background="Red" RelativePanel.LeftOf="Mid"><TextBlock Text="Left of the middle box" Padding="10,0" VerticalAlignment="Center" /></Border>
+            </RelativePanel>
+            """, 600, 300, "Left of the middle box");
+    }
+
     private const string Desk = """
         <DockPanel Classes="desk" Container.Name="desk" Container.Sizing="Width">
           <DockPanel.Styles>

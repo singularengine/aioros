@@ -1537,3 +1537,11 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a stretched relative panel with no length, holding a text and a text placed right of it, in a stack aligned left with a `MaxWidth` of 300 at 1600 px from a style, in a wrap panel aligned `Center` at 1600 px, and in a wrap panel aligned `Top` at 1600 px set locally
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each panel and its texts are where the desktop draws them: 300 px wide in the stack, as tall as the wrap panel when centered and as wide as it when aligned to the top.
+
+### LAYOUT-288: A relative panel's child placed left of a sibling may reach past the panel's left edge
+
+*Precedent: before it measures a child, Avalonia's `RelativePanel` gives its left edge an offset from `AlignLeftWithPanel`, `AlignLeftWith` or `RightOf`, and its right edge one from `AlignRightWithPanel` or `AlignRightWith`, but none from `LeftOf` or `AlignHorizontalCenterWith`, which it places only after the measure (Avalonia 12.2.1 `src/Avalonia.Controls/RelativePanel.cs:300-386`, `:389-392`); so a child left of a sibling is measured with the panel's whole width and, wider than the room left of that sibling, reaches past the panel's left edge. The box's inset-modified containing block ends at the anchor, so `max-width:stretch` (LAYOUT-284) would hold it to that room; such a child is held to the panel's width less its margins instead. Found by the compatibility bench's ControlCatalog `RelativePanel` page, whose "Rect15 (LeftOf Rect2, AlignTopWith Rect9)" reaches past the panel.*
+
+- **Given** a relative panel 300 px wide holding a 50 px box centered in it and, left of that box, a border whose text with its padding is 180 px long
+- **When** the page is laid out in Chromium beside Avalonia's render
+- **Then** the text stands where the desktop puts it, starting left of the panel's left edge, within 2 px.

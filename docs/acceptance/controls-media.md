@@ -2,7 +2,7 @@
 
 Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamily.cs`).
 
-100 criteria. Each has an identifier and exactly one test.
+101 criteria. Each has an identifier and exactly one test.
 
 ### MEDIA-01: Canvases are SVG
 
@@ -795,4 +795,12 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a viewbox around a long text in a stack aligned left at 1600 px whose lengths of 150 by 40, minimums of 260 by 70, maximums of 90 by 24 and margin of 10 and 4 are bound, a viewbox in a dock at 1600 px around a long text, under a container query, and a viewbox in a fixed border at 1600 px aligned to the top by a container query
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each viewbox and its text hold the desktop's boxes, with the text scaled into the length or limit the model or the query's state gives.
+
+### MEDIA-290: A fitted viewbox docked to a side takes its scaled child's length along that side
+
+*Precedent: `DockPanel.MeasureOverride` measures a child docked to the top or bottom with the height its earlier children leave, and `ArrangeOverride` arranges it at its desired height (Avalonia 12.2.1 `src/Avalonia.Controls/DockPanel.cs`), so a viewbox scaled down only keeps its child's height there. The web's dock track on that side is sized by its content, and a fitted viewbox's child is drawn out of flow, so the fit module read a height of nothing and scaled the child to nothing (found in the lab's Chisel, whose plot under a container query vanished once fitted), and a static viewbox docked to the right, `auto` within a percentage maximum of its auto track, which is cyclic, left that track empty. The viewbox now takes its scaled child's length along the docked axis (CSS Sizing 3 §5.2.1, cyclic percentages).*
+
+- **Given** a dock panel at 800 by 500 px that is a container, with a title docked at the top, a viewbox scaled down only docked at the bottom, aligned left, around a 420 by 90 canvas with a text the model binds (so it is fitted), a viewbox scaled down only docked at the right, aligned to the top, around a 120 by 200 canvas with a fixed text, and a text filling the rest
+- **When** the page is laid out in Chromium with the fit module and beside Avalonia's render
+- **Then** the four texts are where the desktop draws them, within 2 px: both canvases keep their own size.
 

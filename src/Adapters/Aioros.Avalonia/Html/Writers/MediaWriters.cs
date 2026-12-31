@@ -211,8 +211,8 @@ internal static class MediaWriters
     private static void WriteFitted(HtmlContext context, Viewbox viewbox, Control child, ParentKind parent)
     {
         var style = context.Box(viewbox, parent);
-        var across = Room(viewbox.Width, MeasureRoom.Unbounded(viewbox, horizontal: true), viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && StretchesAcross(parent));
-        var down = Room(viewbox.Height, MeasureRoom.Unbounded(viewbox, horizontal: false), viewbox.VerticalAlignment == VerticalAlignment.Stretch && StretchesDown(parent));
+        var across = Room(viewbox.Width, MeasureRoom.Unbounded(viewbox, horizontal: true) || ViewboxSizes.Docked(viewbox, horizontal: true), viewbox.HorizontalAlignment == HorizontalAlignment.Stretch && StretchesAcross(parent));
+        var down = Room(viewbox.Height, MeasureRoom.Unbounded(viewbox, horizontal: false) || ViewboxSizes.Docked(viewbox, horizontal: false), viewbox.VerticalAlignment == VerticalAlignment.Stretch && StretchesDown(parent));
         var main = parent switch
         {
             ParentKind.Column or ParentKind.Single => down,

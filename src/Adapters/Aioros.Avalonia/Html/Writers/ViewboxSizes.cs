@@ -53,6 +53,18 @@ internal static class ViewboxSizes
     }
 
     /// <summary>
+    /// Whether a dock panel docks the viewbox along the axis: <c>DockPanel</c> measures it there with the room its earlier
+    /// children leave and arranges it at its desired length, while the web's track on that side is sized by its content,
+    /// which gives no room to read (a percentage of an auto track is cyclic), so the viewbox takes its scaled child's
+    /// length there.
+    /// </summary>
+    public static bool Docked(Viewbox viewbox, bool horizontal) =>
+        viewbox.Parent is DockPanel dock
+        && !(dock.LastChildFill && ReferenceEquals(dock.Children.LastOrDefault(), viewbox))
+        && DockPanel.GetDock(viewbox) is var side
+        && (horizontal ? side is Dock.Left or Dock.Right : side is Dock.Top or Dock.Bottom);
+
+    /// <summary>
     /// The place of a stretched viewbox in its slot: <c>Layoutable.ArrangeCore</c> centers the scaled child's size it
     /// arranges at, so a stretched axis is centered rather than filled (a column's main axis keeps the box's own height,
     /// its desired size made up by margins), except in another viewbox, which arranges its child at its desired size.
@@ -229,7 +241,7 @@ internal static class ViewboxSizes
                 return new(Math.Max(min, Math.Min(own, max)), null);
             }
 
-            if (MeasureRoom.Unbounded(viewbox, horizontal))
+            if (MeasureRoom.Unbounded(viewbox, horizontal) || Docked(viewbox, horizontal))
             {
                 return new(double.IsFinite(max) ? Math.Max(min, max) : double.PositiveInfinity, null);
             }

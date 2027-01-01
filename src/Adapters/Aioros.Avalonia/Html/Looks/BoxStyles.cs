@@ -215,7 +215,8 @@ internal static class BoxStyles
     /// The control's largest width: its <c>MaxWidth</c>, and for a control aligned across its slot without a width of its
     /// own, never more than that slot, as Avalonia's <c>ArrangeCore</c> arranges it at the smaller of its slot and its
     /// desired size, where CSS would grow it to its widest child; the content of a scroll viewer, arranged at its extent,
-    /// keeps its own. A bound margin, written inline, is not taken from the slot, so the class stays the same for every model.
+    /// keeps its own, and so does a control measured with unbounded room, whose slot is as wide as it desires (LAYOUT-294).
+    /// A bound margin, written inline, is not taken from the slot, so the class stays the same for every model.
     /// </summary>
     private static string? Bounded(Control control, ParentKind parent)
     {
@@ -227,7 +228,7 @@ internal static class BoxStyles
         }
 
         var slot = Slot(control);
-        return max is null ? slot : $"min({max},{slot})";
+        return Writers.MeasureRoom.Unbounded(control, horizontal: true) ? max : max is null ? slot : $"min({max},{slot})";
     }
 
     /// <summary>

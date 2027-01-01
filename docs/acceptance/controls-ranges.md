@@ -490,3 +490,13 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Given** a grid's 160 px column holding a progress bar with `MinWidth="100"` and `Margin="10,0"`
 - **When** the page is written and laid out in Chromium
 - **Then** the bar starts 10 px into the cell and is 140 px wide.
+
+## Conformance, ranges
+
+### RANGES-184: A slider's track is where Avalonia arranges its template in the slider's box
+
+*Precedent: Fluent's horizontal `Slider` template is a grid whose middle row holds the track, with a `MinHeight` of its own (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/Slider.xaml`), and `Layoutable.ArrangeCore` arranges a control larger than its slot from the slot's start (`src/Avalonia.Base/Layout/Layoutable.cs`), so a slider held below its template by a `MaxHeight` of 24 draws its track and thumb lower than its box's middle, and one taller than its template places them where its rows put them. Chromium centers a range input's track in the input's height. The writer now reads the track's middle as Avalonia arranges the slider and moves the track and the thumb by what it differs from the input's middle (`translate` on the track and thumb pseudo-elements). Found by the conformance matrix, whose gate compared a slider's colors once LAYOUT-291 gave it the desktop's width.*
+
+- **Given** a slider 40 px high with a `MaxWidth` of 90 and a `MaxHeight` of 24 centered in a vertical stack at 390 px, the same aligned right in a scroll viewer from a style, and a centered slider with a `MinHeight` of 70 in a grid cell at 1600 px, each from the matrix's cases
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each slider's box and the colors at its left, top and middle are the desktop's: the page's background where the desktop draws no track or thumb, the track's fill where it does.

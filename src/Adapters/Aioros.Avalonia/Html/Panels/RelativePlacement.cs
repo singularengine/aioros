@@ -4,6 +4,8 @@ using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 
@@ -111,6 +113,12 @@ internal static class RelativePlacement
 
     private static void Horizontal(RelativePanel panel, Control child, StringBuilder style)
     {
+        if (Gains(panel, vertical: false))
+        {
+            style.Append(Placed(panel, child, vertical: false));
+            return;
+        }
+
         var start = Edge(panel, child, RelativePanel.GetAlignLeftWithPanel(child), "left:0;", ("left", RelativePanel.AlignLeftWithProperty, "left"), ("left", RelativePanel.RightOfProperty, "right"));
         var end = Edge(panel, child, RelativePanel.GetAlignRightWithPanel(child), "right:0;", ("right", RelativePanel.AlignRightWithProperty, "right"), ("right", RelativePanel.LeftOfProperty, "left"));
         var center = RelativePanel.GetAlignHorizontalCenterWithPanel(child);
@@ -132,6 +140,12 @@ internal static class RelativePlacement
 
     private static void Vertical(RelativePanel panel, Control child, StringBuilder style)
     {
+        if (Gains(panel, vertical: true))
+        {
+            style.Append(Placed(panel, child, vertical: true));
+            return;
+        }
+
         var start = Edge(panel, child, RelativePanel.GetAlignTopWithPanel(child), "top:0;", ("top", RelativePanel.AlignTopWithProperty, "top"), ("top", RelativePanel.BelowProperty, "bottom"));
         var end = Edge(panel, child, RelativePanel.GetAlignBottomWithPanel(child), "bottom:0;", ("bottom", RelativePanel.AlignBottomWithProperty, "bottom"), ("bottom", RelativePanel.AboveProperty, "top"));
         var center = RelativePanel.GetAlignVerticalCenterWithPanel(child);
@@ -149,6 +163,74 @@ internal static class RelativePlacement
         {
             style.Append("top:0;");
         }
+    }
+
+    /// <summary>
+    /// A child's place on an axis where the panel can be laid out larger than its children's bounds: Avalonia's
+    /// <c>RelativePanel</c> arranges each child in the rectangle from the near offset to the far offset it found when it
+    /// measured the children within their bounds (<c>RelativePanel.cs:123</c>), so the rectangle grows by the room the panel
+    /// gains past its measure and the child is aligned in it, a stretched child filling it and one with a length of its own
+    /// centered, where anchored boxes keep their size and follow their siblings' grown edges (LAYOUT-293). The offsets are
+    /// read by arranging the panel at its desired size, where each rectangle is the child's margin box.
+    /// </summary>
+    private static string Placed(RelativePanel panel, Control child, bool vertical)
+    {
+        var (property, own, limit, alignment) = vertical
+            ? ("align-self", child.Height, child.MaxHeight, (int)child.VerticalAlignment)
+            : ("justify-self", child.Width, child.MaxWidth, (int)child.HorizontalAlignment);
+        var align = alignment switch
+        {
+            0 when double.IsNaN(own) && double.IsInfinity(limit) => string.Empty,
+            0 or 2 => $"{property}:center;",
+            1 => $"{property}:start;",
+            _ => $"{property}:end;",
+        };
+        return Offset(panel, child, vertical, near: true) + Offset(panel, child, vertical, near: false) + align;
+    }
+
+    /// <summary>
+    /// Whether the panel can be laid out larger than it measures its children on an axis: where it has no length of its
+    /// own and a minimum, or where it stretches across a scroll viewer that measures it with unbounded room and arranges it
+    /// at least as large as its viewport (<c>ScrollContentPresenter.ArrangeOverride</c>).
+    /// </summary>
+    private static bool Gains(RelativePanel panel, bool vertical)
+    {
+        var (length, minimum, stretched, property) = vertical
+            ? (panel.Height, panel.MinHeight, panel.VerticalAlignment == VerticalAlignment.Stretch, Layoutable.HeightProperty)
+            : (panel.Width, panel.MinWidth, panel.HorizontalAlignment == HorizontalAlignment.Stretch, Layoutable.WidthProperty);
+        var scrolled = panel.GetVisualParent() is ScrollContentPresenter presenter && (vertical ? presenter.CanVerticallyScroll : presenter.CanHorizontallyScroll);
+        return double.IsNaN(length) && !LocalBindings.IsBound(panel, property)
+            && ((minimum > 0 && (!stretched || Writers.MeasureRoom.Unbounded(panel, !vertical))) || (stretched && scrolled))
+            && Steady(panel);
+    }
+
+    private static readonly AvaloniaProperty[] Sizing =
+    [
+        Layoutable.WidthProperty, Layoutable.HeightProperty, Layoutable.MinWidthProperty, Layoutable.MinHeightProperty, Layoutable.MaxWidthProperty,
+        Layoutable.MaxHeightProperty, Layoutable.MarginProperty, TextBlock.TextProperty, ContentControl.ContentProperty, TextBlock.FontSizeProperty,
+        Decorator.PaddingProperty, TemplatedControl.PaddingProperty, Visual.IsVisibleProperty,
+    ];
+
+    /// <summary>
+    /// Whether the offsets are the page's own: no length or text of a control inside the panel follows the model, as the
+    /// offsets come from the children's measure alone; the panel's own lengths only decide the room it gains.
+    /// </summary>
+    private static bool Steady(RelativePanel panel) =>
+        !panel.GetVisualDescendants().OfType<AvaloniaObject>().Any(element => Array.Exists(Sizing, property => LocalBindings.Follows(element, property)));
+
+    /// <summary>A child's offset from the panel's near or far edge on an axis, read by arranging the panel at its desired size.</summary>
+    private static string Offset(RelativePanel panel, Control child, bool vertical, bool near)
+    {
+        var size = new Size(Math.Max(0, panel.DesiredSize.Width - panel.Margin.Left - panel.Margin.Right), Math.Max(0, panel.DesiredSize.Height - panel.Margin.Top - panel.Margin.Bottom));
+        panel.Arrange(new Rect(size));
+        var (side, offset) = (vertical, near) switch
+        {
+            (true, true) => ("top", child.Bounds.Top - child.Margin.Top),
+            (true, false) => ("bottom", size.Height - child.Bounds.Bottom - child.Margin.Bottom),
+            (false, true) => ("left", child.Bounds.Left - child.Margin.Left),
+            _ => ("right", size.Width - child.Bounds.Right - child.Margin.Right),
+        };
+        return string.Create(CultureInfo.InvariantCulture, $"{side}:{CssValues.Px(Math.Max(0, offset))};");
     }
 
     private static string Edge(RelativePanel panel, Control child, bool withPanel, string panelEdge, params (string Inset, AvaloniaProperty Property, string Side)[] siblings)

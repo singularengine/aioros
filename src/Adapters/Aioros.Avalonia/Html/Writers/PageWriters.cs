@@ -184,7 +184,8 @@ internal static class PageWriters
     /// (<c>data-aioros-transition</c>), which the browser plays when an answer changes the content, as Avalonia plays it when
     /// <c>Content</c> changes; the content it opens with enters with no transition, as Avalonia's first content does. The
     /// content is the one its visible presenter shows, a bound content written in that value's scope like a content
-    /// control's.
+    /// control's. Content that is not a control is text in the control's font, as the text block Avalonia's presenter
+    /// builds for it inherits the control's <c>FontSize</c> and <c>FontWeight</c> (MEDIA-291).
     /// </summary>
     public static void WriteTransitioning(HtmlContext context, TransitioningContentControl control, ParentKind parent)
     {
@@ -192,6 +193,11 @@ internal static class PageWriters
         var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
         style.Append(control.Padding != default ? $"padding:{BoxStyles.Edges(control.Padding)};" : string.Empty);
         style.Append(transition is null ? string.Empty : "position:relative;");
+        if (control.Content is not Control)
+        {
+            BoxStyles.Font(style, control.FontSize, control.FontWeight, null);
+        }
+
         context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
         ThemeLooks.ExpandTemplates(control);
         var shown = control.GetVisualDescendants().OfType<ContentPresenter>()

@@ -667,7 +667,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         static string[] Colors(SkiaSharp.SKBitmap bitmap) => [Color(bitmap, 20, 20), Color(bitmap, 125, 65), Color(bitmap, 140, 80), Color(bitmap, 155, 95), Color(bitmap, 80, 20)];
 
         Assert.Equal([("200", "100"), ("120", "60"), ("40", "20")], placed.Select(match => (match.Groups[2].Value, match.Groups[3].Value)));
-        Assert.Matches($$"""\.{{placed[0].Groups[1].Value}}\{transition:left 260ms cubic-bezier\(\.33,1,\.68,1\) 0ms,top 260ms cubic-bezier\(\.33,1,\.68,1\) 0ms;position:absolute;\}""", page.Css);
+        Assert.Matches($$"""\.{{placed[0].Groups[1].Value}}\{transition:left 260ms cubic-bezier\(\.33,1,\.68,1\) 0ms,top 260ms cubic-bezier\(\.33,1,\.68,1\) 0ms;position:absolute;width:max-content;\}""", page.Css);
         Assert.Contains("position:relative;", page.Css, StringComparison.Ordinal);
         Assert.Contains("\"k\":{\"k\":\"path\",\"p\":\"Id\"", Aioros.Runtime.Rendering.PlansFile.Write([new Aioros.Runtime.Rendering.PlannedPage("/", "light", page)]).Json, StringComparison.Ordinal);
         Assert.Equal("left", glides);

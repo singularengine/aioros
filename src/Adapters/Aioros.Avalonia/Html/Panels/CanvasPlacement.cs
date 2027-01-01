@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Panels;
@@ -15,8 +16,11 @@ namespace Aioros.Avalonia.Html.Panels;
 /// <c>Canvas.Top</c>, else <c>Canvas.Bottom</c>, its <c>DoubleTransition</c>s on those properties easing it as CSS
 /// transitions (<see cref="MotionStyles"/>). A side bound to the model, by the child or by its container's style
 /// (<c>&lt;Setter Property="Canvas.Left" Value="{Binding X}"/&gt;</c>), is written in the child's inline style, so the
-/// plan writes each model's place. A canvas of shapes alone, whose places are the page's, is a drawing instead
-/// (<see cref="Writers.CanvasWriters"/>).
+/// plan writes each model's place. A child without a width of its own is as wide as its content on one line
+/// (<c>width:max-content</c>), as <c>Canvas.MeasureOverride</c> measures every child with infinite room and
+/// <c>Canvas.ArrangeChild</c> arranges it at its desired size (Avalonia 12.2.1 <c>src/Avalonia.Controls/Canvas.cs:147-157</c>),
+/// where CSS would hold a positioned box to its containing block's width (CSS 2.1 10.3.7, LAYOUT-290). A canvas of
+/// shapes alone, whose places are the page's, is a drawing instead (<see cref="Writers.CanvasWriters"/>).
 /// </summary>
 internal static class CanvasPlacement
 {
@@ -37,7 +41,8 @@ internal static class CanvasPlacement
     public static string Of(Control control) =>
         "position:absolute;"
         + Side(control, Side(control, Canvas.LeftProperty, Canvas.RightProperty))
-        + Side(control, Side(control, Canvas.TopProperty, Canvas.BottomProperty));
+        + Side(control, Side(control, Canvas.TopProperty, Canvas.BottomProperty))
+        + (double.IsNaN(control.Width) && !Bound(control, Layoutable.WidthProperty) ? "width:max-content;" : string.Empty);
 
     /// <summary>The sides of the control's place bound to the model, by itself or by its container's style, written in its inline style.</summary>
     public static IEnumerable<InlineSlot> Slots(Control control) =>

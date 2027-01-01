@@ -100,7 +100,6 @@ internal static class RangeWriters
         var progress = ProgressClass(context.Sheet, bar);
         if (!bar.ShowProgressText)
         {
-            style.Append(Inset(bar));
             WriteProgressElement(context, bar, progress, style);
             return;
         }
@@ -208,21 +207,6 @@ internal static class RangeWriters
         context.Plan.Literal("</div>");
     }
 
-    /// <summary>
-    /// The length a stretched native bar keeps inside its margins: its look fills its parent (<c>width:100%</c>), which a
-    /// replaced element's margins are added to, so a bar with margins in a grid cell would pass the cell's edge, where
-    /// Avalonia arranges it in the cell less its margins (<c>Layoutable.ArrangeCore</c>); nothing for a bar without them, or
-    /// whose margin is bound, which the plan writes in the element's own style for each render.
-    /// </summary>
-    private static string Inset(ProgressBar bar)
-    {
-        var vertical = bar.Orientation == Orientation.Vertical;
-        var (stretched, length, margins) = vertical
-            ? (bar.VerticalAlignment == VerticalAlignment.Stretch, bar.Height, bar.Margin.Top + bar.Margin.Bottom)
-            : (bar.HorizontalAlignment == HorizontalAlignment.Stretch, bar.Width, bar.Margin.Left + bar.Margin.Right);
-        return stretched && double.IsNaN(length) && margins != 0 && !LocalBindings.IsBound(bar, Layoutable.MarginProperty) ? $"{(vertical ? "height" : "width")}:calc(100% - {CssValues.Px(margins)});" : string.Empty;
-    }
-
     private static Format ProgressText(ProgressBar bar) =>
         Slots.FormatOf("progress-text", null, bar.Minimum.ToString("R", CultureInfo.InvariantCulture), bar.Maximum.ToString("R", CultureInfo.InvariantCulture), bar.ProgressTextFormat ?? "{1:0}%");
 
@@ -230,7 +214,9 @@ internal static class RangeWriters
     /// The class of a native progress bar's look, its size Fluent's <c>MinHeight</c> (and <c>MinWidth</c> when vertical)
     /// under <c>:where()</c>, so the bar's own box class, which holds a <c>Height</c> its style sets (Parcel's 8 px trip
     /// bar), wins whichever of the two rules the page's sheet holds first, as Avalonia's <c>Height</c> wins over
-    /// <c>MinHeight</c>.
+    /// <c>MinHeight</c>. A horizontal bar's width is <c>auto</c> with no intrinsic width of its own, so its <c>MinWidth</c>
+    /// sizes it where its parent sizes it by its content and a slot that stretches it fills it less its margins
+    /// (<see cref="IntrinsicWidths"/>, RANGES-183, LAYOUT-291).
     /// </summary>
     private static string ProgressClass(StyleSheet sheet, ProgressBar bar)
     {
@@ -245,7 +231,7 @@ internal static class RangeWriters
         var css = new StringBuilder("{appearance:none;-webkit-appearance:none;display:block;border:0;overflow:hidden;");
         css.Append(vertical
             ? $"writing-mode:vertical-lr;direction:rtl;width:{CssValues.Px(bar.MinWidth)};height:100%;min-height:{CssValues.Px(bar.MinHeight)};"
-            : $"width:100%;height:{CssValues.Px(bar.MinHeight)};");
+            : $"width:auto;{IntrinsicWidths.Of(0)}height:{CssValues.Px(bar.MinHeight)};");
         css.Append(CultureInfo.InvariantCulture, $"border-radius:{radius};background:{track};color:{value}}}");
         css.Append(CultureInfo.InvariantCulture, $"$::-webkit-progress-bar{{background:transparent}}$::-webkit-progress-value{{background:{fill};border-radius:{radius}}}");
         css.Append(CultureInfo.InvariantCulture, $"$::-moz-progress-bar{{background:{fill};border-radius:{radius}}}");

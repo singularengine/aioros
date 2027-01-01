@@ -66,6 +66,7 @@ internal sealed class ContainerWriter(HtmlContext context)
         context.Attributes(control);
         Plan.Literal(SharedSizes.Attributes(control));
         Plan.Literal(WrappedTexts.Items(context, control, control as Panel));
+        Plan.Literal(DockAreas.Shares(control));
         Plan.Literal(Roving(control));
         RangeGroups.Attributes(context, control);
         DragWriters.Open(context, control, IsItemsPanel(control, out var owner) ? owner : null);

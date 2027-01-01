@@ -120,7 +120,7 @@ internal static class TextInputWriters
             return;
         }
 
-        var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding);
+        var spin = SpinClass(context, number.ShowButtonSpinner, number.Padding, Spinners(number));
         Open(context, number, field, parent, frame, "<input type=\"number\"", CssValues.Join(CssValues.Join(spin, Sized(context, number)), NumberPlace(context, FieldPlacements.Placed(context, number, field, frame))), null);
         Limit(context, number, ("min", NumericUpDown.MinimumProperty), decimal.MinValue);
         Limit(context, number, ("max", NumericUpDown.MaximumProperty), decimal.MaxValue);
@@ -130,6 +130,19 @@ internal static class TextInputWriters
         context.Plan.Literal(" value=\"");
         TextWriters.WriteValue(context, number, NumericUpDown.ValueProperty, NumberTexts.Format(number));
         context.Plan.Literal("\">");
+    }
+
+    /// <summary>The width of a number box's spinner panel as Avalonia measures it (<c>PART_SpinnerPanel</c>), or 24 px where its template has none, never more than the room its own width or maximum leaves past its padding and border, which Avalonia squeezes its text into.</summary>
+    private static double Spinners(NumericUpDown number)
+    {
+        if (number.GetVisualDescendants().OfType<StackPanel>().FirstOrDefault(panel => panel.Name == "PART_SpinnerPanel") is not { } panel)
+        {
+            return 24;
+        }
+
+        panel.Measure(Size.Infinity);
+        var most = Math.Min(double.IsNaN(number.Width) ? double.PositiveInfinity : number.Width, number.MaxWidth);
+        return Math.Min(panel.DesiredSize.Width, Math.Max(0, most - number.Padding.Left - number.Padding.Right - number.BorderThickness.Left - number.BorderThickness.Right));
     }
 
     /// <summary>
@@ -160,7 +173,7 @@ internal static class TextInputWriters
         var items = (box.ItemsSource ?? Array.Empty<object>()).Cast<object?>().Select(PlanValues.Format).ToList();
         var list = "dl" + CssValues.Hash(path ?? string.Join('\n', items));
         var placed = FieldPlacements.Placed(context, box, field);
-        Open(context, box, field, parent, null, "<input type=\"text\"", null, placed);
+        Open(context, box, field, parent, null, "<input type=\"text\"", Sized(context, box), placed);
         context.Plan.Literal($" list=\"{list}\" data-aioros-suggest=\"{box.MinimumPrefixLength.ToString(CultureInfo.InvariantCulture)} {Suggested(box.FilterMode)}\"");
         context.Plan.Literal(ChangedFields.Delayed(box, AutoCompleteBox.TextProperty));
         Flags(context, box, box.PlaceholderText, box.MaxLength, null);
@@ -287,7 +300,8 @@ internal static class TextInputWriters
 
     /// <summary>
     /// The class that sizes a field without a width of its own to its text or its placeholder, as Avalonia measures a text
-    /// box, a masked one and a number box's text (TEXT-107), rather than at the browser's twenty characters; its width is
+    /// box, a masked one, a number box's text (TEXT-107) and an auto complete box's text box (TEXT-246), rather than at the
+    /// browser's twenty characters; its width is
     /// <c>auto</c>, which <c>field-sizing</c> needs and the page's base style's <c>stretch</c> is not, so a field that is not
     /// stretched is as wide as its text and a stretched one still fills its slot (TEXT-237), a width the box's class sets winning.
     /// A field a container query gives a width of its own in another state only keeps the class in every state (LAYOUT-259).
@@ -320,13 +334,19 @@ internal static class TextInputWriters
         _ => null,
     };
 
-    private static string SpinClass(HtmlContext context, bool show, Thickness padding)
+    /// <summary>
+    /// The class of a number input's spin button: shown, it is as wide as the template's spinner panel, Fluent's two
+    /// <c>RepeatButton</c>s of <c>MinWidth="34"</c> side by side (<c>ButtonSpinner.xaml:95-127</c>), placed over the input's
+    /// right padding, which keeps its room over the padding a state's class writes, so the input is as wide as Avalonia
+    /// measures the box with its text and its spinner (TEXT-247); CSS's <c>field-sizing:content</c> counts the padding but
+    /// not a spin button in the flow.
+    /// </summary>
+    private static string SpinClass(HtmlContext context, bool show, Thickness padding, double spinners)
     {
         if (show)
         {
-            var margin = $"-{CssValues.Px(padding.Top)} -{CssValues.Px(padding.Right)} -{CssValues.Px(padding.Bottom)} {CssValues.Px(padding.Right)}";
-            var spin = "spn" + CssValues.Hash(margin);
-            context.Sheet.AddRule(spin, $".{spin}::-webkit-inner-spin-button{{opacity:1;align-self:stretch;margin:{margin};width:24px;cursor:pointer}}\n");
+            var spin = "spn" + CssValues.Hash(CssValues.Px(padding.Right) + "|" + CssValues.Px(spinners));
+            context.Sheet.AddRule(spin, $":where(.{spin}){{position:relative}}input.{spin}.{spin}{{padding-right:{CssValues.Px(padding.Right + spinners)}}}.{spin}::-webkit-inner-spin-button{{opacity:1;position:absolute;top:0;right:0;bottom:0;height:auto;margin:0;width:{CssValues.Px(spinners)};cursor:pointer}}\n");
             return spin;
         }
 

@@ -39,6 +39,7 @@ internal static class DataGridWriters
         style.Append("overflow:auto;outline:none;");
         using var realized = Realized(grid, window);
         var columns = grid.Columns.Where(column => column.IsVisible).OrderBy(column => column.DisplayIndex).ToList();
+        style.Append(Intrinsic(grid, columns));
         var rows = Rows(grid, window);
         var headers = DataGridHeaders.Realized(grid, columns);
         var sorts = columns.Select(column => DataGridHeaders.Sort(grid, column, rows)).ToList();
@@ -57,6 +58,17 @@ internal static class DataGridWriters
         WriteRows(context, grid, rows, new Cells(columns, sorts, realized.Mode), count, window);
         context.Plan.Literal("</div>");
     }
+
+    /// <summary>
+    /// The grid's width where its parent sizes it by its content: its columns' widths, its row headers' and its border's,
+    /// as <c>DataGrid.MeasureOverride</c> desires them with unbounded room, where a table a percentage wide would be a
+    /// million pixels wide in a row (<see cref="IntrinsicWidths"/>); nothing for a grid with a width of its own, or with a
+    /// column that is not of a fixed width, whose width comes from the rows the model gives and is no part of the page's plan.
+    /// </summary>
+    private static string Intrinsic(DataGrid grid, List<DataGridColumn> columns) =>
+        !double.IsNaN(grid.Width) || LocalBindings.IsBound(grid, Layoutable.WidthProperty) || !columns.TrueForAll(column => column.Width.IsAbsolute)
+            ? string.Empty
+            : IntrinsicWidths.Of(columns.Sum(column => column.Width.Value) + (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Row) && double.IsFinite(grid.RowHeaderWidth) ? grid.RowHeaderWidth : 0) + grid.BorderThickness.Left + grid.BorderThickness.Right);
 
     /// <summary>The items the grid shows, in its view's order: its collection view's, or its list's.</summary>
     public static IList Items(DataGrid grid) => grid.ItemsSource switch

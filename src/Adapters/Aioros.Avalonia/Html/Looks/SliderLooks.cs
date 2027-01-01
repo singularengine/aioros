@@ -17,14 +17,17 @@ namespace Aioros.Avalonia.Html.Looks;
 /// the thumb with the theme's size, fill, border, radius and box shadow, overflowing the input as Avalonia's does; the
 /// fills and the thumb's look in each combination of pointed at, pressed and focused from the keyboard, read with the
 /// slider in those states (its thumb pointed at and pressed with it, and the slider really focused, so a thumb theme
-/// that follows <c>IsKeyboardFocusWithin</c> shows its ring).
+/// that follows <c>IsKeyboardFocusWithin</c> shows its ring). A horizontal one is as wide as its thumb where its parent
+/// sizes it by its content, as Avalonia's <c>Track</c> desires only its thumb, and fills a slot that stretches it
+/// (<see cref="IntrinsicWidths"/>, LAYOUT-291).
 /// </summary>
 internal static class SliderLooks
 {
     public static string Class(StyleSheet sheet, Slider slider, bool vertical)
     {
         ThemeLooks.ExpandTemplates(slider);
-        var thumb = RangeParts.Part<Track>(slider, "PART_Track")?.Thumb;
+        var track = RangeParts.Part<Track>(slider, "PART_Track");
+        var thumb = track?.Thumb;
         var decrease = RangeParts.Part<RepeatButton>(slider, "PART_DecreaseButton");
         var increase = RangeParts.Part<RepeatButton>(slider, "PART_IncreaseButton");
         StateLooks.LayOut(slider);
@@ -38,7 +41,7 @@ internal static class SliderLooks
         var rest = look.Rest;
         var range = Math.Max(slider.Maximum - slider.Minimum, double.Epsilon);
         var css = new StringBuilder("{appearance:none;-webkit-appearance:none;cursor:pointer;border:0;margin:0;padding:0;");
-        css.Append(vertical ? $"writing-mode:vertical-lr;direction:rtl;width:{CssValues.Px(across)};" : $"height:{CssValues.Px(across)};");
+        css.Append(vertical ? $"writing-mode:vertical-lr;direction:rtl;width:{CssValues.Px(across)};" : $"height:{CssValues.Px(across)};{IntrinsicWidths.Of(width)}");
         css.Append(SliderTicks(slider, vertical, length));
         css.Append(CultureInfo.InvariantCulture, $"--p:calc((var(--v,{CssValues.Num(slider.Minimum)}) - {CssValues.Num(slider.Minimum)}) / {CssValues.Num(range)} * (100% - {CssValues.Px(length)}) + {CssValues.Px(length / 2)});");
         css.Append(string.Concat(rest.Select(entry => $"{entry.Key}:{entry.Value};")));
@@ -47,10 +50,10 @@ internal static class SliderLooks
         var bandSize = vertical ? $"width:{CssValues.Px(band)};" : $"height:{CssValues.Px(band)};";
         var thumbCss = $"box-sizing:border-box;width:{CssValues.Px(width)};height:{CssValues.Px(height)};border-radius:{CssValues.Px(thumb?.CornerRadius.TopLeft is > 0 ? thumb.CornerRadius.TopLeft : ThumbRadius(thumb, Math.Min(width, height)))};background:var(--tb);border:var(--tw) solid var(--tc);box-shadow:var(--ts)";
         var drawn = Drawn(decrease, vertical);
-        css.Append(Bands(vertical, bandSize, radius, Inset(decrease, vertical, atEnd: false), Inset(increase, vertical, atEnd: true), band, width, height, thumbCss, drawn));
+        css.Append(Bands(vertical, bandSize, radius, Inset(decrease, vertical, atEnd: false), Inset(increase, vertical, atEnd: true), band, width, height, thumbCss, drawn, Shift(slider, track, vertical, across)));
         css.Append(string.Concat(look.Rules.Select(rule => $"${rule.Selector}{{{string.Concat(rule.Rule.Select(entry => $"{entry.Key}:{entry.Value};"))}}}")));
         var name = "rg" + CssValues.Hash(css.ToString());
-        sheet.AddRule(name, "." + name + css.ToString().Replace("$", "." + name, StringComparison.Ordinal) + "\n");
+        sheet.AddRule(name, "." + name + css.ToString().Replace("$", "." + name, StringComparison.Ordinal) + (vertical ? string.Empty : $"input:where(.{name}){{width:auto}}") + "\n");
         return name;
     }
 
@@ -123,7 +126,23 @@ internal static class SliderLooks
             ? vertical ? $"{gradient} 0 100%/100% var(--p) no-repeat," : $"{gradient} 0 0/var(--p) 100% no-repeat,"
             : null;
 
-    private static string Bands(bool vertical, string bandSize, double radius, double start, double end, double band, double width, double height, string thumbCss, string? drawn)
+    /// <summary>
+    /// How far the track's middle is from the input's, as Avalonia arranges its template in the slider's box: a template
+    /// taller than a <c>MaxHeight</c> overflows it from its top (<c>Layoutable.ArrangeCore</c> aligns a control larger than
+    /// its slot at its start), where Chromium centers the track in the input; empty where they agree.
+    /// </summary>
+    private static string Shift(Slider slider, Track? track, bool vertical, double across)
+    {
+        if (track?.TranslatePoint(new Point(track.Bounds.Width / 2, track.Bounds.Height / 2), slider) is not { } middle)
+        {
+            return string.Empty;
+        }
+
+        var offset = (vertical ? middle.X : middle.Y) - across / 2;
+        return Math.Abs(offset) < 0.5 ? string.Empty : vertical ? $"translate:{CssValues.Px(offset)} 0;" : $"translate:0 {CssValues.Px(offset)};";
+    }
+
+    private static string Bands(bool vertical, string bandSize, double radius, double start, double end, double band, double width, double height, string thumbCss, string? drawn, string shift)
     {
         var angle = vertical ? "0deg" : "var(--sa,90deg)";
         var clearStart = start > 0 ? $"transparent 0 {CssValues.Px(start)}," : string.Empty;
@@ -131,9 +150,9 @@ internal static class SliderLooks
         var track = end > 0 ? $"linear-gradient({angle},var(--r) 0 calc(100% - {CssValues.Px(end)}),transparent 0)" : "var(--r)";
         var progress = start > 0 ? $"linear-gradient({angle},transparent 0 {CssValues.Px(start)},var(--f) 0)" : "var(--f)";
         return (vertical ? string.Empty : "$:dir(rtl){--sa:270deg}")
-            + string.Create(CultureInfo.InvariantCulture, $"$::-webkit-slider-runnable-track{{{bandSize}border-radius:{CssValues.Px(radius)};background:{drawn}linear-gradient({angle},{clearStart}var(--f) 0 var(--p),{fill})}}")
+            + string.Create(CultureInfo.InvariantCulture, $"$::-webkit-slider-runnable-track{{{shift}{bandSize}border-radius:{CssValues.Px(radius)};background:{drawn}linear-gradient({angle},{clearStart}var(--f) 0 var(--p),{fill})}}")
             + string.Create(CultureInfo.InvariantCulture, $"$::-webkit-slider-thumb{{-webkit-appearance:none;appearance:none;margin-block-start:{CssValues.Px((band - (vertical ? width : height)) / 2)};{thumbCss}}}")
-            + string.Create(CultureInfo.InvariantCulture, $"$::-moz-range-track{{{bandSize}border-radius:{CssValues.Px(radius)};background:{track}}}$::-moz-range-progress{{{bandSize}border-radius:{CssValues.Px(radius)};background:{(drawn is null ? progress : drawn[..(drawn.LastIndexOf(") 0 ", StringComparison.Ordinal) + 1)])}}}$::-moz-range-thumb{{{thumbCss}}}");
+            + string.Create(CultureInfo.InvariantCulture, $"$::-moz-range-track{{{shift}{bandSize}border-radius:{CssValues.Px(radius)};background:{track}}}$::-moz-range-progress{{{shift}{bandSize}border-radius:{CssValues.Px(radius)};background:{(drawn is null ? progress : drawn[..(drawn.LastIndexOf(") 0 ", StringComparison.Ordinal) + 1)])}}}$::-moz-range-thumb{{{shift}{thumbCss}}}");
     }
 
     /// <summary>

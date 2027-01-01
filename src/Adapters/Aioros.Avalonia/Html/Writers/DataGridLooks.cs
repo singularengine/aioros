@@ -177,16 +177,17 @@ internal static class DataGridLooks
         return css.ToString();
     }
 
-    /// <summary>The headers held at the top as the rows scroll, and the frozen columns' cells held at the left, each at the width of the columns before it, over an opaque background.</summary>
+    /// <summary>The headers held at the top as the rows scroll, and the frozen columns' cells held at the left (at the right in a grid that flows right to left, which Avalonia draws mirrored), each at the width of the columns before it, over an opaque background.</summary>
     public static string Frozen(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
     {
         var background = Opaque(grid);
+        var side = MirroredFlows.Side("left", grid.FlowDirection == global::Avalonia.Media.FlowDirection.RightToLeft);
         var css = new StringBuilder("| thead th{position:sticky;top:0;z-index:2}");
         var left = 0.0;
         for (var index = 0; index < Math.Min(grid.FrozenColumnCount, columns.Count); index++)
         {
-            css.Append(CultureInfo.InvariantCulture, $"| tbody>tr>td:nth-child({index + 2}){{position:sticky;left:{CssValues.Px(left)};z-index:1;background-color:{background};background-image:var(--dgr,none)}}");
-            css.Append(CultureInfo.InvariantCulture, $"| thead th:nth-child({index + 1}){{left:{CssValues.Px(left)};z-index:3}}");
+            css.Append(CultureInfo.InvariantCulture, $"| tbody>tr>td:nth-child({index + 2}){{position:sticky;{side}:{CssValues.Px(left)};z-index:1;background-color:{background};background-image:var(--dgr,none)}}");
+            css.Append(CultureInfo.InvariantCulture, $"| thead th:nth-child({index + 1}){{{side}:{CssValues.Px(left)};z-index:3}}");
             left += columns[index].ActualWidth;
         }
 

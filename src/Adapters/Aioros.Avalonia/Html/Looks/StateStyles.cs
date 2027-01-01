@@ -340,7 +340,7 @@ internal static class StateStyles
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["opacity"] = CssValues.Num(Base(control, Visual.OpacityProperty)),
-            ["transform"] = transform is null ? "none" : CssValues.Transform(transform),
+            ["transform"] = transform is null ? "none" : MirroredFlows.Transform(CssValues.Transform(transform), MirroredFlows.Mirrored(control)),
             ["filter"] = EffectStyles.Filter(Base(control, Visual.EffectProperty)) ?? "none",
         };
         var background = control switch

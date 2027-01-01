@@ -1601,3 +1601,43 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a right-to-left horizontal stack holding a text box with Fluent's padding (10,6,6,5), a number box with Fluent's padding, a border with a padding of 20 on its left around a text, a text with a padding of 20 on its left, and a border with a margin of 30 on its left
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each control and its text are where the desktop draws them: the text box's and the number box's text 10 px from their right edge, the border's text 20 px from its right edge, the text 20 px from its own left edge, the margined border 30 px from the panel's right edge.
+
+## Right-to-left placement
+
+*Precedent for this section: Avalonia draws a right-to-left subtree through one mirror matrix, `new Matrix(-1, 0, 0, 1, width, 0)`, at the visual where the flow changes (Avalonia 12.2.1 `src/Avalonia.Base/Visual.cs:840-861`, `InvalidateMirrorTransform`), composed before that visual's own render transform (`src/Avalonia.Base/Visual.Composition.cs:165-178`, `src/Avalonia.Base/Rendering/ImmediateRenderer.cs:56`, `src/Avalonia.Base/VisualTree/VisualExtensions.cs:271-287`). So a control's offset in its parent (its canvas place, its relative panel anchors, its margin) and its render transform are taken in its parent's space, mirrored when the parent flows right to left, whatever the control's own direction, while its padding and content are in its own. CSS keeps `left`, `right`, `anchor()` sides and `transform` physical under `dir="rtl"` (CSS Writing Modes 4 §2.1 leaves physical properties alone) and maps an inline inset or margin by the element's own direction (CSS Logical Properties 1 §4; measured in Chromium: `inset-inline-start:20px` on a `dir="ltr"` child of a `dir="rtl"` box lands at the left), so the web mirrors these where the page is written, by the parent's flow: the sides swapped, a transform conjugated by the mirror (`scale(-1,1) T scale(-1,1)` with its origin mirrored across the box). Found while measuring round 6's conformance run: `Canvas.Left="20"` in a 390 px right-to-left canvas draws at x 330 on the desktop and at 20 on the web.*
+
+### LAYOUT-296: A canvas's child is placed from its right edge in a right-to-left canvas
+
+- **Given** a right-to-left canvas 390 px wide holding a 40 × 20 border at `Canvas.Left="20"` and a text at `Canvas.Left="100"`; one holding a border at `Canvas.Right="30"`; one holding a border whose own flow is left to right at `Canvas.Left="20"`; and a left-to-right canvas inside a right-to-left stack, holding a border at `Canvas.Left="20"`
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each child is where the desktop draws it: the first border at x 330 and the text's right edge 100 px from the canvas's right edge, the border placed by its right side 30 px from the canvas's left edge, the left-to-right border at x 330 as well, its content in its own left-to-right order, and the inherited canvas's border at x 330; a canvas in a left-to-right page writes `left` and `right` as before.
+
+### LAYOUT-297: A relative panel's anchors and offsets are mirrored in a right-to-left panel
+
+- **Given** a right-to-left relative panel 300 px wide holding a border `a`, a border `RightOf="a"`, a border aligned with the panel's right edge below `a` and a text below `a`; and one whose border `a` has a margin of 10 on its left and whose neighbor `RightOf="a"` has a margin of 15 on its left
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each child is where the desktop draws it: `a` at the panel's right edge, its neighbor left of it, the right-aligned border at the panel's left edge, the text at the right edge, and the margins 10 and 15 px on the right side of each border.
+
+### LAYOUT-298: A render transform is mirrored in a right-to-left parent, and not where the flow turns
+
+- **Given** in a right-to-left stack a 60 × 30 border translated by (30, 5), a border rotated by 30° about its top left corner (`RenderTransformOrigin="0,0"`), and a border transformed by `skewX(20deg) translateX(10px)` around a narrow border at its left; and in a left-to-right stack a right-to-left border translated by 30
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each border is where the desktop draws it: the translated one 30 px left of its place, the rotated one turned about its top right corner the other way, the skewed one leaning the other way, and the right-to-left border in the left-to-right stack 30 px right of its place, its own transform taken in its parent's space.
+
+### LAYOUT-299: A layout transform is mirrored in a right-to-left control
+
+- **Given** in a right-to-left stack a layout transform control holding an 80 × 40 border with a 20 × 20 border at its top left, transformed by a skew of 20° on X, by a rotation of 90°, and by a scale of 0.5
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each border is where the desktop draws it: the child transformed about its top right corner, conjugated by the mirror, the small border at the transformed child's right, and the scaled child held at the control's right edge; a left-to-right layout transform is written as before.
+
+### LAYOUT-300: A control whose flow turns keeps its margin where its parent lays it out
+
+- **Given** in a left-to-right stack a right-to-left border with a margin of 40 on its left, and in a right-to-left stack a left-to-right border with a margin of 40 on its left, and a right-to-left border whose margin is bound to the model in a left-to-right stack
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element, and the bound one is rendered for the model
+- **Then** the first border is 40 px from its parent's left edge, the second 40 px from its parent's right edge, as Avalonia lays out a margin in the parent's space; the margin's inline sides are written right side first on such a control (`margin-inline:0px 40px`), the bound one through its slot's turned format.
+
+### LAYOUT-301: Frozen grid columns, a color slider and a tool tip's arrow follow a right-to-left flow
+
+- **Given** a right-to-left data grid with one frozen column, a right-to-left hue slider at 180, and a right-to-left border whose tool tip's template draws an arrow beside its bubble
+- **When** the page is rendered
+- **Then** the frozen column's cells and header stick at the grid's right (`position:sticky;right:0px`), the slider's gradient runs to the left with its thumb placed from its right edge, and the arrow is placed from the bubble's right edge, where a left-to-right page writes `left` and `to right` as before.

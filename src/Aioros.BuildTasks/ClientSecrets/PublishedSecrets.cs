@@ -25,9 +25,14 @@ internal static class PublishedSecrets
 
     private const long JsonLimit = 16 * 1024 * 1024;
 
-    /// <summary>What was found, in a stable order: the file relative to the publish folder, where, and the key or the kind of value.</summary>
-    public static IReadOnlyList<Found> Find(string publish, string settings, SecretAllowances allowances)
+    /// <summary>
+    /// What was found, in a stable order: the file relative to the publish folder, where, and the key or the kind of value;
+    /// the tally, when given, counts the characters handed to the patterns, which bounds the scan's work as each pattern
+    /// runs in time linear in what it is handed and each check after a match reads a bounded window.
+    /// </summary>
+    public static IReadOnlyList<Found> Find(string publish, string settings, SecretAllowances allowances, ScanTally? tally = null)
     {
+        var handed = tally ?? new ScanTally();
         var files = Directory.GetFiles(publish, "*", SearchOption.AllDirectories);
         var assemblies = new HashSet<string>(files.Where(file => file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)).Select(file => Path.ChangeExtension(file, null)), StringComparer.OrdinalIgnoreCase);
         var found = new List<Found>();
@@ -36,7 +41,7 @@ internal static class PublishedSecrets
             var relative = Relative(file, publish);
             try
             {
-                found.AddRange(Scan(file, relative, string.Equals(relative, settings, StringComparison.OrdinalIgnoreCase), allowances));
+                found.AddRange(Scan(file, relative, string.Equals(relative, settings, StringComparison.OrdinalIgnoreCase), allowances, handed));
             }
             catch (RegexMatchTimeoutException)
             {
@@ -47,7 +52,7 @@ internal static class PublishedSecrets
         return found;
     }
 
-    private static List<Found> Scan(string file, string relative, bool settings, SecretAllowances allowances)
+    private static List<Found> Scan(string file, string relative, bool settings, SecretAllowances allowances, ScanTally tally)
     {
         using var stream = File.OpenRead(file);
         var head = new byte[TextFiles.Block];
@@ -63,13 +68,13 @@ internal static class PublishedSecrets
             var bytes = Utf8(stream, encoding);
             if (Json(bytes) is { } tokens)
             {
-                return Tokens(relative, bytes, tokens, settings, allowances);
+                return Tokens(relative, bytes, tokens, settings, allowances, tally);
             }
 
             stream.Position = 0;
         }
 
-        return Streamed(stream, encoding, relative, allowances);
+        return Streamed(stream, encoding, relative, allowances, tally);
     }
 
     private static int Fill(Stream stream, byte[] buffer)
@@ -97,13 +102,13 @@ internal static class PublishedSecrets
         return bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? [.. bytes.Skip(3)] : bytes;
     }
 
-    private static List<Found> Tokens(string file, byte[] bytes, List<Token> tokens, bool settings, SecretAllowances allowances)
+    private static List<Found> Tokens(string file, byte[] bytes, List<Token> tokens, bool settings, SecretAllowances allowances, ScanTally tally)
     {
         var found = settings ? Names(file, bytes, tokens, allowances) : [];
         var texts = tokens.Where(token => token.Key is null).ToList();
         foreach (var format in SecretFormats.Values)
         {
-            if (texts.Select(text => (Text: text, Match: First(text.Text, 0, text.Text.Length, format, file, text.Path, allowances, text.Decoded))).FirstOrDefault(entry => entry.Match is not null) is { Text: { } text, Match: { } match })
+            if (texts.Select(text => (Text: text, Match: First(text.Text, 0, text.Text.Length, format, file, text.Path, allowances, text.Decoded, tally))).FirstOrDefault(entry => entry.Match is not null) is { Text: { } text, Match: { } match })
             {
                 found.Add(new Found(Located(file, bytes, text.Offset, match.Key, format.Kind)) { Encoded = match.Encoded, Evidence = format.Evidence, Hash = match.Hash });
             }
@@ -123,7 +128,7 @@ internal static class PublishedSecrets
             && segments.Where((segment, index) => SecretNames.Setting(segment, index == segments.Length - 1 ? token.Value : null, index == segments.Length - 1)).Any();
     }
 
-    private static List<Found> Streamed(Stream stream, Encoding encoding, string file, SecretAllowances allowances)
+    private static List<Found> Streamed(Stream stream, Encoding encoding, string file, SecretAllowances allowances, ScanTally tally)
     {
         var found = new List<(int Order, Found Found)>();
         var pending = SecretFormats.Values.Select((format, order) => (Format: format, Order: order)).ToList();
@@ -145,7 +150,7 @@ internal static class PublishedSecrets
             var decoded = new Lazy<List<(int Index, string Text)>>(() => Base64Runs.Decoded(text, limit, start));
             foreach (var (format, order) in pending.ToList())
             {
-                if (First(text, from, limit, format, file, null, allowances, decoded) is { } match)
+                if (First(text, from, limit, format, file, null, allowances, decoded, tally) is { } match)
                 {
                     var (at, place) = Advance(text, match.Index, line, column);
                     found.Add((order, new Found(file, at, place, match.Key, format.Kind) { Encoded = match.Encoded, Evidence = format.Evidence, Hash = match.Hash }));
@@ -180,16 +185,16 @@ internal static class PublishedSecrets
         return start == 0 ? (phase + next) % 4 : (next - start) % 4;
     }
 
-    private static Candidate? First(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances, Lazy<List<(int Index, string Text)>> runs)
+    private static Candidate? First(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances, Lazy<List<(int Index, string Text)>> runs, ScanTally tally)
     {
-        if (Matches(text, from, limit, format, file, key, allowances) is { } found)
+        if (Matches(text, from, limit, format, file, key, allowances, tally) is { } found)
         {
             return found;
         }
 
         foreach (var (at, decoded) in runs.Value)
         {
-            if (Matches(decoded, 0, decoded.Length, format, file, key, allowances) is { } inside)
+            if (Matches(decoded, 0, decoded.Length, format, file, key, allowances, tally) is { } inside)
             {
                 return new Candidate(at, inside.Key, inside.Hash) { Encoded = true };
             }
@@ -198,8 +203,9 @@ internal static class PublishedSecrets
         return null;
     }
 
-    private static Candidate? Matches(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances)
+    private static Candidate? Matches(string text, int from, int limit, Format format, string file, string? key, SecretAllowances allowances, ScanTally tally)
     {
+        tally.Hand(text.Length - from);
         for (var match = format.Pattern.Match(text, from); match.Success && match.Index < limit; match = match.NextMatch())
         {
             if (format.Holds(text, match) is not { } lead)
@@ -377,4 +383,12 @@ internal sealed class Found(string file, int line, int column, string? key, stri
     public Evidence Evidence { get; set; }
 
     public string? Hash { get; set; }
+}
+
+/// <summary>The characters the scan hands its patterns, counted across the files of a publish.</summary>
+internal sealed class ScanTally
+{
+    public long Handed { get; private set; }
+
+    public void Hand(int characters) => Handed += characters;
 }

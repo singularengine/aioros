@@ -95,7 +95,7 @@ internal static class AttachedWriters
                 FlyoutWriters.Opened(panel, control, presenter => FlyoutWriters.WriteFlyout(context, id, panel, control, presenter, kind, "--hv"));
                 break;
             case MenuFlyout menu:
-                FlyoutWriters.Opened(menu, control, presenter => MenuWriters.WritePopover(context, id, menu.Items, control, $"position-anchor:--hv;{Placements.Of(menu)}", presenter, outside: OutsidePresses.Of(context, menu)));
+                FlyoutWriters.Opened(menu, control, presenter => MenuWriters.WritePopover(context, id, menu.Items, control, $"position-anchor:--hv;{Placements.Of(menu, control)}", presenter, outside: OutsidePresses.Of(context, menu)));
                 break;
         }
     }

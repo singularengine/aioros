@@ -214,6 +214,9 @@ internal sealed class HtmlTreeWriter
             _context.Plan.Mark = mark;
         }
 
+        var flow = HtmlContext.Direction(control);
+        _context.Plan.Flow = flow.Length > 0 ? (control, flow) : null;
+
         _context.Flags.Visit(control);
         KeyBindingWriters.Write(_context, control, scoped: !ReferenceEquals(control, _root));
         var sheet = _context.Flags.OpenSheet(control);
@@ -245,6 +248,8 @@ internal sealed class HtmlTreeWriter
         {
             _context.Plan.Mark = null;
         }
+
+        _context.Plan.Flow = _context.Plan.Flow is { } pending && ReferenceEquals(pending.Control, control) ? null : _context.Plan.Flow;
     }
 
     private void WriteControl(Control control, ParentKind parent)

@@ -15,6 +15,7 @@ internal static class ValueFormats
         ValueFormat.Icon => Slots.FormatOf("icon"),
         ValueFormat.Thickness => Slots.FormatOf("thickness"),
         ValueFormat.InlineThickness => Slots.FormatOf("inline-thickness"),
+        ValueFormat.TurnedInlineThickness => Slots.FormatOf("turned-inline-thickness"),
         ValueFormat.Shadow => Slots.FormatOf("shadow"),
         ValueFormat.CornerRadius => Slots.FormatOf("corner-radius"),
         ValueFormat.Tangent => Slots.FormatOf("tangent"),

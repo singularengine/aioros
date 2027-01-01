@@ -186,7 +186,7 @@ internal static class MenuWriters
         WriteInside(context, parent, look);
         context.Plan.Literal(look?.Chevron ?? InputWriters.IconSvg("chevron-right", 14, 2, "sub"));
         context.Plan.Literal("</button>");
-        WriteSubMenu(context, id, parent, owner, Placements.Of(PlacementMode.RightEdgeAlignedTop, 0, 0));
+        WriteSubMenu(context, id, parent, owner, Placements.Of(PlacementMode.RightEdgeAlignedTop, 0, 0, mirrored: Placements.RightToLeft(parent)));
     }
 
     /// <summary>

@@ -66,7 +66,8 @@ internal static class Tolerances
 /// <summary>
 /// The element-level comparison of a case: every element its XAML declares, found by its place on both targets and taken
 /// relative to the case's frame, compared by box, visible box, visibility and text lines; every text by its box; and the
-/// control's color at its center and inside its left and top edges.
+/// control's color at its center and inside its left and top edges. A popup is compared by what it shows: Avalonia draws
+/// its child in an overlay and never the popup itself, where the web's popover element carries the popup's place.
 /// </summary>
 internal static class Comparison
 {
@@ -84,7 +85,7 @@ internal static class Comparison
 
         var frames = new Frames(deskFrame.Box, webFrame.Box, mine.GroupBy(static e => e.Place).ToImmutableDictionary(static g => g.Key, static g => g.First().Type, StringComparer.Ordinal), span.Subject, span.First);
         var found = ImmutableArray.CreateBuilder<Divergence>();
-        foreach (var group in mine.GroupBy(static e => e.Place))
+        foreach (var group in mine.GroupBy(static e => e.Place).Where(static group => group.First().Type != nameof(global::Avalonia.Controls.Primitives.Popup)))
         {
             found.AddRange(Elements(frames, group.Key, [.. group], [.. theirs.Where(e => e.Place == group.Key)]));
         }

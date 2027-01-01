@@ -95,7 +95,7 @@ internal static class Entrances
         SettledValues.Of(owner, property);
 
     private static (string Opacity, string Transform) Look(Control control) =>
-        (CssValues.Num(control.Opacity), control.RenderTransform is { Value.IsIdentity: false } transform ? CssValues.Matrix(transform.Value) : "none");
+        (CssValues.Num(control.Opacity), control.RenderTransform is { Value.IsIdentity: false } transform ? MirroredFlows.Transform(CssValues.Matrix(transform.Value), MirroredFlows.Mirrored(control)) : "none");
 
     /// <summary>
     /// The rules of an entrance: the look a control is written from, more specific than its own rules and state rules, and,

@@ -124,9 +124,9 @@ internal static class SplitViewWriters
         var length = CssValues.Px(split.OpenPaneLength);
         var (inset, edge) = placement switch
         {
-            SplitViewPanePlacement.Right => ("0 0 0 auto", "right"),
             SplitViewPanePlacement.Top => ("0 0 auto 0", "top"),
             SplitViewPanePlacement.Bottom => ("auto 0 0 0", "bottom"),
+            _ when AtRight(split) => ("0 0 0 auto", "right"),
             _ => ("0 auto 0 0", "left"),
         };
         var placed = $"position:absolute;inset:{inset};{(vertical ? "width" : "height")}:auto;z-index:2;";
@@ -152,11 +152,19 @@ internal static class SplitViewWriters
     /// as Avalonia keeps the compact pane.
     /// A pane opened as a popover by a toggle button stays the window's drawer, slid in from its placement's side.
     /// </summary>
+    /// <summary>
+    /// Whether a side pane sits at the split view's right edge: placed right, or placed left in a split view that flows right
+    /// to left, whose template Avalonia draws mirrored (<see cref="MirroredFlows"/>); the flex row that lays it beside the
+    /// content already follows the direction.
+    /// </summary>
+    private static bool AtRight(SplitView split) =>
+        (split.PanePlacement == SplitViewPanePlacement.Right) != (split.FlowDirection == global::Avalonia.Media.FlowDirection.RightToLeft);
+
     private static string Narrow(string state, string pane, SplitView split, double breakpoint, string edge, string dismiss)
     {
         var compact = split.DisplayMode is SplitViewDisplayMode.CompactInline or SplitViewDisplayMode.CompactOverlay;
         var length = CssValues.Px(split.CompactPaneLength);
-        var right = split.PanePlacement == SplitViewPanePlacement.Right;
+        var right = AtRight(split);
         var strip = compact
             ? $".{state}:not(:has(>:checked))~.{pane}{{display:flex;position:sticky;top:0;inset:auto;height:auto;align-self:stretch;max-height:100vh;transform:none;box-shadow:none;transition:none;width:{length};flex:0 0 {length};overflow:hidden}}.{state}:has(>:checked)~.c{{margin-{edge}:{length}}}"
             : string.Empty;

@@ -116,7 +116,7 @@ internal static class BoundStyles
         Add(Progress(control), "--pf", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
         Add(control is Border && Bound(control, Border.BorderBrushProperty), "border-color", Border.BorderBrushProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
-        Add(Margin(control), "margin-inline", Layoutable.MarginProperty, ValueFormat.InlineThickness, string.Empty);
+        Add(Margin(control), "margin-inline", Layoutable.MarginProperty, MirroredFlows.MarginFormat(control), string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);
         Add(Layer(control), "z-index", Visual.ZIndexProperty, ValueFormat.CssNumber, string.Empty);
         Add(Shadow(control), "box-shadow", Border.BoxShadowProperty, ValueFormat.Shadow, string.Empty);
@@ -177,7 +177,7 @@ internal static class BoundStyles
         : [];
 
     /// <summary>The custom property of a grid's bound track: <c>--r3</c> for its fourth row, <c>--c0</c> for its first column.</summary>
-    public static string Track(string axis, int index) => "--" + axis + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public static string Track(string axis, int index) => "--" + axis + CssValues.Num(index);
 
     /// <summary>The bound declarations of the control's whole box (its size, margin, opacity and transform), or of the rest, for a control whose whole box is an element of its own.</summary>
     public static List<InlineSlot> Outer(List<InlineSlot> slots, bool outer) =>
@@ -261,7 +261,8 @@ internal static class BoundStyles
             return;
         }
 
-        context.Plan.Literal(separator + "transform:");
+        var mirrored = MirroredFlows.Mirrored(control);
+        context.Plan.Literal(separator + "transform:" + (mirrored ? "scale(-1,1) " : string.Empty));
         foreach (var part in parts)
         {
             context.Plan.Literal(part.Before);
@@ -270,6 +271,8 @@ internal static class BoundStyles
                 context.Plan.Value(target, part.Property!, part.Format);
             }
         }
+
+        context.Plan.Literal(mirrored ? " scale(-1,1)" : string.Empty);
     }
 
     /// <summary>The control's class style without the declarations its inline style writes, so the class is the same whatever the model's value.</summary>

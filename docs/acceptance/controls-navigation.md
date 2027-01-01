@@ -745,3 +745,29 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a 300 × 100 border with a text tool tip shown at once and Avalonia's default placement, and the overlay module
 - **When** the pointer rests on it at 100, 40 in Chromium until the tip shows, then moves to 200, 70
 - **Then** the tip's bubble starts right of the pointer and 20 px below it, within the room its theme keeps around the bubble (up to 12 px), and stays there after the move. The same holds when the border sits in a `Viewbox` that scales it by 1.5, whose transform the tip shares: it still opens at the pointer, the room scaled with it. With a show delay of 300 ms and the page moved 50 px right under the resting pointer before the tip shows, the tip still opens beside the pointer, placed again when it shows; once the pointer leaves the border, the tip returns to its own placement (no position of its own left).
+
+## Right-to-left popups
+
+### NAVIGATION-157: A popup is placed on the mirrored side in a right-to-left flow
+
+*Precedent: a popup inherits its flow from its target (`Popup.SetPopupParent`, `PopupFlyoutBase.ShowAtCore`, Avalonia 12.2.1 `src/Avalonia.Controls/Flyouts/PopupFlyoutBase.cs:287-288`), and the positioner swaps its anchor point's and its gravity's left and right when the popup flows right to left, keeping its offsets physical (`PopupPositionerExtensions.Update`, `src/Avalonia.Controls/Primitives/PopupPositioning/IPopupPositioner.cs:545-569`); it places a popup axis by axis from its anchor point toward its gravity (`ManagedPopupPositioner.Gravitate`, `ManagedPopupPositioner.cs:65-82`). A CSS `position-area` keeps its physical sides under `dir="rtl"` (CSS Anchor Positioning 1 §3.1.1 resolves `left` and `right` physically), so the web swaps them where it writes the area. An anchor-and-gravity placement was mapped to the vertical side with the anchor's edge as its span, below the target, where the positioner opens it beside the target from the anchor's top: it is now mapped axis by axis in both flows.*
+
+- **Given** in a right-to-left stack a button with an open popup placed `Right`, one placed `BottomEdgeAlignedLeft` under a wider button, one placed `Bottom` with a horizontal offset of 30, one placed by anchor `TopRight` and gravity `BottomRight`; the same anchor-and-gravity popup and one placed by anchor `BottomLeft` and gravity `BottomRight` in a left-to-right stack; and, in a right-to-left flow, a menu item's submenu and a menu bar item's menu
+- **When** the popups are rendered by Avalonia and by Chromium and compared element by element, and the menus rendered
+- **Then** each popup's child is where the desktop draws it: left of its button, aligned with its button's right edge, 30 px right of its centered place, left of its button from its top, right of the left-to-right button from its top, and below it from its left edge; the submenu's area is `left span-bottom` and the menu bar's menu's `bottom span-left`.
+
+### NAVIGATION-158: A split view's side pane is at the mirrored edge in a right-to-left flow
+
+*Precedent: Fluent's split view lays its pane beside its content in its template (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/SplitView.xaml:40-60`), which Avalonia draws mirrored in a right-to-left split view (`Visual.cs:840-861`), so a pane placed `Left` is at its right; a flex row already follows the direction, but the narrow drawer's inset was physical, and a split view whose own `FlowDirection` was set wrote no `dir` at all, as its writer writes no attributes of its own: such a control's first element now carries its `dir`.*
+
+- **Given** an open inline split view with `FlowDirection="RightToLeft"` and a 100 px pane placed left, the same with the pane placed right, and an open overlay split view in a right-to-left panel, each 390 px wide
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the left pane is at the right edge and the content left of it, the right pane at the left edge, and the overlay pane over the content's right edge, where the desktop draws them.
+
+### NAVIGATION-159: A tool tip and a context menu placed at the pointer open toward the left in a right-to-left flow
+
+*Precedent: the pointer placement anchors the popup's top left to the pointer with a bottom-right gravity (`IPopupPositioner.cs:480-488`), swapped to its top right and a bottom-left gravity in a right-to-left flow (`:545-569`), and flipped back across when it would leave the screen on the left (`ManagedPopupPositioner.cs:158-164`).*
+
+- **Given** a right-to-left stack 300 px wide holding a 100 px high border with a text tool tip shown at once and, below it, a border with a context menu, and the overlay module
+- **When** the pointer rests on the first at 200, 40 in Chromium until the tip shows, and the second is right-clicked at 200, 140, and at 5, 140
+- **Then** the tip's bubble ends at the pointer and starts left of it, 20 px below it, the menu's right edge is at the pointer, and where it would leave the page on the left it opens right of the pointer instead.

@@ -119,8 +119,10 @@ internal static class RelativePlacement
             return;
         }
 
-        var start = Edge(panel, child, RelativePanel.GetAlignLeftWithPanel(child), "left:0;", ("left", RelativePanel.AlignLeftWithProperty, "left"), ("left", RelativePanel.RightOfProperty, "right"));
-        var end = Edge(panel, child, RelativePanel.GetAlignRightWithPanel(child), "right:0;", ("right", RelativePanel.AlignRightWithProperty, "right"), ("right", RelativePanel.LeftOfProperty, "left"));
+        var mirrored = MirroredFlows.Mirrored(child);
+        var left = MirroredFlows.Side("left", mirrored);
+        var start = Edge(panel, child, RelativePanel.GetAlignLeftWithPanel(child), $"{left}:0;", mirrored, ("left", RelativePanel.AlignLeftWithProperty, "left"), ("left", RelativePanel.RightOfProperty, "right"));
+        var end = Edge(panel, child, RelativePanel.GetAlignRightWithPanel(child), $"{MirroredFlows.Side("right", mirrored)}:0;", mirrored, ("right", RelativePanel.AlignRightWithProperty, "right"), ("right", RelativePanel.LeftOfProperty, "left"));
         var center = RelativePanel.GetAlignHorizontalCenterWithPanel(child);
         var centerWith = Target(panel, child, RelativePanel.AlignHorizontalCenterWithProperty);
         style.Append(start).Append(end);
@@ -134,7 +136,7 @@ internal static class RelativePlacement
         }
         else if (start.Length == 0 && end.Length == 0)
         {
-            style.Append("left:0;");
+            style.Append(CultureInfo.InvariantCulture, $"{left}:0;");
         }
     }
 
@@ -146,8 +148,8 @@ internal static class RelativePlacement
             return;
         }
 
-        var start = Edge(panel, child, RelativePanel.GetAlignTopWithPanel(child), "top:0;", ("top", RelativePanel.AlignTopWithProperty, "top"), ("top", RelativePanel.BelowProperty, "bottom"));
-        var end = Edge(panel, child, RelativePanel.GetAlignBottomWithPanel(child), "bottom:0;", ("bottom", RelativePanel.AlignBottomWithProperty, "bottom"), ("bottom", RelativePanel.AboveProperty, "top"));
+        var start = Edge(panel, child, RelativePanel.GetAlignTopWithPanel(child), "top:0;", false, ("top", RelativePanel.AlignTopWithProperty, "top"), ("top", RelativePanel.BelowProperty, "bottom"));
+        var end = Edge(panel, child, RelativePanel.GetAlignBottomWithPanel(child), "bottom:0;", false, ("bottom", RelativePanel.AlignBottomWithProperty, "bottom"), ("bottom", RelativePanel.AboveProperty, "top"));
         var center = RelativePanel.GetAlignVerticalCenterWithPanel(child);
         var centerWith = Target(panel, child, RelativePanel.AlignVerticalCenterWithProperty);
         style.Append(start).Append(end);
@@ -230,10 +232,14 @@ internal static class RelativePlacement
             (false, true) => ("left", child.Bounds.Left - child.Margin.Left),
             _ => ("right", size.Width - child.Bounds.Right - child.Margin.Right),
         };
-        return string.Create(CultureInfo.InvariantCulture, $"{side}:{CssValues.Px(Math.Max(0, offset))};");
+        return string.Create(CultureInfo.InvariantCulture, $"{MirroredFlows.Side(side, MirroredFlows.Mirrored(child))}:{CssValues.Px(Math.Max(0, offset))};");
     }
 
-    private static string Edge(RelativePanel panel, Control child, bool withPanel, string panelEdge, params (string Inset, AvaloniaProperty Property, string Side)[] siblings)
+    /// <summary>
+    /// A child's edge on an axis, against the panel or a sibling's edge, its inset and the anchor's side swapped where the
+    /// panel's space is mirrored (<see cref="MirroredFlows"/>); the margins it reaches past stay on Avalonia's sides.
+    /// </summary>
+    private static string Edge(RelativePanel panel, Control child, bool withPanel, string panelEdge, bool mirrored, params (string Inset, AvaloniaProperty Property, string Side)[] siblings)
     {
         if (withPanel)
         {
@@ -245,9 +251,10 @@ internal static class RelativePlacement
             if (Target(panel, child, property) is { } anchor && child.GetValue(property) is Control target)
             {
                 var margin = Beyond(target.Margin, side, aligned: side == inset);
+                var (placed, against) = (MirroredFlows.Side(inset, mirrored), MirroredFlows.Side(side, mirrored));
                 return margin == 0
-                    ? $"{inset}:anchor({anchor} {side});"
-                    : string.Create(CultureInfo.InvariantCulture, $"{inset}:calc(anchor({anchor} {side}) {(margin < 0 ? '+' : '-')} {CssValues.Px(Math.Abs(margin))});");
+                    ? $"{placed}:anchor({anchor} {against});"
+                    : string.Create(CultureInfo.InvariantCulture, $"{placed}:calc(anchor({anchor} {against}) {(margin < 0 ? '+' : '-')} {CssValues.Px(Math.Abs(margin))});");
             }
         }
 

@@ -9,6 +9,7 @@ internal enum ValueFormat
     Icon,
     Thickness,
     InlineThickness,
+    TurnedInlineThickness,
     Shadow,
     CornerRadius,
     Tangent,

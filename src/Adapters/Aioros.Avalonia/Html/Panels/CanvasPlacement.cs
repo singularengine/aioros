@@ -19,7 +19,9 @@ namespace Aioros.Avalonia.Html.Panels;
 /// plan writes each model's place. A child without a width of its own is as wide as its content on one line
 /// (<c>width:max-content</c>), as <c>Canvas.MeasureOverride</c> measures every child with infinite room and
 /// <c>Canvas.ArrangeChild</c> arranges it at its desired size (Avalonia 12.2.1 <c>src/Avalonia.Controls/Canvas.cs:147-157</c>),
-/// where CSS would hold a positioned box to its containing block's width (CSS 2.1 10.3.7, LAYOUT-290). A canvas of
+/// where CSS would hold a positioned box to its containing block's width (CSS 2.1 10.3.7, LAYOUT-290). In a canvas that
+/// flows right to left a child's left and right sides are swapped, as Avalonia mirrors the canvas's space whatever the
+/// child's own direction (<see cref="MirroredFlows"/>). A canvas of
 /// shapes alone, whose places are the page's, is a drawing instead (<see cref="Writers.CanvasWriters"/>).
 /// </summary>
 internal static class CanvasPlacement
@@ -49,7 +51,7 @@ internal static class CanvasPlacement
         control.GetVisualParent() is Canvas canvas && Positions(canvas)
             ? new[] { Side(control, Canvas.LeftProperty, Canvas.RightProperty), Side(control, Canvas.TopProperty, Canvas.BottomProperty) }
                 .Where(side => Bound(control, side))
-                .Select(side => new InlineSlot(Name(side), side, ValueFormat.CssNumber, "px") { Styled = !LocalBindings.IsBound(control, side) })
+                .Select(side => new InlineSlot(Name(control, side), side, ValueFormat.CssNumber, "px") { Styled = !LocalBindings.IsBound(control, side) })
             : [];
 
     private static bool Bound(AvaloniaObject control, AvaloniaProperty side) => LocalBindings.IsBound(control, side) || StyleBindings.Of(control, side) is not null;
@@ -66,8 +68,9 @@ internal static class CanvasPlacement
         }
 
         var value = control.GetValue(side);
-        return $"{Name(side)}:{CssValues.Px(double.IsNaN(value) ? 0 : value)};";
+        return $"{Name(control, side)}:{CssValues.Px(double.IsNaN(value) ? 0 : value)};";
     }
 
-    private static string Name(AvaloniaProperty side) => side.Name.ToLowerInvariant();
+    /// <summary>The CSS inset a side is written as: <c>Canvas.Left</c> and <c>Canvas.Right</c> swapped where the canvas flows right to left, as Avalonia draws its children in its mirrored space (<see cref="MirroredFlows"/>).</summary>
+    public static string Name(Control control, AvaloniaProperty side) => MirroredFlows.Side(side.Name.ToLowerInvariant(), MirroredFlows.Mirrored(control));
 }

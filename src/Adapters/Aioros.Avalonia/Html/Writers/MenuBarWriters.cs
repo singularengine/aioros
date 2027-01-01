@@ -89,7 +89,7 @@ internal static class MenuBarWriters
         context.Plan.Literal($"<button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"{classes}\" popovertarget=\"{id}\" style=\"anchor-name:--{id}\"{MenuWriters.Disabled(menuItem)}>");
         MenuWriters.WriteHeader(context, menuItem);
         context.Plan.Literal("</button>");
-        MenuWriters.WriteSubMenu(context, id, menuItem, menu, Placements.Of(PlacementMode.BottomEdgeAlignedLeft, 0, 0));
+        MenuWriters.WriteSubMenu(context, id, menuItem, menu, Placements.Of(PlacementMode.BottomEdgeAlignedLeft, 0, 0, mirrored: Placements.RightToLeft(menuItem)));
     }
 
     /// <summary>A menu bar item's look from Fluent's resources, for a bar Avalonia did not lay out.</summary>

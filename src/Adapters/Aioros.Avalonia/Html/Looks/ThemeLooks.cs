@@ -39,7 +39,11 @@ internal static class ThemeLooks
 
     private static string Paint(IBrush? brush) => StyleContext.Text(brush);
 
-    /// <summary>Whether the control wears Fluent's own theme for <paramref name="type"/>, which the writers follow as Avalonia's default.</summary>
+    /// <summary>
+    /// Whether the control wears Fluent's own theme for <paramref name="type"/>, which the writers follow as Avalonia's
+    /// default, or a theme based on it that keeps its template (an app's <c>ControlTheme BasedOn</c> that sets other
+    /// values), which Avalonia lays out with Fluent's template.
+    /// </summary>
     public static bool FromFluent(TemplatedControl control, Type type)
     {
         if (Application.Current?.Styles.OfType<global::Avalonia.Themes.Fluent.FluentTheme>().FirstOrDefault() is not { } fluent
@@ -48,8 +52,20 @@ internal static class ThemeLooks
             return false;
         }
 
-        var own = control.Theme ?? (control.TryFindResource(type, control.ActualThemeVariant, out var found) ? found as ControlTheme : null);
-        return ReferenceEquals(own, standard);
+        for (var own = control.Theme ?? (control.TryFindResource(type, control.ActualThemeVariant, out var found) ? found as ControlTheme : null); own is not null; own = own.BasedOn)
+        {
+            if (ReferenceEquals(own, standard))
+            {
+                return true;
+            }
+
+            if (own.Setters.OfType<Setter>().Any(static setter => setter.Property == TemplatedControl.TemplateProperty))
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether a style gives the control a template other than its theme's (<c>RadioButton.tab</c> setting <c>Template</c>).</summary>

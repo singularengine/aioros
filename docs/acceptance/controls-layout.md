@@ -98,13 +98,13 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 - **Given** a `Separator`
 - **When** it is rendered
-- **Then** it is an `<hr>` with no border, the theme stroke as its background, its theme height and margin, centered down the page it is alone in (`margin-top:auto;margin-bottom:auto`, its equal margins kept by the centering), as Avalonia centers a control of a fixed height in its slot.
+- **Then** it is an `<hr>` with no border, its theme height and margin, centered down the page it is alone in (`margin-top:auto;margin-bottom:auto`, its equal margins kept by the centering), as Avalonia centers a control of a fixed height in its slot, its margin again as its inline padding (`padding-inline:12px 12px`) and the theme stroke drawn as a line over the room its template's border takes (`background:linear-gradient(rgba(0,0,0,0.4),rgba(0,0,0,0.4)) 0 round(down,50%,1px)/100% min(100%,1px) no-repeat`).
 
 ### LAYOUT-15: Group boxes are fieldsets
 
 - **Given** a `GroupBox` with a header
 - **When** it is rendered
-- **Then** it is a `<fieldset>` with the theme border and corner radius and the theme padding around its content, whose `<legend>` holds the header in the theme font size, aligned where Avalonia draws it.
+- **Then** it is a `<fieldset>` laid out as the grid of Fluent's template (`grid-template-columns:6px auto minmax(0,1fr) 6px;grid-template-rows:auto auto minmax(0,1fr) 6px`), whose `<legend>` holds the header in the theme font size over the header's column, its frame drawn by three hidden parts in the theme border and corner radius that leave the top line open across the header, and its content in the content's cell inside the theme padding.
 
 ### LAYOUT-16: Headered content controls write their template
 
@@ -1683,3 +1683,30 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** an image with `MaxHeight=24` stretched in a scroll viewer, with and without margins, and a border with `MaxHeight=24` stretched in a scroll viewer
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each child is centered in its slot, where the desktop draws it, within 2 px.
+
+## Conformance, templates
+
+### LAYOUT-307: A text a content presenter shows on one line stays on one line
+
+*Precedent: a content presenter shows a text in a `TextBlock` it builds (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ContentPresenter.cs:646-668`, `src/Avalonia.Controls/Templates/FuncDataTemplate.cs:14-31`), whose `TextWrapping` it inherits from the presenter, `NoWrap` unless the template sets it (`ContentPresenter.cs:112-113`, `src/Avalonia.Controls/TextBlock.cs:137-139`), and which clips its line at its own bounds (`TextBlock.cs:179`); Fluent's radio button, tree item, menu item and transitioning content control presenters set none (`Themes.Fluent/Controls/RadioButton.xaml:66`, `TreeViewItem.xaml:90-98`, `MenuItem.xaml:98`, `TransitioningContentControl.xaml`). The web wrapped the text onto as many lines as its box needed; `white-space:pre` keeps it on one and `overflow:clip` cuts it at the box.*
+
+- **Given** the matrix's radio button, transitioning content control, tree view and menu with a long text, in narrow, aligned and limited boxes
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is on one line, clipped where the desktop clips it, its box where the desktop draws it within 2 px.
+
+### LAYOUT-308: A group box is laid out as Fluent's template lays it out
+
+*Precedent: Fluent's group box is a grid of a 6 px gutter, an automatic header column, a star column and a 6 px gutter, over rows of the header's two halves, the content and a 6 px gutter; the header spans the first two rows of its column, the frame starts at the second row with its top line cut across the header (`BorderGapMaskConverter`), and the content sits in the third row across the header and star columns with the group's `Padding` as its presenter's `Margin` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/GroupBox.xaml`, `src/Avalonia.Controls/Converters/BorderGapMaskConverter.cs`); the presenter arranges a content that is not stretched at its own desired size, which counts the presenter's margin (`src/Avalonia.Controls/Presenters/ContentPresenter.cs:695-769`). The web's flex fieldset let the header and the padding decide the box and dropped the content alignments; a CSS grid holds the template's tracks, a floated `<legend>` is a grid item rather than the fieldset's rendered legend (HTML §15.3.13), and `calc-size(auto, size + 8px)` with a negative margin on the open side grows the content by the presenter's margin without widening what it asks of its parent.*
+
+- **Given** the matrix's group box in a grid, an automatic column, a horizontal stack, a dock and a left-aligned stack, with its content alignments and padding set by a local value, a style, a binding and a theme
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the group's box, its header and its content are where the desktop draws them, within 2 px.
+
+### LAYOUT-309: A separator draws its line over the room its template's border takes
+
+*Precedent: Fluent's separator template is a border of the separator's `Height`, aligned as the separator, whose `Padding` is the separator's `Margin` and whose background is the stroke (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/Separator.xaml`), so a separator that is not stretched is as wide as its margin again, the 1 px line is only as wide as that border, at the middle of a taller box, at the whole pixel `Layoutable.ArrangeCore` rounds its offset to (`src/Avalonia.Base/Layout/Layoutable.cs:665-740`). The web filled the whole box with the stroke and gave an aligned separator no width; the margin as inline padding gives it that width, and a background sized and placed as the border draws the line.*
+
+- **Given** the matrix's separator in a grid, an automatic column, a vertical and a horizontal stack, a left-aligned stack and a wrap panel, aligned, limited and with a margin, from a local value, a binding and a theme
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the separator's box is where the desktop draws it within 2 px and its line's color at its left, top and center is the desktop's.
+

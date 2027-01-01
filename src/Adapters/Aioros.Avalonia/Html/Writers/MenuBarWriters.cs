@@ -1,6 +1,7 @@
 using System.Text;
 using Aioros.Avalonia.Html.Looks;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 
@@ -87,7 +88,7 @@ internal static class MenuBarWriters
 
         var id = context.NextPopover();
         context.Plan.Literal($"<button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"{classes}\" popovertarget=\"{id}\" style=\"anchor-name:--{id}\"{MenuWriters.Disabled(menuItem)}>");
-        MenuWriters.WriteHeader(context, menuItem);
+        OneLineTexts.Write(context, ItemLooks.Part<ContentPresenter>(menuItem, "PART_HeaderPresenter"), menuItem.Header, () => MenuWriters.WriteHeader(context, menuItem));
         context.Plan.Literal("</button>");
         MenuWriters.WriteSubMenu(context, id, menuItem, menu, Placements.Of(PlacementMode.BottomEdgeAlignedLeft, 0, 0, mirrored: Placements.RightToLeft(menuItem)));
     }

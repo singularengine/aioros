@@ -42,7 +42,7 @@ internal static class DataGridWriters
         context.Fields.Add(grid);
         context.Plan.Literal("<div");
         context.Root(grid, "c", style, attributes: false);
-        context.Plan.Literal($" data-aioros-grid tabindex=\"{TabIndex(grid)}\"{DataGridPosts.Change(grid, columns)}{top}>");
+        context.Plan.Literal($" data-aioros-grid tabindex=\"{TabIndex(grid)}\"{DataGridPosts.Change(grid, columns)}{DataGridLooks.Measured(grid, columns)}{top}>");
         using var realized = Realized(grid, window);
         var rows = Rows(grid, window);
         var headers = DataGridHeaders.Realized(grid, columns);

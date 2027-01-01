@@ -187,21 +187,42 @@ internal static class DataGridLooks
         return css.ToString();
     }
 
-    /// <summary>The headers held at the top as the rows scroll, and the frozen columns' cells held at the left (at the right in a grid that flows right to left, which Avalonia draws mirrored), each at the width of the columns before it, over an opaque background.</summary>
+    /// <summary>
+    /// The headers held at the top as the rows scroll, and the frozen columns' cells held at the left (at the right in a
+    /// grid that flows right to left, which Avalonia draws mirrored), each at the width of the columns before it, over an
+    /// opaque background: the widths of columns of a fixed width, and, past a column whose width the rows or the room give,
+    /// the widths the grid module measures in the browser (<see cref="Measured"/>), so the page's plan holds no width of a
+    /// column sized by its content.
+    /// </summary>
     public static string Frozen(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
     {
         var background = Opaque(grid);
         var side = MirroredFlows.Side("left", grid.FlowDirection == global::Avalonia.Media.FlowDirection.RightToLeft);
         var css = new StringBuilder("| thead th{position:sticky;top:0;z-index:2}");
         var left = 0.0;
+        var measured = false;
         for (var index = 0; index < Math.Min(grid.FrozenColumnCount, columns.Count); index++)
         {
-            css.Append(CultureInfo.InvariantCulture, $"| tbody>tr>td:nth-child({index + 2}){{position:sticky;{side}:{CssValues.Px(left)};z-index:1;background-color:{background};background-image:var(--dgr,none)}}");
-            css.Append(CultureInfo.InvariantCulture, $"| thead th:nth-child({index + 1}){{{side}:{CssValues.Px(left)};z-index:3}}");
+            var offset = measured ? $"var(--dgf{index.ToString(CultureInfo.InvariantCulture)})" : CssValues.Px(left);
+            css.Append(CultureInfo.InvariantCulture, $"| tbody>tr>td:nth-child({index + 2}){{position:sticky;{side}:{offset};z-index:1;background-color:{background};background-image:var(--dgr,none)}}");
+            css.Append(CultureInfo.InvariantCulture, $"| thead th:nth-child({index + 1}){{{side}:{offset};z-index:3}}");
             left += columns[index].ActualWidth;
+            measured |= !columns[index].Width.IsAbsolute;
         }
 
         return css.ToString();
+    }
+
+    /// <summary>
+    /// The mark that has the grid module hold the frozen columns at the widths the browser gives the columns before them,
+    /// as <c>--dgf1</c>, <c>--dgf2</c> and on, where a frozen column follows one sized by its content or by a star.
+    /// </summary>
+    public static string Measured(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
+    {
+        var frozen = Math.Min(grid.FrozenColumnCount, columns.Count);
+        return Enumerable.Range(0, Math.Max(frozen - 1, 0)).Any(index => !columns[index].Width.IsAbsolute)
+            ? string.Create(CultureInfo.InvariantCulture, $" data-aioros-frozen=\"{frozen}\"")
+            : string.Empty;
     }
 
     /// <summary>The first opaque background behind the grid, its own or an ancestor's, else the window's.</summary>

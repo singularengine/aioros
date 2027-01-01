@@ -363,7 +363,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         var rule = Assert.Single(Regex.Matches(html, "^<hr class=\"(k[0-9a-f]+)\">$"));
-        Assert.Contains($".{rule.Groups[1].Value}{{margin:4px 12px 4px 12px;height:1px;overflow:clip;margin-top:auto;margin-bottom:auto;border:0;flex-shrink:0;background:rgba(0,0,0,0.4);}}", page.Css, StringComparison.Ordinal);
+        Assert.Contains($".{rule.Groups[1].Value}{{margin:4px 12px 4px 12px;height:1px;overflow:clip;margin-top:auto;margin-bottom:auto;border:0;flex-shrink:0;padding-inline:12px 12px;background:linear-gradient(rgba(0,0,0,0.4),rgba(0,0,0,0.4)) 0 round(down,50%,1px)/100% min(100%,1px) no-repeat;}}", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -375,9 +375,13 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        Assert.Matches("^<fieldset class=\"k[0-9a-f]+\"><legend class=\"k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Shipping</div></legend><div class=\"k[0-9a-f]+\">Inside</div></fieldset>$", html);
-        Assert.Contains("margin:0;min-width:0;display:flex;flex-direction:column;border-color:rgba(0,0,0,0.6);border-width:1px 1px 1px 1px;border-style:solid;border-radius:3px 3px 3px 3px;padding:4px 9px 9px 9px;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("{padding:0 3px;margin-left:-4px;}", page.Css, StringComparison.Ordinal);
+        Assert.Matches("^<fieldset class=\"k[0-9a-f]+\"><legend class=\"k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Shipping</div></legend>(<div class=\"k[0-9a-f]+\" aria-hidden=\"true\"></div>){3}<div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">Inside</div></div></fieldset>$", html);
+        Assert.Contains("margin:0;min-width:0;display:grid;grid-template-columns:6px auto minmax(0,1fr) 6px;grid-template-rows:auto auto minmax(0,1fr) 6px;border:0;padding:0;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{float:left;position:relative;grid-area:1/2/3/3;padding:0 3px;width:calc-size(auto,round(up,size,1px));}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{grid-area:2/1/5/2;border:solid rgba(0,0,0,0.6);border-width:1px 0px 1px 1px;border-radius:3px 0px 0px 3px;}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{grid-area:2/2/5/3;border:solid rgba(0,0,0,0.6);border-width:0px 0px 1px 0px;}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{grid-area:2/3/5/5;border:solid rgba(0,0,0,0.6);border-width:1px 1px 1px 0px;border-radius:0px 3px 3px 0px;}", page.Css, StringComparison.Ordinal);
+        Assert.Contains("{grid-area:3/2/4/4;min-width:0;min-height:0;margin:4px 4px 4px 4px;}", page.Css, StringComparison.Ordinal);
         Assert.Contains("font-size:16px;", page.Css, StringComparison.Ordinal);
     }
 

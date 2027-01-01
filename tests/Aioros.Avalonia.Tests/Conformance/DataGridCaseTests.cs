@@ -40,4 +40,13 @@ public sealed class DataGridCaseTests(EngineFixture fixture)
             """{"control":"DataGrid","parent":"viewbox","width":1600,"content":"short","source":"local","sets":["ClipToBounds=False"]}""",
             """{"control":"DataGrid","parent":"viewbox","width":1600,"content":"short","source":"theme","sets":["HorizontalAlignment=Right","VerticalAlignment=Stretch","ClipToBounds=True"]}""",
         ]);
+
+    [Fact]
+    [Trait("AC", "ITEMS-397")]
+    public Task ADataGridsStarColumnKeepsItsMaximumWidthAndLeavesTheRoomToTheOthersAsync() =>
+        CaseHolds.HoldsAsync(fixture, [
+            """{"control":"DataGrid","parent":"grid","width":1600,"xaml":"<DataGrid{a} ItemsSource=\"{Binding Rows}\" AutoGenerateColumns=\"False\"><DataGrid.Columns><DataGridTextColumn Header=\"Name\" Binding=\"{Binding Name}\" Width=\"100\" /><DataGridTextColumn Header=\"Amount\" Binding=\"{Binding Amount}\" Width=\"*\" MaxWidth=\"100\" /><DataGridTextColumn Header=\"Again\" Binding=\"{Binding Name}\" Width=\"*\" /></DataGrid.Columns></DataGrid>"}""",
+            """{"control":"DataGrid","parent":"grid","width":1600,"xaml":"<DataGrid{a} ItemsSource=\"{Binding Rows}\" AutoGenerateColumns=\"False\"><DataGrid.Columns><DataGridTextColumn Header=\"Name\" Binding=\"{Binding Name}\" Width=\"*\" /><DataGridTextColumn Header=\"Amount\" Binding=\"{Binding Amount}\" Width=\"2*\" MaxWidth=\"80\" /></DataGrid.Columns></DataGrid>"}""",
+            """{"control":"DataGrid","parent":"grid","width":1600,"xaml":"<DataGrid{a} ItemsSource=\"{Binding Rows}\" AutoGenerateColumns=\"False\"><DataGrid.Columns><DataGridTextColumn Header=\"Name\" Binding=\"{Binding Name}\" Width=\"*\" MaxWidth=\"120\" /><DataGridTextColumn Header=\"Amount\" Binding=\"{Binding Amount}\" Width=\"*\" MaxWidth=\"80\" /></DataGrid.Columns></DataGrid>"}""",
+        ]);
 }

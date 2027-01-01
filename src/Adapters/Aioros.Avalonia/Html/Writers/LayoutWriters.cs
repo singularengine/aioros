@@ -16,54 +16,58 @@ namespace Aioros.Avalonia.Html.Writers;
 
 internal static class LayoutWriters
 {
-    private const double GroupBoxGutter = 6;
-
+    /// <summary>
+    /// A separator as Fluent's template draws it (Avalonia 12.2.1 <c>Themes.Fluent/Controls/Separator.xaml</c>): a border of
+    /// the separator's <c>Height</c>, aligned as the separator, whose padding is the separator's margin, so the separator
+    /// is at least that margin wide again and draws its line only over that border, not its whole box: a line as wide as
+    /// the margin where it is aligned rather than stretched, one pixel tall in the middle of a taller box, at the whole
+    /// pixel Avalonia rounds its offset down to at the half (<c>Layoutable.ArrangeCore</c>). A theme with its own template
+    /// fills the box.
+    /// </summary>
     public static void WriteSeparator(HtmlContext context, Separator separator, ParentKind parent)
     {
+        if (context.Plan.Planning && (Plans.LocalBindings.IsBound(separator, Layoutable.MarginProperty) || Plans.LocalBindings.IsBound(separator, Layoutable.HeightProperty)
+            || Plans.LocalBindings.IsBound(separator, Layoutable.HorizontalAlignmentProperty) || Plans.LocalBindings.IsBound(separator, Layoutable.VerticalAlignmentProperty)))
+        {
+            context.Plan.Fail("Separator's line follows a bound margin, height or alignment");
+        }
+
         var style = context.Box(separator, parent);
         style.Append(separator.Margin == default ? "margin:0;" : string.Empty);
         style.Append("border:0;flex-shrink:0;");
-        style.Append(CssValues.Paint(separator.Background) is { } background ? $"background:{background};" : string.Empty);
+        style.Append(ThemeLooks.FromFluent(separator, typeof(Separator)) ? SeparatorLine(separator) : CssValues.Paint(separator.Background) is { } background ? $"background:{background};" : string.Empty);
         context.Plan.Literal("<hr");
         context.Root(separator, null, style);
         context.Plan.Literal(">");
     }
 
-    public static void WriteGroupBox(HtmlContext context, GroupBox group, ParentKind parent)
+    private static string SeparatorLine(Separator separator)
     {
-        if (context.Plan.Planning && LocalBindings.IsBound(group, HeaderedContentControl.HeaderProperty))
+        var margin = separator.Margin;
+        var padding = $"padding-inline:{CssValues.Px(margin.Left)} {CssValues.Px(margin.Right)};"
+            + (double.IsNaN(separator.Height) ? $"padding-block:{CssValues.Px(margin.Top)} {CssValues.Px(margin.Bottom)};" : string.Empty);
+        if (CssValues.Brush(separator.Background) is not { } color)
         {
-            context.Plan.Fail("GroupBox.Header is bound");
+            return padding;
         }
 
-        var border = group.BorderThickness;
-        var padding = new Thickness(
-            GroupBoxGutter + group.Padding.Left - border.Left,
-            group.Padding.Top,
-            GroupBoxGutter + group.Padding.Right - border.Right,
-            GroupBoxGutter + group.Padding.Bottom - border.Bottom);
-        var style = context.Box(group, parent);
-        style.Append(group.Margin == default ? "margin:0;" : string.Empty);
-        style.Append(CultureInfo.InvariantCulture, $"{SelfAlignment.Floor(group)}display:flex;flex-direction:column;");
-        BoxStyles.Fill(style, group.Background, group.BorderBrush, border, group.CornerRadius, padding);
-        context.Plan.Literal("<fieldset");
-        context.Root(group, null, style);
-        context.Plan.Literal(">");
-        if (group.HeaderPresenter?.Child is { } header)
+        var across = separator.HorizontalAlignment == HorizontalAlignment.Stretch ? "100%" : $"min(100%,{CssValues.Px(margin.Left + margin.Right)})";
+        var down = !double.IsNaN(separator.Height) ? $"min(100%,{CssValues.Px(separator.Height)})"
+            : separator.VerticalAlignment == VerticalAlignment.Stretch ? "100%" : $"min(100%,{CssValues.Px(margin.Top + margin.Bottom)})";
+        const string Middle = "round(down,50%,1px)";
+        var x = separator.HorizontalAlignment switch
         {
-            var legend = new System.Text.StringBuilder();
-            legend.Append(CultureInfo.InvariantCulture, $"padding:0 3px;margin-left:{CssValues.Px(GroupBoxGutter - border.Left - padding.Left)};");
-            context.Plan.Literal($"<legend class=\"{context.Sheet.Class(null, legend)}\">");
-            context.Write(header, ParentKind.Row);
-            context.Plan.Literal("</legend>");
-        }
-
-        if (group.Presenter?.Child is { } content)
+            HorizontalAlignment.Center => Middle,
+            HorizontalAlignment.Right => "100%",
+            _ => "0",
+        };
+        var y = separator.VerticalAlignment switch
         {
-            context.Write(content, ParentKind.Column);
-        }
-
-        context.Plan.Literal("</fieldset>");
+            VerticalAlignment.Top => "0",
+            VerticalAlignment.Bottom => "100%",
+            _ => Middle,
+        };
+        return padding + $"background:linear-gradient({color},{color}) {x} {y}/{across} {down} no-repeat;";
     }
 
     public static void WriteThemeScope(HtmlContext context, ThemeVariantScope scope, ParentKind parent)

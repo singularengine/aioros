@@ -24,4 +24,53 @@ internal static class OneLineTexts
     /// <summary>Whether the control's content is a value its presenter shows as a text on one line, or none, which a bound value may fill.</summary>
     public static bool Writes(ContentControl? control) =>
         control is { Content: not Control, ContentTemplate: null } && ItemLooks.Part<ContentPresenter>(control, "PART_ContentPresenter") is { TextWrapping: TextWrapping.NoWrap, Child: null or TextBlock };
+
+    /// <summary>
+    /// Whether a presenter shows its content as a text on one line: a value that is not a control, with no template, in a
+    /// presenter whose <c>TextWrapping</c> its text block inherits, <c>NoWrap</c> unless a theme sets it; a missing
+    /// presenter is Avalonia's default, which does not wrap.
+    /// </summary>
+    public static bool Shows(ContentPresenter? presenter, object? content) =>
+        content is not Control && presenter is null or { Content: not Control, ContentTemplate: null, TextWrapping: TextWrapping.NoWrap, Child: null or TextBlock };
+
+    /// <summary>
+    /// Writes a presenter's text with <paramref name="write"/> in an element that keeps it on one line and clips it at its
+    /// own bounds, as the text block Avalonia builds for it does: it takes the text's width, no more than its slot beside
+    /// the control's other parts (a radio's mark, a tree row's chevron), where the web's anonymous text would wrap, and
+    /// aligns its text as the presenter's <c>TextAlignment</c>, which the text block inherits, says; where the control's
+    /// rows are measured in a scroll viewer at any width (a tree's items, <c>TreeView.xaml</c>'s <c>ScrollViewer</c>), its
+    /// text takes its whole width, past the row, which the scroll viewer clips (<paramref name="unbounded"/>).
+    /// </summary>
+    public static void Write(HtmlContext context, ContentPresenter? presenter, object? content, Action write, bool unbounded = false)
+    {
+        if (!Shows(presenter, content))
+        {
+            write();
+            return;
+        }
+
+        var aligned = presenter?.TextAlignment switch
+        {
+            TextAlignment.Center => " style=\"text-align:center\"",
+            TextAlignment.Right => " style=\"text-align:right\"",
+            TextAlignment.End => " style=\"text-align:end\"",
+            _ => string.Empty,
+        };
+        context.Plan.Literal($"<span class=\"{(unbounded ? Unbounded(context) : Class(context))}\"{aligned}>");
+        write();
+        context.Plan.Literal("</span>");
+    }
+
+    /// <summary>The class of an element that keeps its text on one line, clipped at its own bounds (<see cref="Write"/>).</summary>
+    public static string Class(HtmlContext context)
+    {
+        context.Sheet.AddRule("olt", ".olt{white-space:pre;overflow:clip;min-width:0;max-width:100%;text-align:start}\n");
+        return "olt";
+    }
+
+    private static string Unbounded(HtmlContext context)
+    {
+        context.Sheet.AddRule("olu", ".olu{white-space:pre;text-align:start}\n");
+        return "olu";
+    }
 }

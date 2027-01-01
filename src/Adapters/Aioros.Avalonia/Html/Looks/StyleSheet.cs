@@ -21,6 +21,9 @@ internal sealed class StyleSheet
     /// <summary>Marks a content its presenter aligns across its box without stretching it (<see cref="AlignedContents"/>).</summary>
     public void Align(global::Avalonia.Controls.Control? content) => _aligned.Add(content);
 
+    /// <inheritdoc cref="AlignedContents.Grow"/>
+    public void Grow(global::Avalonia.Controls.Control? content, global::Avalonia.Thickness margin, global::Avalonia.Layout.HorizontalAlignment across, global::Avalonia.Layout.VerticalAlignment down) => _aligned.Grow(content, margin, across, down);
+
     /// <summary>The bounds of a content its presenter aligns without stretching it (<see cref="AlignedContents.Of"/>).</summary>
     public string Aligned(global::Avalonia.Controls.Control control) => _aligned.Of(control);
 

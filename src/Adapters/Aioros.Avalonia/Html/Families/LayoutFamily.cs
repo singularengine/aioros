@@ -14,7 +14,7 @@ internal static class LayoutFamily
         new ControlWriter<global::Avalonia.Controls.Primitives.ScrollBar>(static (_, _, _) => { }),
         new ControlWriter<GridSplitter>(SplitterWriters.Write) { Looks = true },
         new ControlWriter<Separator>(LayoutWriters.WriteSeparator) { Looks = true },
-        new ControlWriter<GroupBox>(LayoutWriters.WriteGroupBox) { Looks = true },
+        new ControlWriter<GroupBox>(GroupBoxWriters.Write) { Looks = true },
         new ControlWriter<ThemeVariantScope>(LayoutWriters.WriteThemeScope) { Looks = true },
         new ControlWriter<ExperimentalAcrylicBorder>(LayoutWriters.WriteAcrylic) { Looks = true },
         new ControlWriter<LayoutTransformControl>(LayoutWriters.WriteLayoutTransform),

@@ -119,14 +119,14 @@ internal static class ColorPartWriters
         var parts = slider.GetVisualDescendants().OfType<Control>().Where(part => ReferenceEquals(part.TemplatedParent, slider)).ToList();
         var corner = parts.OfType<Border>().Select(static border => border.CornerRadius).FirstOrDefault(static radius => radius != default);
         var checker = slider.ColorComponent == ColorComponent.Alpha ? ",repeating-conic-gradient(#cccccc 0 25%,#ffffff 0 50%) 0 0/8px 8px" : string.Empty;
-        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"<div class=\"nht\" style=\"position:absolute;inset:0;border-radius:{BoxStyles.Corners(corner)};background:linear-gradient(to {(vertical ? "top" : "right")},{string.Join(',', Stops(slider))}){checker}\"></div>"));
+        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"<div class=\"nht\" style=\"position:absolute;inset:0;border-radius:{BoxStyles.Corners(corner)};background:linear-gradient(to {(vertical ? "top" : MirroredFlows.Side("right", Placements.RightToLeft(slider)))},{string.Join(',', Stops(slider))}){checker}\"></div>"));
         if (parts.OfType<Thumb>().FirstOrDefault() is { } thumb)
         {
             var share = slider.Maximum > slider.Minimum ? Math.Clamp((slider.Value - slider.Minimum) / (slider.Maximum - slider.Minimum), 0, 1) : 0;
             var (width, height) = (Length(thumb.Width, thumb.Bounds.Width), Length(thumb.Height, thumb.Bounds.Height));
             var place = vertical
                 ? $"left:calc(50% - {CssValues.Px(width / 2)});top:calc({CssValues.Num(Math.Round(1 - share, 4))} * (100% - {CssValues.Px(height)}))"
-                : $"top:calc(50% - {CssValues.Px(height / 2)});left:calc({CssValues.Num(Math.Round(share, 4))} * (100% - {CssValues.Px(width)}))";
+                : $"top:calc(50% - {CssValues.Px(height / 2)});{MirroredFlows.Side("left", Placements.RightToLeft(slider))}:calc({CssValues.Num(Math.Round(share, 4))} * (100% - {CssValues.Px(width)}))";
             context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"<div class=\"nht\" style=\"position:absolute;{place};width:{CssValues.Px(width)};height:{CssValues.Px(height)};display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)\">"));
             context.Write(thumb, ParentKind.Single);
             context.Plan.Literal("</div>");

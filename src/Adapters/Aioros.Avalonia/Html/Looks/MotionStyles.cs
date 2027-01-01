@@ -61,12 +61,12 @@ internal static partial class MotionStyles
 
         if (animated.Contains(Members))
         {
-            style.Append(CultureInfo.InvariantCulture, $"transform:{TransformMembers.Composed((Transform)control.RenderTransform!, sheet)};");
+            style.Append(CultureInfo.InvariantCulture, $"transform:{MirroredFlows.Transform(TransformMembers.Composed((Transform)control.RenderTransform!, sheet), MirroredFlows.Mirrored(control))};");
         }
 
         if (animated.Contains("transform") && Entrances.Matrix(control.RenderTransform) is null or { IsIdentity: true } && control.RenderTransformOrigin != RelativePoint.Center)
         {
-            style.Append(CultureInfo.InvariantCulture, $"transform-origin:{CssValues.Origin(control.RenderTransformOrigin)};");
+            style.Append(CultureInfo.InvariantCulture, $"transform-origin:{MirroredFlows.Origin(control.RenderTransformOrigin, MirroredFlows.Mirrored(control))};");
         }
 
         return animated;
@@ -86,7 +86,7 @@ internal static partial class MotionStyles
 
     private static void Transitions(Control control, StringBuilder style)
     {
-        var own = Panels.BoxFloors.Following(control, control.Transitions is { Count: > 0 } transitions ? TransitionList(transitions) : null);
+        var own = Panels.BoxFloors.Following(control, control.Transitions is { Count: > 0 } transitions ? TransitionList(transitions, MirroredFlows.Mirrored(control)) : null);
         var moved = own is not null && own.Split(',').Any(item => item.StartsWith("transform ", StringComparison.Ordinal)) ? null : TransformTransition(control);
         if (string.Join(',', new[] { own, moved }.OfType<string>()) is { Length: > 0 } css)
         {
@@ -106,12 +106,12 @@ internal static partial class MotionStyles
             ? $"transform {CssValues.Ms(longest.Duration)} {CssValues.Ease(longest.Easing)} {CssValues.Ms(longest.Delay)}"
             : null;
 
-    /// <summary>Avalonia transitions as the value of a CSS <c>transition</c>, one per property the web animates; null when none is.</summary>
-    public static string? TransitionList(IEnumerable<ITransition> transitions)
+    /// <summary>Avalonia transitions as the value of a CSS <c>transition</c>, one per property the web animates, a canvas side swapped where the control's space is mirrored; null when none is.</summary>
+    public static string? TransitionList(IEnumerable<ITransition> transitions, bool mirrored = false)
     {
         var css = string.Join(',', transitions.OfType<TransitionBase>()
             .Where(transition => transition.Property is not null && TransitionProperties.ContainsKey(transition.Property.Name))
-            .Select(transition => $"{TransitionProperties[transition.Property!.Name]} {CssValues.Ms(transition.Duration)} {CssValues.Ease(transition.Easing)} {CssValues.Ms(transition.Delay)}")
+            .Select(transition => $"{MirroredFlows.Side(TransitionProperties[transition.Property!.Name], mirrored)} {CssValues.Ms(transition.Duration)} {CssValues.Ease(transition.Easing)} {CssValues.Ms(transition.Delay)}")
             .Distinct(StringComparer.Ordinal));
         return css.Length > 0 ? css : null;
     }
@@ -191,6 +191,13 @@ internal static partial class MotionStyles
         ? string.Create(CultureInfo.InvariantCulture, $"animation-timing-function:cubic-bezier({CssValues.Num(spline.ControlPointX1)},{CssValues.Num(spline.ControlPointY1)},{CssValues.Num(spline.ControlPointX2)},{CssValues.Num(spline.ControlPointY2)});")
         : string.Empty;
 
+    /// <summary>The sides of a canvas child's place, which a key frame moves as the inset its place is written with (<see cref="Panels.CanvasPlacement"/>).</summary>
+    private static readonly AvaloniaProperty[] Sides = [Canvas.LeftProperty, Canvas.TopProperty, Canvas.RightProperty, Canvas.BottomProperty];
+
+    /// <summary>The CSS property a key frame's setter animates: a canvas side as the inset the child's place is written with, mirrored where the canvas is, else the property's own.</summary>
+    private static string? FrameProperty(Control control, AvaloniaProperty property) =>
+        Array.IndexOf(Sides, property) >= 0 ? Panels.CanvasPlacement.Name(control, property) : CssProperties.GetValueOrDefault(property.Name);
+
     private static string Declarations(KeyFrame frame, HashSet<string> animated, Control control, GradientMotion.Moved? moved)
     {
         var declarations = new StringBuilder();
@@ -205,7 +212,7 @@ internal static partial class MotionStyles
             {
                 declarations.Append(moved is not null && setter.Property == moved.Property ? GradientMotion.Frame(moved, control, gradient) : string.Empty);
             }
-            else if (setter.Property is not null && CssProperties.TryGetValue(setter.Property.Name, out var property))
+            else if (setter.Property is not null && FrameProperty(control, setter.Property) is { } property)
             {
                 animated.Add(property);
                 declarations.Append(CultureInfo.InvariantCulture, $"{property}:{FrameValue(property, setter.Value, control)};");
@@ -216,7 +223,7 @@ internal static partial class MotionStyles
         if (transforms.Count > 0 && control.RenderTransform is Transform rendered)
         {
             animated.Add("transform");
-            declarations.Append(animated.Contains(Members) ? TransformMembers.Frame(rendered, transforms) : string.Create(CultureInfo.InvariantCulture, $"transform:{FrameTransform(rendered, transforms)};"));
+            declarations.Append(animated.Contains(Members) ? TransformMembers.Frame(rendered, transforms) : string.Create(CultureInfo.InvariantCulture, $"transform:{MirroredFlows.Transform(FrameTransform(rendered, transforms), MirroredFlows.Mirrored(control))};"));
         }
 
         return declarations.ToString();
@@ -229,12 +236,12 @@ internal static partial class MotionStyles
     private static string? FrameValue(string property, object? value, Control control) => value switch
     {
         IBrush brush => CssValues.Brush(brush),
-        ITransform transform => CssValues.Transform(transform),
+        ITransform transform => MirroredFlows.Transform(CssValues.Transform(transform), MirroredFlows.Mirrored(control)),
         BoxShadows shadows => shadows.Count == 0 ? "none" : BoxStyles.Shadow(shadows),
         IEffect effect => EffectStyles.Filter(effect) ?? "none",
         null when property == "filter" => "none",
         double offset when property == "stroke-dashoffset" => CssValues.Px(offset * (control is global::Avalonia.Controls.Shapes.Shape shape ? shape.StrokeThickness : 1)),
-        double length when property.EndsWith("width", StringComparison.Ordinal) || property.EndsWith("height", StringComparison.Ordinal) => CssValues.Px(length),
+        double length when property.EndsWith("width", StringComparison.Ordinal) || property.EndsWith("height", StringComparison.Ordinal) || property is "left" or "top" or "right" or "bottom" => CssValues.Px(length),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture),
     };
 

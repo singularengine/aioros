@@ -157,7 +157,11 @@ internal static class CssValues
     /// <summary>A box's margin, its left and right sides also written as the inline start and end, mirrored in a right-to-left flow as <see cref="Padding"/> is.</summary>
     public static string Margin(global::Avalonia.Thickness margin) => Margin(Px(margin.Top), Px(margin.Right), Px(margin.Bottom), Px(margin.Left));
 
-    /// <summary>A margin from its sides as CSS lengths, the left and right ones also as the inline start and end.</summary>
-    public static string Margin(string top, string right, string bottom, string left) =>
-        $"margin:{top} {right} {bottom} {left};" + (string.Equals(left, right, StringComparison.Ordinal) ? string.Empty : $"margin-inline:{left} {right};");
+    /// <summary>
+    /// A margin from its sides as CSS lengths, the left and right ones also as the inline start and end; on a control that
+    /// flows otherwise than its parent, whose margin Avalonia lays out in the parent's space (<see cref="MirroredFlows"/>)
+    /// where CSS maps its inline sides by its own direction, the right one first.
+    /// </summary>
+    public static string Margin(string top, string right, string bottom, string left, bool turned = false) =>
+        $"margin:{top} {right} {bottom} {left};" + (string.Equals(left, right, StringComparison.Ordinal) ? string.Empty : turned ? $"margin-inline:{right} {left};" : $"margin-inline:{left} {right};");
 }

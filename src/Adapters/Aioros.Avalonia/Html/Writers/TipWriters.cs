@@ -46,7 +46,7 @@ internal static class TipWriters
         var (bubble, around, room) = Read(context, control, tip);
         var placement = ToolTip.GetPlacement(control) == PlacementMode.Pointer
             ? string.Create(CultureInfo.InvariantCulture, $"position-area:bottom;margin-top:{CssValues.Px(6 + room.Top)};position-try-fallbacks:flip-block;")
-            : Placements.Of(ToolTip.GetPlacement(control), ToolTip.GetHorizontalOffset(control), ToolTip.GetVerticalOffset(control), room: room);
+            : Placements.Of(ToolTip.GetPlacement(control), ToolTip.GetHorizontalOffset(control), ToolTip.GetVerticalOffset(control), room: room, mirrored: Placements.RightToLeft(control));
 
         var open = $"<span role=\"tooltip\" id=\"{id}\" class=\"tt {CssValues.Join(bubble, context.Sheet.Class(null, new StringBuilder(delay)))}\" style=\"{placement}";
         var content = tip is ToolTip box ? box.Content : tip;
@@ -232,7 +232,7 @@ internal static class TipWriters
         var drawn = parts.Select(part => (Part: part, Transform: part.TransformToVisual(tip) ?? Matrix.Identity)).ToList();
         var union = drawn.Select(entry => new Rect(entry.Part.Bounds.Size).TransformToAABB(entry.Transform)).Aggregate((sum, box) => sum.Union(box));
         var svg = DrawingSvg.Parts(drawn.Select(entry => ((Visual)entry.Part, entry.Transform * Matrix.CreateTranslation(-union.X, -union.Y), entry.Part.Opacity)), union.Size);
-        var across = string.Create(CultureInfo.InvariantCulture, $"left:calc(50% + {CssValues.Px(union.X - bubble.Center.X)})");
+        var across = string.Create(CultureInfo.InvariantCulture, $"{MirroredFlows.Side("left", Placements.RightToLeft(tip))}:calc(50% + {CssValues.Px(union.X - bubble.Center.X)})");
         var along = union.Center.Y > bubble.Center.Y
             ? string.Create(CultureInfo.InvariantCulture, $"top:calc(100% + {CssValues.Px(union.Y - bubble.Bottom)})")
             : string.Create(CultureInfo.InvariantCulture, $"top:{CssValues.Px(union.Y - bubble.Y)}");

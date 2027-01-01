@@ -393,9 +393,13 @@ public sealed class ClientBuildTests
                 (Path.Combine("data", "boundary.txt"), new string('a', 61_420) + ";Server=db;User Id=sa;Password=hunter22x" + new string('b', 100_000) + "\n"),
             ];
 
-            var clock = Stopwatch.StartNew();
             var outcome = await CheckAsync(project, Path.Combine(work.FullName, "publish"), adversarial);
-            clock.Stop();
+            var steps = new List<(string Name, long Once, long Twice)>();
+            foreach (var (name, text) in adversarial.Skip(1).SkipLast(1))
+            {
+                steps.Add((name, await SecretScanSteps.HandedAsync(text), await SecretScanSteps.HandedAsync(Doubled(text))));
+            }
+
 
             Assert.True(outcome.Code != 0, outcome.Output);
             Assert.Contains("large.txt(40001,14647): error AIOROS047: 'data/large.txt' holds a value that looks like a GitHub token", outcome.Output, StringComparison.Ordinal);
@@ -403,7 +407,8 @@ public sealed class ClientBuildTests
             Assert.DoesNotContain("'slow/password.txt'", outcome.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("could not be checked", outcome.Output, StringComparison.Ordinal);
             Assert.DoesNotContain("MSB4018", outcome.Output, StringComparison.Ordinal);
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), $"The check took {clock.Elapsed}.");
+            Assert.Empty(SecretScanSteps.Backtracking());
+            Assert.All(steps, step => Assert.True(step.Once <= SecretScanSteps.PerCharacter * 2_097_152 && step.Twice <= (2 * step.Once) + SecretScanSteps.PerChunk, $"{step.Name}: {step.Once} characters handed for 2 MB, {step.Twice} for 4 MB."));
         }
         finally
         {
@@ -533,6 +538,8 @@ public sealed class ClientBuildTests
 
     private static Task<(int Code, string Output)> PublishAsync(string project, string output, params string[] properties) =>
         DotnetAsync(["publish", project, "-c", "Release", "-o", output, "-nologo", Tasks, .. properties]);
+
+    private static string Doubled(string line) => line[..^1] + line;
 
     private static string Tasks =>
         "-p:AiorosBuildTasks=" + Path.Combine(Root(AppContext.BaseDirectory), "src", "Aioros.BuildTasks", "bin", typeof(ClientBuildTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration, "netstandard2.0", "Aioros.BuildTasks.dll");

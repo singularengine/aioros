@@ -49,12 +49,12 @@ internal static class ArrangedPanels
             ? $"{panel.GetType().Name} arranges its children in its ArrangeOverride, which the browser cannot run, so the web places them where Avalonia arranges them at the page's size ({CssValues.Px(panel.Bounds.Width)} wide) and they do not follow another width"
             : null;
 
-    /// <summary>A child's place: absolutely at the rectangle Avalonia arranged it in, its margin outside it.</summary>
+    /// <summary>A child's place: absolutely at the rectangle Avalonia arranged it in, its margin outside it, from the right edge where the panel's space is mirrored (<see cref="MirroredFlows"/>).</summary>
     public static string Of(Control child)
     {
         var bounds = child.Bounds;
         var margin = child.Margin;
-        return string.Create(CultureInfo.InvariantCulture, $"position:absolute;left:{CssValues.Px(bounds.X - margin.Left)};top:{CssValues.Px(bounds.Y - margin.Top)};width:{CssValues.Px(bounds.Width)};height:{CssValues.Px(bounds.Height)};");
+        return string.Create(CultureInfo.InvariantCulture, $"position:absolute;{MirroredFlows.Side("left", MirroredFlows.Mirrored(child))}:{CssValues.Px(bounds.X - margin.Left)};top:{CssValues.Px(bounds.Y - margin.Top)};width:{CssValues.Px(bounds.Width)};height:{CssValues.Px(bounds.Height)};");
     }
 
     /// <summary>Lays the window out once when the control was not arranged yet, so its children's bounds are where Avalonia places them at the page's size.</summary>

@@ -37,14 +37,16 @@ let typed = "",
   hovered,
   grace,
   pointerPath;
-const placeAt = (p, x, y) => {
+const rtl = x => getComputedStyle(x).direction == "rtl",
+  placeAt = (p, x, y) => {
     if (!p) return;
-    const s = (n, v) => p.style.setProperty("--aioros-" + n, v + "px");
+    const s = (n, v) => p.style.setProperty("--aioros-" + n, v + "px"),
+      m = rtl(p);
     s("x", x);
     s("y", y);
     show(p);
     const r = p.getBoundingClientRect();
-    r.right > innerWidth && s("x", Math.max(0, x - r.width));
+    m ? s("x", x + 1 - r.width < 0 ? x : x + 1 - r.width) : r.right > innerWidth && s("x", Math.max(0, x - r.width));
     r.bottom > innerHeight && s("y", Math.max(0, y - r.height));
   },
   hoverShow = (w, o) => {
@@ -90,8 +92,9 @@ const tipAt = (t, e) => {
       s.top = parseFloat(s.top) + (u - q.top) / k + "px";
     };
   at(x + h, y + v);
-  const r = t.getBoundingClientRect();
-  at(r.right > innerWidth ? Math.max(0, x + 1 - h - r.width) : x + h, r.bottom > innerHeight ? Math.max(0, y + 1 - v - r.height) : y + v);
+  const r = t.getBoundingClientRect(),
+    across = rtl(t) ? x + 1 - r.width + h < 0 ? x + h : x + 1 - r.width + h : r.right > innerWidth ? Math.max(0, x + 1 - h - r.width) : x + h;
+  at(across, r.bottom > innerHeight ? Math.max(0, y + 1 - v - r.height) : y + v);
 };
 doc.addEventListener("pointerover", e => {
   const w = closest(e.target, ".tip"),
@@ -134,7 +137,7 @@ doc.addEventListener("keydown", e => {
   if (w && !closest(t, "[popover]") && (k == "ContextMenu" || e.shiftKey && k == "F10")) {
     e.preventDefault();
     const r = t.getBoundingClientRect();
-    placeAt(byId(w.dataset.aiorosContext), r.left, r.bottom);
+    placeAt(byId(w.dataset.aiorosContext), rtl(t) ? r.right : r.left, r.bottom);
     return;
   }
   if (k == "Escape") doc.querySelectorAll(".tip").forEach(x => (x.matches(":hover") || x.querySelector(":focus-visible")) && (x.dataset.off = ""));
@@ -207,7 +210,7 @@ doc.addEventListener("contextmenu", e => {
   if (p && w.contains(p)) return;
   const k = !e.clientX && !e.clientY,
     r = k && e.target.getBoundingClientRect(),
-    f = () => placeAt(byId(w.dataset.aiorosContext), k ? r.left : e.clientX, k ? r.bottom : e.clientY);
+    f = () => placeAt(byId(w.dataset.aiorosContext), k ? rtl(e.target) ? r.right : r.left : e.clientX, k ? r.bottom : e.clientY);
   e.buttons ? pointerPath = f : f();
 });
 doc.addEventListener("pointerup", () => {

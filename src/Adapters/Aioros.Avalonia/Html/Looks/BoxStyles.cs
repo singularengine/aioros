@@ -276,7 +276,7 @@ internal static class BoxStyles
 
         var right = center ? "auto" : CssValues.Px(margin.Right);
         var left = center ? Centered(margin, Math.Max(control.MaxWidth, control.MinWidth)) : CssValues.Px(margin.Left);
-        style.Append(CssValues.Margin(CssValues.Px(margin.Top), right, CssValues.Px(margin.Bottom), left));
+        style.Append(CssValues.Margin(CssValues.Px(margin.Top), right, CssValues.Px(margin.Bottom), left, MirroredFlows.Turned(control)));
         if (center)
         {
             var sides = margin.Left + margin.Right;
@@ -330,8 +330,9 @@ internal static class BoxStyles
         var settled = Entrances.Matrix(control.RenderTransform);
         if ((bound || settled is { IsIdentity: false }) && control.Parent is not LayoutTransformControl)
         {
-            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{Settled(control, settled!.Value)};");
-            style.Append(control.RenderTransformOrigin == RelativePoint.Center ? string.Empty : $"transform-origin:{CssValues.Origin(control.RenderTransformOrigin)};");
+            var mirrored = MirroredFlows.Mirrored(control);
+            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{MirroredFlows.Transform(Settled(control, settled!.Value), mirrored)};");
+            style.Append(MirroredFlows.OriginOf(control, mirrored));
         }
 
         style.Append(Clipping.Box(control));

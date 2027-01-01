@@ -314,13 +314,25 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     public Control? Untabbed { get; set; }
 
     /// <summary>The element's <c>dir</c> where its flow direction differs from its parent's, as Avalonia mirrors it there.</summary>
-    private static string Direction(Control control) =>
+    public static string Direction(Control control) =>
         control.FlowDirection == ((control.GetVisualParent() as Control)?.FlowDirection ?? global::Avalonia.Media.FlowDirection.LeftToRight) ? string.Empty
         : control.FlowDirection == global::Avalonia.Media.FlowDirection.RightToLeft ? " dir=\"rtl\"" : " dir=\"ltr\"";
 
     /// <summary>The focus the control gets as it shows: the prompt's focused control, or one the app's code focuses as the page loads.</summary>
     private string Focus(Control control) =>
         ReferenceEquals(control, AutoFocus) ? " autofocus" : AutoFocus is null ? Events.HandledEvents.Focus(control) : string.Empty;
+
+    /// <summary>The control's <c>dir</c>, unless the first element its writer opened already carries it (<see cref="PlanRecorder.Flow"/>).</summary>
+    private string Directed(Control control)
+    {
+        if (ReferenceEquals(Plan.Directed, control))
+        {
+            return string.Empty;
+        }
+
+        Plan.Flow = Plan.Flow is { } pending && ReferenceEquals(pending.Control, control) ? null : Plan.Flow;
+        return Direction(control);
+    }
 
     /// <summary>The marks of a region holding answers and of a button waiting for one (<c>a:Web.Answers</c>, <c>a:Web.NeedsAnswer</c>), and of a region answering keys and its buttons' keys (<c>a:Web.KeyScope</c>, <c>a:Web.Keys</c>).</summary>
     private static string AnswerMarks(Control control) =>
@@ -351,7 +363,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
             Looks.TabOrder.Write(Plan, control);
         }
 
-        Plan.Literal(Direction(control) + AnswerMarks(control));
+        Plan.Literal(Directed(control) + AnswerMarks(control));
 
         if (DescribedBy.TryGetValue(control, out var tip) && (tip.Shown is not null || ToolTip.GetTip(control) is not null || Flags.OtherTip(control) is not null) && !Describes(control))
         {

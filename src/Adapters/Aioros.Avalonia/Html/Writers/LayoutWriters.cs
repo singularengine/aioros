@@ -146,7 +146,8 @@ internal static class LayoutWriters
         var size = bounds.Size;
         var placed = matrix * Matrix.CreateTranslation(-bounds.X, -bounds.Y);
         style.Append(CultureInfo.InvariantCulture, $"width:{CssValues.Px(size.Width)};height:{CssValues.Px(size.Height)};");
-        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;transform:{CssValues.Matrix(placed)};");
+        var mirrored = RightToLeft(control);
+        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:{Corner(mirrored)};transform:{MirroredFlows.Transform(CssValues.Matrix(placed), mirrored)};");
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, transform)}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
@@ -196,9 +197,10 @@ internal static class LayoutWriters
         }
 
         var inner = child.DesiredSize;
-        var size = string.Create(CultureInfo.InvariantCulture, $"{inner.Width},{inner.Height}");
+        var mirrored = RightToLeft(control);
+        var size = string.Create(CultureInfo.InvariantCulture, $"{inner.Width},{inner.Height}") + (mirrored ? ",mirrored" : string.Empty);
         var style = Transformed(context, control, parent);
-        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:0 0;");
+        var transform = new System.Text.StringBuilder($"width:{CssValues.Px(inner.Width)};height:{CssValues.Px(inner.Height)};transform-origin:{Corner(mirrored)};");
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\" style=\"");
         context.Plan.Value(control, LayoutTransformControl.LayoutTransformProperty, ValueFormat.LayoutBox, size);
         context.Plan.Literal($"\"><div class=\"{context.Sheet.Class(null, transform)}\" style=\"");
@@ -223,12 +225,22 @@ internal static class LayoutWriters
         return $"width:{CssValues.Px(bounds.Width)};height:{CssValues.Px(bounds.Height)}";
     };
 
-    /// <summary>The child's matrix under a bound layout transform, moved by the corner of its transformed bounds as Avalonia's arrange moves it.</summary>
+    /// <summary>The child's matrix under a bound layout transform, moved by the corner of its transformed bounds as Avalonia's arrange moves it, mirrored in a control that flows right to left.</summary>
     public static ValueFormatter Placement(string? size) => value =>
     {
         var (bounds, matrix) = Bounds(size, value);
-        return $"transform:{CssValues.Matrix(matrix * Matrix.CreateTranslation(-bounds.X, -bounds.Y))}";
+        return $"transform:{MirroredFlows.Transform(CssValues.Matrix(matrix * Matrix.CreateTranslation(-bounds.X, -bounds.Y)), size?.EndsWith(",mirrored", StringComparison.Ordinal) == true)}";
     };
+
+    /// <summary>
+    /// Whether a layout transform control flows right to left: its child, transformed about its top left corner in the
+    /// control's space, is drawn through the control's mirror (<see cref="MirroredFlows"/>), so the web transforms it
+    /// about its top right corner, conjugated by the mirror.
+    /// </summary>
+    public static bool RightToLeft(LayoutTransformControl control) => control.FlowDirection == global::Avalonia.Media.FlowDirection.RightToLeft;
+
+    /// <summary>The corner a layout transform's child is transformed about: its top left, its top right where it is mirrored.</summary>
+    public static string Corner(bool mirrored) => mirrored ? "100% 0" : "0 0";
 
     private static (Rect Bounds, Matrix Matrix) Bounds(string? size, object? value)
     {

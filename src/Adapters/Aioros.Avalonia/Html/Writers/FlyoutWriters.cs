@@ -128,7 +128,7 @@ internal static class FlyoutWriters
         context.Sheet.AddRule("fly", FlyCss);
         var entrance = presenter is null ? null : Entered(context, presenter, Web.GetSwitchOffset(owner));
         var look = presenter is null ? Look(context, owner) : context.Sheet.Class(null, SurfaceLooks.Of(presenter));
-        var place = extra is null ? $" style=\"position-anchor:{anchor ?? "--" + id};{Placements.Of(flyout)}\"" : string.Empty;
+        var place = extra is null ? $" style=\"position-anchor:{anchor ?? "--" + id};{Placements.Of(flyout, owner)}\"" : string.Empty;
         context.Plan.Literal($"<div popover{kind} id=\"{id}\" role=\"dialog\"{OutsidePresses.Of(context, flyout)}{(WrittenOpen(flyout) ? " data-aioros-open" : string.Empty)} class=\"{CssValues.Join(CssValues.Join("fly " + look, extra), entrance)}\"{place}>");
         if (flyout.Content is Control content)
         {

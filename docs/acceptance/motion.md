@@ -411,3 +411,13 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a style animation of a border with a padding of 8 whose `MaxHeight` goes from 0 at `0%` to 400 at `100%`
 - **When** the page is rendered
 - **Then** its keyframes are `0%{max-height:0px;padding:0px 8px 0px 8px;}100%{max-height:400px;}`, the frame that fits leaving the padding to the border's own.
+
+## Right-to-left motion
+
+### MOTION-116: A canvas child's animated place moves on the mirrored side in a right-to-left canvas
+
+*Precedent: Avalonia's style animations animate `Canvas.Left` like any double property, the canvas arranging the child at each frame's value (`Canvas.ArrangeChild`, Avalonia 12.2.1 `src/Avalonia.Controls/Canvas.cs:164-212`), and a `DoubleTransition` on `Canvas.Left` eases it, both in the canvas's space, which Avalonia mirrors in a right-to-left flow (`Visual.cs:840-861`). The web places a canvas child by the inset its side is written with (LAYOUT-296), so its key frames and its transition name that inset: a key frame that named `left` would move the physical left side a mirrored child is not placed by, and a key frame of `Canvas.Left` was not written at all.*
+
+- **Given** a right-to-left canvas whose style animates a border's `Canvas.Left` from 20 to 300 over 126 seconds without end, and a right-to-left canvas whose border at `Canvas.Left="20"` eases it with a 300 ms `DoubleTransition`; and the same animation in a left-to-right canvas
+- **When** the pages are rendered, and the first compared with Avalonia's render at the animation's start
+- **Then** the animated border is at x 330 on both targets, its key frames are `0%{right:20px;}100%{right:300px;}`, the eased border's transition is `right 300ms`, and the left-to-right key frames are `0%{left:20px;}100%{left:300px;}`.

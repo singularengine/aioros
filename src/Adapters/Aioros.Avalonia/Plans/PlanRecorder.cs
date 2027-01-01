@@ -49,14 +49,22 @@ internal sealed class PlanRecorder
     /// <summary>The mark the next element opened carries, in a design render.</summary>
     public string? Mark { get; set; }
 
+    /// <summary>The <c>dir</c> of the control being written, which the next element opened carries when the control's writer writes no attributes of its own (<see cref="Html.HtmlContext.Attributes"/>).</summary>
+    public (Control Control, string Text)? Flow { get; set; }
+
+    /// <summary>The control whose <c>dir</c> an element opened has carried, so its own attributes do not write it again.</summary>
+    public Control? Directed { get; private set; }
+
     private string Marked(string text)
     {
-        if (Mark is not { } pending || Html.DesignMarks.Place(text, pending) is not { } marked)
+        var pending = (Design ? Mark : null) + Flow?.Text;
+        if (pending.Length == 0 || Html.DesignMarks.Place(text, pending) is not { } marked)
         {
             return text;
         }
 
-        Mark = null;
+        Mark = Design ? null : Mark;
+        (Directed, Flow) = Flow is { } flow ? (flow.Control, null) : (Directed, Flow);
         return marked;
     }
 
@@ -84,7 +92,7 @@ internal sealed class PlanRecorder
 
     private void Written(string text)
     {
-        if (Design)
+        if (Design || Flow is not null)
         {
             text = Marked(text);
         }

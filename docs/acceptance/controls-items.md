@@ -1266,3 +1266,25 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a combo box 200 px wide and 70 px tall, its selected item a text longer than its width, aligned `Top`
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** the text takes one line at the top, as on the desktop, and no ink is drawn in the rows below it but the drop-down glyph's.
+
+## Conformance, data grid columns
+
+### ITEMS-393: A data grid's columns take the widths their lengths give them
+
+*Precedent: Avalonia grows an automatic column to the widest realized cell (`DataGridCellsPresenter.MeasureOverride`, for `Auto` and `SizeToCells`) and to its header (`DataGridColumnHeadersPresenter.MeasureOverride`, for `Auto` and `SizeToHeader`), each through `DataGrid.AutoSizeColumn`, within the column's `ActualMinWidth` (its own, else the grid's `MinColumnWidth` of 20) and `ActualMaxWidth`; a pixel width is kept, a star column shares the room the others leave, and the filler column takes what is left (Avalonia.Controls.DataGrid 12.1.2 `Primitives/DataGridCellsPresenter.cs:251-273`, `Primitives/DataGridColumnHeadersPresenter.cs:341-364`, `DataGridColumns.cs:78-110`, `DataGridColumn.cs:112-132`). A fixed table shares the room left by its sized columns equally among the others (CSS 2.1 §17.5.2.1), so every automatic column was as wide as the rest. A grid with a column sized by its content is now a CSS grid (CSS Grid 2 `subgrid` rows, as WAI-ARIA's grid pattern allows any layout under `role="grid"`), whose tracks are `max-content` for an automatic column, pixels, `fr` for a star and the filler's `1fr`; a header or a cell its column does not grow to asks nothing of its track (percentages that resolve to nothing while the track is sized, CSS Sizing 3 §5.2.1).*
+
+- **Given** the matrix's data grid, two automatic columns, in a grid cell at 1600 px, in a horizontal stack, in a wrap panel, on a canvas, docked, in a border at 390 px, and 150 px wide in a stack at 390 px; a grid with a `SizeToCells` column under a long header and a `SizeToHeader` column under a short one; a grid with an automatic column of `MinWidth=120` and one of `MaxWidth=50`; a grid with a 60 px column, an automatic one and star columns of 1 and 2; an automatic grid with one frozen column; and an automatic grid flowing right to left
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each column's header and cells are where the desktop draws them, within 2 px: an automatic column as wide as its widest header or cell, a `SizeToCells` column as its cells with its header cut, a `SizeToHeader` column as its header with its cells cut, each within its limits, the star columns sharing what is left as 1 to 2, and a grid its parent sizes by its content as wide as its columns.
+
+### ITEMS-394: A data grid's automatic columns are measured by the browser, not the plan
+
+- **Given** a data grid whose rows are bound to the model, with an automatic column, a `SizeToCells` column, a `SizeToHeader` column, a 60 px column and a star column
+- **When** the page is compiled and rendered for a short list and for a list with a long name
+- **Then** the plan is kept, the table's class lays it out as a grid of `max-content max-content max-content 60px minmax(20px,1fr)` tracks, the `SizeToCells` header and the `SizeToHeader` cells ask nothing of their tracks (`width:0;min-width:max(100%,20px)`), and both renders share that class, the long name widening its column in the browser.
+
+### ITEMS-395: A data grid's box values bound to the model hold its box
+
+- **Given** a data grid whose `Height`, `MaxWidth` and `MaxHeight` are bound to the model in a grid cell at 390 px, and one whose `Width`, `Height` and limits are all bound in a vertical stack at 390 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each grid's box is where the desktop has it, within 2 px, its bound values written in its inline style as the model gives them.

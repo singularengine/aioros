@@ -451,7 +451,7 @@ internal static class BoxStyles
     /// viewer, whose slot grows past the viewport, the parent centers the margin box (LAYOUT-213); elsewhere auto margins
     /// and a relative shift of half the margins' difference place it, at a page's root too (LAYOUT-214).
     /// </summary>
-    private const string CenteredMark = "--aioros-centered:1;";
+    public const string CenteredMark = "--aioros-centered:1;";
 
     /// <summary>
     /// Takes the centered mark out of a box and gives its class, whose rule has its parent center its margin box
@@ -574,7 +574,7 @@ internal static class BoxStyles
 
         style.Append(Placed(control) switch
         {
-            VerticalAlignment.Stretch when double.IsNaN(control.Height) => ScrolledOn(control, across: false) ? Grows : Fills,
+            VerticalAlignment.Stretch when double.IsNaN(control.Height) => (ScrolledOn(control, across: false) ? Grows : Fills) + SelfAlignment.Held(control, Scrolled(control)),
             VerticalAlignment.Top => string.Empty,
             _ when SelfAlignment.Fitted(control) => string.Empty,
             VerticalAlignment.Bottom => "margin-top:auto;",

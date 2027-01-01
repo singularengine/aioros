@@ -1673,3 +1673,13 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a horizontal stack with a spacing of -6 holding a 40 by 30 px border and, second, a 40 by 30 px border that flows right to left: with no margin, with a margin of 12,0,0,0, and with a margin of 12,0,0,0 the model gives; and a right-to-left stack whose second border flows left to right, with no margin and with a margin of 12,0,0,0
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each second border is where the desktop draws it, 6 px over the first and its margin further, on the side the stack's flow leads with.
+
+## Conformance, stretched children
+
+### LAYOUT-306: A stretched only child its maximum height holds below its slot is centered in it
+
+*Precedent: `Layoutable.ArrangeCore` arranges a stretched child at its slot's size clamped by its `MaxHeight`, and centers the smaller box in the slot (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:665-740`), in a scroll viewer's content as anywhere else. The web's column grew the child to its `max-height` and left it at the top; auto margins center it in a flex column (CSS Flexbox 1 §8.1), and a scroll viewer's content, whose height is its child's, centers it by its `safe center` mark.*
+
+- **Given** an image with `MaxHeight=24` stretched in a scroll viewer, with and without margins, and a border with `MaxHeight=24` stretched in a scroll viewer
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each child is centered in its slot, where the desktop draws it, within 2 px.

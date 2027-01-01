@@ -36,6 +36,40 @@ internal static class MeasureRoom
     }
 
     /// <summary>
+    /// The length of the first ancestor that bounds the axis with a length or a maximum of its own, or of a grid's fixed
+    /// tracks, where Avalonia measures the control with room: the most room it can be given, which a parent the browser
+    /// sizes by its content is clamped to as Avalonia's is; NaN where the room comes from the window or none is given.
+    /// </summary>
+    public static double Bound(Control control, bool horizontal)
+    {
+        Visual child = control;
+        for (var parent = control.GetVisualParent(); parent is not null; child = parent, parent = parent.GetVisualParent())
+        {
+            if (child is Layoutable sized && child != control && Bounds(sized, horizontal))
+            {
+                return Length(sized, horizontal);
+            }
+
+            if (Opens(parent, child, horizontal) is { } open)
+            {
+                return open ? double.NaN : Fixed(parent, child, horizontal);
+            }
+        }
+
+        return double.NaN;
+    }
+
+    private static double Length(Layoutable sized, bool horizontal) =>
+        (horizontal ? sized.Width : sized.Height) is var length && double.IsNaN(length) ? (horizontal ? sized.MaxWidth : sized.MaxHeight) : length;
+
+    private static double Fixed(Visual parent, Visual child, bool horizontal) =>
+        parent is Grid grid && child is Control cell
+            ? (horizontal ? grid.ColumnDefinitions.Select(static column => column.Width).ToList() : grid.RowDefinitions.Select(static row => row.Height).ToList())
+                .Skip(Math.Max(0, horizontal ? Grid.GetColumn(cell) : Grid.GetRow(cell))).Take(Math.Max(1, horizontal ? Grid.GetColumnSpan(cell) : Grid.GetRowSpan(cell)))
+                .Where(static length => length.IsAbsolute).Sum(static length => length.Value)
+            : double.NaN;
+
+    /// <summary>
     /// The width below which a grid the control's height comes from stacks its cells (<c>a:Web.StackBelow</c>), or NaN:
     /// below it the grid's rows are sized by their content, so the control is measured with unbounded height there, as
     /// Avalonia measures a vertical stack's children, unless an ancestor between them bounds the height.

@@ -114,9 +114,10 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        var image = Assert.Single(Regex.Matches(html, "^<img src=\"/_aioros/images/([0-9a-f]{16})/Aioros.Avalonia.Tests/Assets/dot.png\" alt=\"A red dot\" width=\"2\" height=\"2\" class=\"(k[0-9a-f]+)\">$"));
-        Assert.Equal(Fingerprint("Assets/dot.png"), image.Groups[1].Value);
-        Assert.Contains($".{image.Groups[2].Value}{{width:40px;align-self:flex-start;flex:1 1 0%;min-height:0;height:auto;object-fit:cover;}}", page.Css, StringComparison.Ordinal);
+        var image = Assert.Single(Regex.Matches(html, "^<span class=\"(k[0-9a-f]+)\" style=\"--iw:2;--ih:2\"><img src=\"/_aioros/images/([0-9a-f]{16})/Aioros.Avalonia.Tests/Assets/dot.png\" alt=\"A red dot\" width=\"2\" height=\"2\" class=\"(k[0-9a-f]+)\"></span>$"));
+        Assert.Equal(Fingerprint("Assets/dot.png"), image.Groups[2].Value);
+        Assert.Matches($"\\.{image.Groups[1].Value}\\{{[^}}]*width:40px;[^}}]*container-type:size;", page.Css);
+        Assert.Matches($"\\.{image.Groups[3].Value}\\{{[^}}]*width:100cqw;height:100cqh;[^}}]*object-fit:cover;", page.Css);
         Assert.DoesNotContain("data:", html, StringComparison.Ordinal);
         foreach (var format in new[] { "jpg", "gif", "webp", "bmp" })
         {
@@ -265,9 +266,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         var web = await BrowserLayout.ServedScreenshotAsync(page, 320, 320);
         var desktop = await fixture.CaptureAsync(Body, width: 320, height: 320);
 
-        Assert.Equal(2, page.Css.Split("width:100%;").Length - 1);
-        Assert.Contains("width:calc(100% - 20px);", page.Css, StringComparison.Ordinal);
-        Assert.Equal(2, page.Css.Split("width:auto;").Length - 1);
+        Assert.Equal(1, page.Css.Split("aspect-ratio:var(--iw)/var(--ih);").Length - 1);
         Assert.InRange(Pixels.Differing(desktop, web, 320, 320), 0, 0.03);
     }
 
@@ -950,10 +949,14 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         string Rule(string name) => Regex.Match(page.Css, $"\\.{Regex.Match(html, $"alt=\"{name}\"[^>]* class=\"(k[0-9a-f]+)\"").Groups[1].Value}\\{{([^}}]*)\\}}").Groups[1].Value;
+        string Slot(string name) => Regex.Match(page.Css, $"\\.{Regex.Match(html, $"<span class=\"(k[0-9a-f]+)[^\"]*\" style=\"[^\"]*\"><img [^>]*alt=\"{name}\"").Groups[1].Value}\\{{([^}}]*)\\}}").Groups[1].Value;
 
-        Assert.Contains("width:100%;height:100%;object-fit:cover;", Rule("Cover"), StringComparison.Ordinal);
-        Assert.Contains("width:100%;height:100%;object-fit:fill;", Rule("Fill"), StringComparison.Ordinal);
-        Assert.Contains("max-width:100%;height:auto;object-fit:cover;", Rule("Stacked"), StringComparison.Ordinal);
+        Assert.Contains("width:100cqw;height:100cqh;justify-self:center;align-self:center;object-fit:cover;", Rule("Cover"), StringComparison.Ordinal);
+        Assert.Contains("width:100cqw;height:100cqh;justify-self:center;align-self:center;object-fit:fill;", Rule("Fill"), StringComparison.Ordinal);
+        Assert.DoesNotContain("aspect-ratio", Slot("Cover"), StringComparison.Ordinal);
+        Assert.Contains("container-type:size;", Slot("Cover"), StringComparison.Ordinal);
+        Assert.Contains("aspect-ratio:var(--iw)/var(--ih);", Slot("Stacked"), StringComparison.Ordinal);
+        Assert.Contains("object-fit:cover;", Rule("Stacked"), StringComparison.Ordinal);
     }
 
     [Fact]

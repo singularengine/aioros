@@ -186,6 +186,25 @@ public sealed class ImageVariantTests(EngineFixture fixture)
         Assert.Contains($"<img src=\"{Address("dot")}\" alt=\"\" width=\"2\" height=\"2\"", EngineFixture.Body(property, new AssetPicture { Texture = "dot" }), StringComparison.Ordinal);
     }
 
+    [Fact]
+    [Trait("AC", "MEDIA-294")]
+    public async Task ABoundImageSourceKeepsOnePlanForEveryBitmapsSizeAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync("""<Image Source="{Binding Picture}" Width="100" HorizontalAlignment="Left" />""", new AssetPicture(), new AssetPicture { Texture = "dot" });
+        var halves = EngineFixture.Body(page, new AssetPicture());
+        var dot = EngineFixture.Body(page, new AssetPicture { Texture = "dot" });
+        var covering = await fixture.CompileAsync("""<Image Source="{Binding Picture}" Stretch="UniformToFill" StretchDirection="DownOnly" Width="100" Height="50" />""", new AssetPicture());
+
+        Assert.Contains("--iw:40;--ih:20", halves, StringComparison.Ordinal);
+        Assert.Contains("--iw:2;--ih:2", dot, StringComparison.Ordinal);
+        Assert.Equal(Classes(halves), Classes(dot));
+        Assert.False(covering.Reusable);
+        Assert.Contains("an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box", covering.Failure, StringComparison.Ordinal);
+        Assert.Contains("@container (width > 40px) or (height > 20px)", covering.Css, StringComparison.Ordinal);
+    }
+
+    private static string Classes(string body) => string.Join(' ', System.Text.RegularExpressions.Regex.Matches(body, "class=\"([^\"]*)\"").Select(static match => match.Groups[1].Value));
+
     private static string Address(string name) =>
         $"/_aioros/images/{Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.Read(typeof(ImageVariantTests).Assembly, $"Assets/{name}.png")!).AsSpan(0, 8))}/Aioros.Avalonia.Tests/Assets/{name}.png";
 }

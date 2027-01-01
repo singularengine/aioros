@@ -37,18 +37,20 @@ internal static class DataGridWriters
         BoxStyles.Font(style, grid.FontSize, grid.FontWeight, grid.Foreground);
         BoxStyles.Fill(style, grid.Background, grid.BorderBrush, grid.BorderThickness, grid.CornerRadius, default);
         style.Append("overflow:auto;outline:none;");
-        using var realized = Realized(grid, window);
         var columns = grid.Columns.Where(column => column.IsVisible).OrderBy(column => column.DisplayIndex).ToList();
-        style.Append(Intrinsic(grid, columns));
+        style.Append(DataGridTracks.Intrinsic(grid, columns));
+        context.Fields.Add(grid);
+        context.Plan.Literal("<div");
+        context.Root(grid, "c", style, attributes: false);
+        context.Plan.Literal($" data-aioros-grid tabindex=\"{TabIndex(grid)}\"{DataGridPosts.Change(grid, columns)}{top}>");
+        using var realized = Realized(grid, window);
         var rows = Rows(grid, window);
         var headers = DataGridHeaders.Realized(grid, columns);
         var sorts = columns.Select(column => DataGridHeaders.Sort(grid, column, rows)).ToList();
         var table = TableClass(context, grid, columns, headers, sorts.Exists(sort => sort is not null));
-        context.Fields.Add(grid);
-        context.Plan.Literal($"<div class=\"{context.Classes(grid, "c", style)}\" data-aioros-grid tabindex=\"{(grid.IsTabStop ? TabOrder.Index(grid) ?? 0 : -1).ToString(CultureInfo.InvariantCulture)}\"{DataGridPosts.Change(grid, columns)}{top}>");
-        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\"{Least(grid, columns)}");
+        context.Plan.Literal($"<table role=\"grid\" class=\"{table}\"{DataGridTracks.Least(grid, columns)}");
         DataGridHeaders.Unsorted(context, grid, sorts.Exists(sort => sort is not null));
-        context.Plan.Literal($">{ColumnGroup(grid, columns)}");
+        context.Plan.Literal($">{DataGridTracks.ColumnGroup(grid, columns)}");
         if (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Column))
         {
             DataGridHeaders.Write(context, grid, columns, headers, sorts);
@@ -59,16 +61,7 @@ internal static class DataGridWriters
         context.Plan.Literal("</div>");
     }
 
-    /// <summary>
-    /// The grid's width where its parent sizes it by its content: its columns' widths, its row headers' and its border's,
-    /// as <c>DataGrid.MeasureOverride</c> desires them with unbounded room, where a table a percentage wide would be a
-    /// million pixels wide in a row (<see cref="IntrinsicWidths"/>); nothing for a grid with a width of its own, or with a
-    /// column that is not of a fixed width, whose width comes from the rows the model gives and is no part of the page's plan.
-    /// </summary>
-    private static string Intrinsic(DataGrid grid, List<DataGridColumn> columns) =>
-        !double.IsNaN(grid.Width) || LocalBindings.IsBound(grid, Layoutable.WidthProperty) || !columns.TrueForAll(column => column.Width.IsAbsolute)
-            ? string.Empty
-            : IntrinsicWidths.Of(columns.Sum(column => column.Width.Value) + (grid.HeadersVisibility.HasFlag(DataGridHeadersVisibility.Row) && double.IsFinite(grid.RowHeaderWidth) ? grid.RowHeaderWidth : 0) + grid.BorderThickness.Left + grid.BorderThickness.Right);
+    private static string TabIndex(DataGrid grid) => (grid.IsTabStop ? TabOrder.Index(grid) ?? 0 : -1).ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The items the grid shows, in its view's order: its collection view's, or its list's.</summary>
     public static IList Items(DataGrid grid) => grid.ItemsSource switch
@@ -305,7 +298,7 @@ internal static class DataGridWriters
             context.Plan.Literal("</td>");
         }
 
-        if (Filled(grid, columns))
+        if (DataGridTracks.Filled(grid, columns))
         {
             context.Plan.Literal("<td data-fill></td>");
         }
@@ -313,16 +306,8 @@ internal static class DataGridWriters
         DataGridParts.WriteDetails(context, grid, row, details, Span(grid, columns));
     }
 
-    /// <summary>
-    /// Whether the grid's columns leave room at its right, which Avalonia fills with a column of no content that carries the
-    /// rows' backgrounds and lines: always for columns all of a fixed width, which keep it at any width of the grid (ITEMS-371).
-    /// </summary>
-    public static bool Filled(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
-        !columns.Any(column => column.Width.IsStar)
-        && (columns.All(column => column.Width.IsAbsolute) || columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1);
-
     /// <summary>The cells a row spans, its columns', the filler's and a grouped grid's indent.</summary>
-    public static int Span(DataGrid grid, IReadOnlyList<DataGridColumn> columns) => columns.Count + (Filled(grid, columns) ? 1 : 0) + (DataGridParts.Indent(grid) > 0 ? 1 : 0);
+    public static int Span(DataGrid grid, IReadOnlyList<DataGridColumn> columns) => columns.Count + (DataGridTracks.Filled(grid, columns) ? 1 : 0) + (DataGridParts.Indent(grid) > 0 ? 1 : 0);
 
     /// <summary>
     /// The table's look: its cells', its headers' from the first header Avalonia realized (its font, height, padding,
@@ -336,7 +321,7 @@ internal static class DataGridWriters
         var padding = (header?.Padding ?? default) + new Thickness(0, 0, DataGridHeaders.GlyphRoom(header) + (header is { AreSeparatorsVisible: true } ? 1 : 0), 0);
         var css =
             "{border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%}" +
-            "| :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;vertical-align:middle}" +
+            "| :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start;vertical-align:middle}| td{overflow:clip;overflow-clip-margin:content-box}| thead th>span{display:block;overflow:hidden;text-overflow:inherit}" +
             $"| thead th{{font-weight:{(int)(header?.FontWeight ?? global::Avalonia.Media.FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};{CssValues.Padding(header is null ? default : padding)}" +
             $"background:{CssValues.Brush(header?.Background) ?? DataGridLooks.Opaque(grid)};color:{CssValues.Brush(DataGridHeaders.Text(header)?.Foreground ?? header?.Foreground) ?? "inherit"}{Align(header)}{DataGridHeaders.Cut(header)}}}" +
             "| td>div.c{height:100%}" +
@@ -344,7 +329,8 @@ internal static class DataGridWriters
             (sorted ? DataGridHeaders.Glyphs(grid, header) : string.Empty) +
             DataGridLooks.Lines(grid) +
             DataGridParts.GroupRules(grid, padding) +
-            DataGridLooks.Frozen(grid, columns);
+            DataGridLooks.Frozen(grid, columns) +
+            DataGridTracks.Rules(grid, columns, padding);
         var name = "dg" + CssValues.Hash(css);
         context.Sheet.AddRule(name, string.Concat(css.Split('|').Select(rule => "." + name + rule)) + "\n");
         return name;
@@ -360,34 +346,4 @@ internal static class DataGridWriters
 
     /// <summary>What a row's cells are written from: the visible columns, their sorts, and the grid's own details mode, which realizing every row's details sets aside while the rows are written.</summary>
     private readonly record struct Cells(IReadOnlyList<DataGridColumn> Columns, IReadOnlyList<DataGridSorting?> Sorts, DataGridRowDetailsVisibilityMode Details);
-
-    /// <summary>The columns' widths, each column whose cells the visitor edits in place marked <c>data-aioros-edit</c> for the grid module.</summary>
-    private static string ColumnGroup(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
-    {
-        var stars = columns.Where(column => column.Width.IsStar).Sum(column => column.Width.Value);
-        var html = new StringBuilder(DataGridParts.Indent(grid) is var indent and > 0 ? $"<colgroup><col style=\"width:{CssValues.Px(indent)}\">" : "<colgroup>");
-        foreach (var column in columns)
-        {
-            var edit = DataGridParts.Editable(grid, column) ? " data-aioros-edit" : string.Empty;
-            html.Append(column.Width switch
-            {
-                { IsAbsolute: true } width => $"<col{edit} style=\"width:{CssValues.Px(width.Value)}\">",
-                { IsStar: true } width when stars > 0 => $"<col{edit} style=\"width:{TableColumns.Share(width.Value, stars)}\">",
-                _ => $"<col{edit}>",
-            });
-        }
-
-        return html.Append(Filled(grid, columns) ? "<col data-fill></colgroup>" : "</colgroup>").ToString();
-    }
-
-    /// <summary>
-    /// The table's least width where it has star columns: its fixed columns' widths and each star column's minimum
-    /// (<c>DataGridColumn.MinWidth</c>, else the grid's <c>MinColumnWidth</c>, 20 by default), so a star column the fixed
-    /// ones squeeze keeps that minimum, as Avalonia's star sizing keeps it (<c>DataGridColumn.ActualMinWidth</c>), where a
-    /// fixed table would give it nothing (ITEMS-377).
-    /// </summary>
-    private static string Least(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
-        !columns.Any(static column => column.Width.IsStar) || columns.Any(static column => column.Width.IsAuto || column.Width.IsSizeToCells || column.Width.IsSizeToHeader)
-            ? string.Empty
-            : $" style=\"min-width:{CssValues.Px(DataGridParts.Indent(grid) + columns.Sum(column => column.Width.IsStar ? (column.MinWidth > 0 ? column.MinWidth : grid.MinColumnWidth) : column.Width.Value))}\"";
 }

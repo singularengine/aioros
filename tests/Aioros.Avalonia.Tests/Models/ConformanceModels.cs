@@ -54,3 +54,10 @@ public sealed class ConformanceValues
 
 /// <summary>A row of the items a case's list or grid shows.</summary>
 public sealed record ConformanceRow(string Name, int Amount);
+
+public sealed class ConformanceLedger
+{
+    public static ConformanceLedger Lengthy => new() { Rows = [new("Ada", 12), new("Grace Brewster Murray Hopper", 7)] };
+
+    public IReadOnlyList<ConformanceRow> Rows { get; init; } = [new("Ada", 12), new("Grace", 7)];
+}

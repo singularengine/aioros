@@ -440,7 +440,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
 
         Assert.Matches(
             "<table role=\"grid\" class=\"dg[0-9a-f]+\" style=\"min-width:100px\"><colgroup><col style=\"width:100%\"><col style=\"width:80px\"></colgroup>" +
-            "<thead><tr><th data-aioros-sort=\"t\">Name</th><th>Stock</th></tr></thead><tbody>",
+            "<thead><tr><th data-aioros-sort=\"t\"><span>Name</span></th><th><span>Stock</span></th></tr></thead><tbody>",
             html);
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(html, "<tr class="));
         Assert.Matches("<tr class=\"[^\"]*\"><td hidden><input [^>]*value=\"2\"[^>]*></td><td data-aioros-sort-key=\"Paper\">Paper</td><td><div class=\"c\"><div[^>]*>500</div></div></td></tr></tbody></table>", html);
@@ -532,7 +532,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var cleared = await tab.EvaluateAsync<string>(Rows);
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Matches("<th data-aioros-sort=\"t\" data-aioros-sort-as=\"0\">Name</th><th data-aioros-sort=\"n\">Stock</th><th data-aioros-sort-as=\"0\">Fixed</th>", html);
+        Assert.Matches("<th data-aioros-sort=\"t\" data-aioros-sort-as=\"0\"><span>Name</span></th><th data-aioros-sort=\"n\"><span>Stock</span></th><th data-aioros-sort-as=\"0\"><span>Fixed</span></th>", html);
         Assert.Matches("<td data-aioros-sort-key=\"Clips\">Clips</td><td data-aioros-sort-key=\"12\">", html);
         Assert.DoesNotContain("data-aioros-sort", unsorted, StringComparison.Ordinal);
         Assert.Equal("Clips,Ink,Paper,Pens|ascending,-,ascending", byName);

@@ -193,7 +193,7 @@ internal static class MenuItemLooks
         }
 
         var fill = CssValues.Paint(line.Background) ?? CssValues.Paint(line.GetVisualDescendants().OfType<Border>().FirstOrDefault()?.Background);
-        var style = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"height:{CssValues.Px(line.Bounds.Height)};margin:{BoxStyles.Edges(line.Margin)};border:0;opacity:{CssValues.Num(Entrances.Opacity(line))};"));
+        var style = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"height:{CssValues.Px(line.Bounds.Height)};{CssValues.Margin(line.Margin)}border:0;opacity:{CssValues.Num(Entrances.Opacity(line))};"));
         style.Append(fill is null ? string.Empty : $"background:{fill};");
         return context.Sheet.Class(null, style);
     }

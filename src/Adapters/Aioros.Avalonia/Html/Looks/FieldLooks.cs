@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text;
+using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 
@@ -48,10 +50,21 @@ internal static partial class FieldLooks
         style.Append(part?.Transitions is { Count: > 0 } transitions && MotionStyles.TransitionList(transitions) is { } moves ? $"transition:{moves};" : string.Empty);
         var minHeight = context.Wrapped.Contains(owner) ? context.MinHeight(owner) : Math.Max(owner.MinHeight, field.MinHeight);
         style.Append(minHeight > 0 ? $"min-height:{CssValues.Px(minHeight)};" : string.Empty);
+        style.Append(PartMinWidth(owner, field));
         style.Append(Aligned(field.TextAlignment));
         var rules = StateRules(context, look, normal.Thickness, framed);
         return (CssValues.Join(baseClass, framed ? rules : CssValues.Join(rules, TextClass(context, field))), style);
     }
+
+    /// <summary>
+    /// The minimum width the field's template part keeps where its owner sets none of its own: an auto complete box's text
+    /// box is at least <c>TextControlThemeMinWidth</c> wide (Fluent's <c>TextBox.xaml:106</c>), so the box is too, as Avalonia
+    /// measures the template's root (TEXT-246), never past the owner's own maximum, which its <c>MeasureCore</c> clamps to.
+    /// </summary>
+    private static string PartMinWidth(Control owner, TextBox field) =>
+        !ReferenceEquals(owner, field) && double.IsNaN(owner.Width) && field.MinWidth > owner.MinWidth && !LocalBindings.IsBound(owner, Layoutable.MinWidthProperty) && !LocalBindings.IsBound(owner, Layoutable.MaxWidthProperty)
+            ? $"min-width:{CssValues.Px(Math.Min(field.MinWidth, owner.MaxWidth))};"
+            : string.Empty;
 
     private static string StateRules(HtmlContext context, StateLook? look, Thickness thickness, bool framed) =>
         look is null ? string.Empty : context.Sheet.Rules(Rules(look, thickness).Select(rule => framed ? (Framing(rule.Selector), rule.Rule) : rule));
@@ -59,7 +72,9 @@ internal static partial class FieldLooks
     private static string Aligned(TextAlignment alignment) => alignment switch
     {
         TextAlignment.Center => "text-align:center;",
+        TextAlignment.Left => "text-align:left;",
         TextAlignment.Right => "text-align:right;",
+        TextAlignment.End => "text-align:end;",
         _ => string.Empty,
     };
 

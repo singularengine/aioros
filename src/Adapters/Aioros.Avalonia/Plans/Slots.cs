@@ -88,6 +88,7 @@ internal sealed class AdapterFallback : ISlotFallback
         ["clip-path"] = static _ => static value => EffectStyles.ClipPath(value) ?? "none",
         ["blur-sigma"] = static _ => static value => CssValues.Num(EffectStyles.Sigma(value is double radius ? radius : 0)),
         ["thickness"] = static _ => ThicknessOf,
+        ["inline-thickness"] = static _ => InlineThicknessOf,
         ["track"] = static _ => TrackOf,
         ["shadow"] = static _ => ShadowOf,
         ["corner-radius"] = static _ => CornerRadiusOf,
@@ -192,6 +193,9 @@ internal sealed class AdapterFallback : ISlotFallback
     private static string TrackOf(object? value) => Html.Looks.BoxStyles.Tracks([value is global::Avalonia.Controls.GridLength length ? length : global::Avalonia.Controls.GridLength.Auto]);
 
     private static string ThicknessOf(object? value) => BoxStyles.Edges(value is Thickness thickness ? thickness : default);
+
+    /// <summary>A bound thickness's left and right sides as the inline start and end, which a right-to-left flow mirrors (<see cref="CssValues.Padding"/>).</summary>
+    private static string InlineThicknessOf(object? value) => value is Thickness thickness ? $"{CssValues.Px(thickness.Left)} {CssValues.Px(thickness.Right)}" : "0px 0px";
 
     /// <summary>A bound corner radius as CSS: Avalonia converts no other value to a <c>CornerRadius</c>, so it keeps the default.</summary>
     private static string CornerRadiusOf(object? value) => BoxStyles.Corners(value is CornerRadius radius ? radius : default);

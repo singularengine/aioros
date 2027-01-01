@@ -39,7 +39,7 @@ internal static class CompositeWriters
         ExpanderWriters.Open(context, expander);
         context.Plan.Literal(ExpanderWriters.Marks(context, expander));
         var summary = new StringBuilder();
-        summary.Append(expander.Padding != default ? $"padding:{BoxStyles.Edges(expander.Padding)};" : string.Empty);
+        summary.Append(expander.Padding != default ? CssValues.Padding(expander.Padding) : string.Empty);
         context.Plan.Literal($"><summary class=\"{context.Sheet.Class(null, summary)}\">{InputWriters.IconSvg("chevron-right", 14, 2, "chev")}");
         context.Content(expander.Header);
         context.Plan.Literal("</summary>");

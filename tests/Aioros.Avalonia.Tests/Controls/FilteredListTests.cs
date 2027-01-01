@@ -77,7 +77,7 @@ public sealed partial class FilteredListTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(body, choice);
         var html = EngineFixture.Body(page, choice);
         var popover = html[html.IndexOf("<div popover", StringComparison.Ordinal)..];
-        var checks = Regex.Matches(popover, "role=\"option\" data-aioros-chooses=\"[0-9]+\" aria-checked=\"(?<checked>true|false)\" class=\"[^\"]+\"><div class=\"[^\"]+\"><svg viewBox=\"[^\"]+\" preserveAspectRatio=\"[^\"]+\" class=\"(?<check>[^\"]+)\"").Select(match => match.Groups["checked"].Value).ToList();
+        var checks = Regex.Matches(popover, "role=\"option\" data-aioros-chooses=\"[0-9]+\" aria-checked=\"(?<checked>true|false)\" class=\"[^\"]+\"><div data-aioros-dock=\"0 2 0 0\" class=\"[^\"]+\"><svg viewBox=\"[^\"]+\" preserveAspectRatio=\"[^\"]+\" class=\"(?<check>[^\"]+)\"").Select(match => match.Groups["checked"].Value).ToList();
         await fixture.PostInOrderAsync(body, choice, ("f0", "sv"), ("_btn", "1|"));
 
         Assert.True(page.Reusable, page.Failure);

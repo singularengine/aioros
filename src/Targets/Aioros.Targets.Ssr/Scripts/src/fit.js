@@ -138,12 +138,47 @@ function shrink() {
     if (rooms[i] > widest[i].wide + 0.5) cap(e, Math.min(rooms[i], widest[i].most) + "px");
   });
 }
+const dockAttribute = "data-aioros-dock";
+function share(panel, horizontal, starts, ends) {
+  const [template, start, end, length] = horizontal ? ["gridTemplateColumns", "gridColumnStart", "gridColumnEnd", "offsetWidth"] : ["gridTemplateRows", "gridRowStart", "gridRowEnd", "offsetHeight"];
+  panel.style[template] = "";
+  if (starts + ends < 2) return;
+  const free = starts + 1, count = starts + ends + 1, tracks = Array(count).fill("max-content");
+  const docked = [...panel.children].map(c => [c, getComputedStyle(c)])
+    .filter(([, s]) => s.display !== "none" && s.position !== "absolute" && +s[end] - +s[start] === 1 && +s[start] !== free)
+    .map(([c, s]) => ({ c, track: +s[start] - 1, margins: horizontal ? parseFloat(s.marginLeft) + parseFloat(s.marginRight) : parseFloat(s.marginTop) + parseFloat(s.marginBottom) }));
+  tracks[free - 1] = "0px";
+  panel.style[template] = tracks.join(" ");
+  const wants = docked.map(d => d.c[length] + d.margins), p = getComputedStyle(panel),
+    gap = parseFloat(horizontal ? p.columnGap : p.rowGap) || 0;
+  let room = (horizontal ? panel.clientWidth - parseFloat(p.paddingLeft) - parseFloat(p.paddingRight) : panel.clientHeight - parseFloat(p.paddingTop) - parseFloat(p.paddingBottom)) - gap * (count - 1);
+  if (wants.reduce((sum, want) => sum + want, 0) <= room + 0.5) {
+    panel.style[template] = "";
+    return;
+  }
+  const sizes = Array(count).fill("0px");
+  sizes[free - 1] = "minmax(0,1fr)";
+  docked.forEach((d, i) => {
+    const taken = Math.max(0, Math.min(wants[i], room));
+    sizes[d.track] = taken + "px";
+    room -= taken;
+  });
+  panel.style[template] = sizes.join(" ");
+}
+function docks() {
+  document.querySelectorAll(`[${dockAttribute}]`).forEach(panel => {
+    const [left, right, top, bottom] = panel.getAttribute(dockAttribute).split(" ").map(Number);
+    share(panel, true, left, right);
+    share(panel, false, top, bottom);
+  });
+}
 const breakpoints = new Set();
 function init() {
+  docks();
   shrink();
   if (!resizing) {
     resizing = true;
-    const again = () => requestAnimationFrame(shrink);
+    const again = () => requestAnimationFrame(() => (docks(), shrink()));
     addEventListener("resize", again);
     const refit = () => document.querySelectorAll(`[${fitAttribute}]`).forEach(fit);
     document.fonts && (document.fonts.addEventListener("loadingdone", again), document.fonts.ready.then(again), document.fonts.addEventListener("loadingdone", refit), document.fonts.ready.then(refit));

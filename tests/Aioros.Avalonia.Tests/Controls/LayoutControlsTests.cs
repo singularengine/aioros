@@ -1387,7 +1387,7 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
             """);
 
         Assert.Contains("margin:16px auto 16px auto;width:calc(100% - 32px);height:10px;max-width:512px;", page.Css, StringComparison.Ordinal);
-        Assert.Contains("margin:0px auto 0px max(8px,calc((100% - 216px) / 2));width:calc(100% - 32px);height:10px;max-width:200px;", page.Css, StringComparison.Ordinal);
+        Assert.Contains("margin:0px auto 0px max(8px,calc((100% - 216px) / 2));margin-inline:max(8px,calc((100% - 216px) / 2)) auto;width:calc(100% - 32px);height:10px;max-width:200px;", page.Css, StringComparison.Ordinal);
     }
 
     [Fact]

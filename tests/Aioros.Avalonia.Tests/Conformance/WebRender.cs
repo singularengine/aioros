@@ -59,7 +59,7 @@ internal sealed class WebRender : IAsyncDisposable
               const [sx, sy] = [ow ? ar.width / ow : 1, oh ? ar.height / oh : 1]
               const [bl, bt] = [parseFloat(s.borderLeftWidth) * sx, parseFloat(s.borderTopWidth) * sy]
               let [x0, y0] = [ar.left + bl, ar.top + bt]
-              let [x1, y1] = [x0 + a.clientWidth * sx, y0 + a.clientHeight * sy]
+              let [x1, y1] = [x0 + (a.tagName === 'INPUT' ? a.offsetWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth) : a.clientWidth) * sx, y0 + a.clientHeight * sy]
               if (s.overflowClipMargin.startsWith('content-box')) {
                 const [pl, pt, pr, pb] = [s.paddingLeft, s.paddingTop, s.paddingRight, s.paddingBottom].map(parseFloat)
                 x0 += pl * sx; y0 += pt * sy; x1 -= pr * sx; y1 -= pb * sy
@@ -111,11 +111,13 @@ internal sealed class WebRender : IAsyncDisposable
             if (!value.trim() || !f.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
             const s = getComputedStyle(f), r = f.getBoundingClientRect()
             canvas.font = s.font
-            const m = canvas.measureText(value.trim()), width = Math.min(m.width, f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))
+            const inner = f.tagName === 'TEXTAREA' ? f.clientWidth : f.offsetWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth)
+            const m = canvas.measureText(value.trim()), width = Math.min(m.width, inner - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))
             const [x0, x1] = [r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight)]
             const [y0, y1] = [r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop), r.bottom - parseFloat(s.borderBottomWidth) - parseFloat(s.paddingBottom)]
             const line = parseFloat(s.lineHeight) || (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)
-            const left = s.textAlign === 'center' ? (x0 + x1 - width) / 2 : s.textAlign === 'right' || s.textAlign === 'end' ? x1 - width : x0
+            const align = ({ start: s.direction === 'rtl' ? 'right' : 'left', end: s.direction === 'rtl' ? 'left' : 'right' })[s.textAlign] ?? s.textAlign
+            const left = align === 'center' ? (x0 + x1 - width) / 2 : align === 'right' ? x1 - width : x0
             const field = f.tagName === 'SELECT' ? (CSS.supports('appearance', 'base-select') ? ({ start: 'flex-start', 'flow-start': 'flex-start', 'flex-start': 'flex-start', end: 'flex-end', 'flow-end': 'flex-end', 'flex-end': 'flex-end' }[s.alignItems.replace('safe ', '')] ?? 'center') : 'center') : fielded(f)
             const top = f.tagName === 'TEXTAREA' || field === 'flex-start' ? y0 : field === 'flex-end' ? y1 - line : (y0 + y1 - line) / 2
             const seen = visible(f, [left, top, width, line], null)

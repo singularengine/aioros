@@ -708,3 +708,28 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a container whose query under 600 px sets two 60 px text boxes from `Bottom` to `Top` and from `Center` to `Bottom`, and a 60 px number box from `Center` to `Bottom`
 - **When** the page is written and laid out in Chromium at 500 px and at 900 px, and rendered by Avalonia at each width
 - **Then** the page has no warning, and each line's ink starts within 2 px of the row where Avalonia's starts at both widths.
+
+### TEXT-246: An auto complete box is as wide as its text, never narrower than its template's minimum
+
+*Precedent: Fluent's `AutoCompleteBox` template holds a `TextBox` whose theme sets `MinWidth` to `TextControlThemeMinWidth`, 64 px (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TextBox.xaml:106`, `AutoCompleteBox.xaml`), and a text box desires its text's width, so in a horizontal stack, a wrap, a canvas or an automatic column the box is its text's width or 64 px, and it stretches only in a stretching slot. The web's suggestion input took the base style's `width:stretch` (235 px in a 390 px stack, 1600 px on a canvas): it is now sized by its text (`field-sizing:content`, CSS Forms) as the text box is (TEXT-224), and its frame carries the template's minimum where the control has none of its own. Found by the conformance matrix, 22 of whose minimal auto complete cases drew a box of another width.*
+
+- **Given** an auto complete box with a short text in a horizontal stack at 390 px bound to the model, on a canvas at 390 px from the theme, and a masked text box in a wrap at 390 px aligned left, each from the matrix's cases
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each box and its text are where the desktop draws them: as wide as the text with its padding, 64 px at least.
+
+### TEXT-247: A number box keeps room for its two spin buttons beside its text
+
+*Precedent: Fluent's `ButtonSpinner` lays its two `RepeatButton`s side by side in `PART_SpinnerPanel`, each with `MinWidth="34"` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ButtonSpinner.xaml:95-127`), and the number box's text box has a `MinWidth` of 0 inside it (`NumericUpDown.xaml:59`), so a number box sized by its content is its text, its padding and 68 px of buttons wide. Chromium draws a number input's spin button about 15 px wide, and `field-sizing:content` leaves an in-flow spin button out of the width it gives the field. The spin button is now placed over the field's right padding, which is the template's padding plus the measured width of the spinner panel (`spn` classes), so the field's own width holds it. Found by the conformance matrix, whose minimal number box cases drew a box 64 px wide where the desktop's is 101 px.*
+
+- **Given** a number box in a horizontal stack at 1600 px from a style with no padding, on a canvas at 390 px from a style, in an automatic column at 1600 px under a container query that restyles its padding in its other state, and one with a `MaxWidth` of 90 and a padding of 14,6 in a grid cell at 390 px, each from the matrix's cases, and a number box with an even padding of 8 in a right-to-left horizontal stack, whose spin buttons Avalonia mirrors to its left
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each box and its text are where the desktop draws them, the box as wide as its text, its padding and both spin buttons, and never wider than its own maximum, into which Avalonia squeezes its text.
+
+### TEXT-248: A text aligned left stays at its left in a right-to-left flow
+
+*Precedent: Avalonia's `TextAlignment` has physical values, `Left` and `Right`, and values that follow the paragraph's flow, `Start` (the default) and `End`, resolved in `TextLineImpl.GetParagraphOffsetX` (Avalonia 12.2.1 `src/Avalonia.Base/Media/TextFormatting/TextLineImpl.cs:1583-1611`); a `TextBlock` and a `TextPresenter` bypass the mirror of a right-to-left flow (`TextBlock.cs:394`, `Presenters/TextPresenter.cs:369`). So a left-aligned text in an Arabic page is drawn at its box's left. CSS's `text-align:left` is physical too, and `start`, which the web inherited for `Left`, follows `dir`. Found while checking LAYOUT-295.*
+
+- **Given** a right-to-left vertical stack holding a 200 px wide text aligned left, a 200 px wide text box aligned left, and a 200 px wide text with the default alignment
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is where the desktop draws it: the left-aligned ones at their box's left, the default one at its right.
+

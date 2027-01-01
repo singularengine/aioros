@@ -80,7 +80,7 @@ public sealed class StyledChoiceTests(EngineFixture fixture)
 
         Assert.Contains("border-width:1px 1px 1px 1px;border-style:solid;border-color:#888888;", styled, StringComparison.Ordinal);
         Assert.Contains("border-radius:8px 8px 8px 8px;", styled, StringComparison.Ordinal);
-        Assert.Contains("padding:12px 12px 12px 0;", styled, StringComparison.Ordinal);
+        Assert.Contains("padding:12px 12px 12px 0px;padding-inline:0px 12px;", styled, StringComparison.Ordinal);
         Assert.Matches($@"\.{labels[0][0]}:has\(>input:checked\)\{{background:#ddeeff;\}}", page.Css);
         Assert.DoesNotContain("border-width", plain, StringComparison.Ordinal);
         Assert.DoesNotContain("padding", plain, StringComparison.Ordinal);

@@ -38,7 +38,7 @@ internal static class SpinningNumbers
         context.Field(number);
         context.Plan.Literal("\"");
         context.Invalid(number);
-        var padding = number.Padding == default ? null : context.Sheet.Class(null, new($"padding:{BoxStyles.Edges(number.Padding)};"));
+        var padding = number.Padding == default ? null : context.Sheet.Class(null, new(CssValues.Padding(number.Padding)));
         var text = CssValues.Join(CssValues.Join(sized, FieldLooks.Text(context, field)), padding);
         context.Plan.Literal(string.IsNullOrEmpty(text) ? string.Empty : $" class=\"{text}\"");
         context.Plan.Literal(number.AllowSpin && spinner is not null ? " data-aioros-spin" : string.Empty);

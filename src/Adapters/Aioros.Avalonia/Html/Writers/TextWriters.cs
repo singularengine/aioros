@@ -206,10 +206,16 @@ internal static class TextWriters
         }
     }
 
-    /// <summary>The text's alignment, Avalonia's <c>Justify</c> as CSS's, whose last line is aligned to the start as Avalonia aligns it.</summary>
+    /// <summary>
+    /// The text's alignment, Avalonia's <c>Justify</c> as CSS's, whose last line is aligned to the start as Avalonia aligns it.
+    /// <c>Left</c> and <c>Right</c> are physical and <c>Start</c> and <c>End</c> follow the flow (Avalonia 12.2.1
+    /// <c>src/Avalonia.Base/Media/TextFormatting/TextLineImpl.cs:1583-1611</c>), so a left-aligned text stays at its left in a
+    /// right-to-left page, where the inherited <c>start</c> would put it at its right (TEXT-248).
+    /// </summary>
     private static string Aligned(TextAlignment alignment) => alignment switch
     {
         TextAlignment.Center => "text-align:center;",
+        TextAlignment.Left => "text-align:left;",
         TextAlignment.Right => "text-align:right;",
         TextAlignment.End => "text-align:end;",
         TextAlignment.Justify => "text-align:justify;",

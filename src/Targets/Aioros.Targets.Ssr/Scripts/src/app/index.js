@@ -269,7 +269,7 @@ const retireStyles = styles => {
     swipeModule ? swipeModule.i() : importWhenPresent("[data-aioros-deck],[data-aioros-swipe]", "/_aioros/swipe.js", x => swipeModule = x);
     answerModule ? answerModule.i() : importWhenPresent("[data-aioros-needs-answer]", "/_aioros/answer.js", x => answerModule = x);
     transitionModule ? transitionModule.i() : importWhenPresent("[data-aioros-transition]", "/_aioros/transition.js", x => transitionModule = x);
-    fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit],[data-aioros-shrink]", "/_aioros/fit.js", x => fitModule = x);
+    fitModule ? fitModule.i() : importWhenPresent("[data-aioros-fit],[data-aioros-shrink],[data-aioros-dock]", "/_aioros/fit.js", x => fitModule = x);
     shareModule ? shareModule.i() : importWhenPresent("[data-aioros-shares]", "/_aioros/share.js", x => shareModule = x);
     tileModule ? tileModule.i() : importWhenPresent("[data-aioros-tile]", "/_aioros/tile.js", x => tileModule = x);
     sortModule ? sortModule.i() : importWhenPresent("[data-aioros-sort]", "/_aioros/sort.js", x => sortModule = x);

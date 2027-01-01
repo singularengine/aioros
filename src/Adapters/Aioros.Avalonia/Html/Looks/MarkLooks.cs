@@ -309,7 +309,7 @@ internal static class MarkLooks
     /// <summary>The padding a style or a theme gives a choice around its content beside the mark, whose start the gap already holds (BUTTONS-301), and which places a content aligned to its top or its bottom (BUTTONS-357).</summary>
     public static string Padding(TemplatedControl control) =>
         control.Padding is var padding && (padding.Top, padding.Right, padding.Bottom) != (0, 0, 0)
-            ? $"padding:{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} 0;"
+            ? CssValues.Padding(new(0, padding.Top, padding.Right, padding.Bottom))
             : string.Empty;
 
     /// <summary>The content's alignment beside the mark: centered unless its presenter places it elsewhere.</summary>

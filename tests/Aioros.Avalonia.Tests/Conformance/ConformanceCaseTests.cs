@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Hosting;
 
 namespace Aioros.Avalonia.Tests.Conformance;
@@ -174,13 +176,118 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"RelativePanel","parent":"wrap","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Center"]}""",
             """{"control":"RelativePanel","parent":"wrap","width":1600,"content":"short","source":"local","sets":["VerticalAlignment=Top"]}""");
 
-    private async Task HoldsAsync(params string[] cases)
+    [Fact]
+    [Trait("AC", "TEXT-246")]
+    public Task AnAutoCompleteBoxIsAsWideAsItsTextAboveItsTemplatesMinimumAsync() =>
+        HoldsAsync(
+            """{"control":"AutoCompleteBox","parent":"stack-h","width":390,"source":"bound","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True"]}""",
+            """{"control":"AutoCompleteBox","parent":"canvas","width":390,"source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center"]}""",
+            """{"control":"MaskedTextBox","parent":"wrap","width":390,"source":"style","sets":["HorizontalAlignment=Left","VerticalAlignment=Bottom"]}""");
+
+    [Fact]
+    [Trait("AC", "TEXT-247")]
+    public Task ANumberBoxKeepsRoomForItsTwoSpinButtonsAsync() =>
+        HoldsAsync(
+            """{"control":"NumericUpDown","parent":"stack-h","width":1600,"source":"style","sets":["VerticalAlignment=Center","Margin=10,4","ClipToBounds=False","Padding=0","HorizontalContentAlignment=Right"]}""",
+            """{"control":"NumericUpDown","parent":"canvas","width":390,"source":"style","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","HorizontalContentAlignment=Center"]}""",
+            """{"control":"NumericUpDown","parent":"grid-auto","width":1600,"source":"query","sets":["Width=150","MinWidth=260","MinHeight=70","HorizontalAlignment=Left","VerticalAlignment=Center","Margin=10,4","ClipToBounds=False","HorizontalContentAlignment=Left"]}""",
+            """{"control":"NumericUpDown","parent":"grid","width":390,"source":"bound","sets":["Height=40","MaxWidth=90","MaxHeight=24","VerticalAlignment=Top","ClipToBounds=True","Padding=14,6"]}""",
+            """{"control":"NumericUpDown","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<NumericUpDown {a} Value=\"1234567890\" Padding=\"8\" />"}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-290")]
+    public Task ACanvasChildIsAsWideAsItsContentAsync() =>
+        HoldsAsync(
+            """{"control":"RelativePanel","parent":"canvas","width":390,"source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center"]}""",
+            """{"control":"RelativePanel","parent":"canvas","width":1600,"source":"bound","sets":["HorizontalAlignment=Stretch","ClipToBounds=False"]}""",
+            """{"control":"LayoutTransformControl","parent":"canvas","width":1600,"source":"bound","sets":["HorizontalAlignment=Stretch","ClipToBounds=False"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-291")]
+    public Task ANativeElementsNaturalWidthIsTheWidthAvaloniaMeasuresItsControlAtAsync() =>
+        HoldsWithinLimitsAsync(
+            """{"control":"Slider","parent":"stack-h","width":390,"source":"style","sets":["VerticalAlignment=Center","ClipToBounds=True"]}""",
+            """{"control":"Slider","parent":"canvas","width":1600,"source":"bound","sets":["VerticalAlignment=Top","ClipToBounds=False"]}""",
+            """{"control":"Slider","parent":"grid","width":1600,"sets":["HorizontalAlignment=Center","VerticalAlignment=Bottom","ClipToBounds=True"]}""",
+            """{"control":"ProgressBar","parent":"stack-h","width":1600,"source":"bound","sets":["HorizontalAlignment=Left","ClipToBounds=False"]}""",
+            """{"control":"ProgressBar","parent":"wrap","width":1600,"sets":["HorizontalAlignment=Stretch","ClipToBounds=True","Padding=0"]}""",
+            """{"control":"DataGrid","parent":"stack-h","width":1600,"xaml":"<DataGrid{a} ItemsSource=\"{Binding Rows}\" AutoGenerateColumns=\"False\"><DataGrid.Columns><DataGridTextColumn Header=\"Name\" Binding=\"{Binding Name}\" Width=\"100\" /><DataGridTextColumn Header=\"Amount\" Binding=\"{Binding Amount}\" Width=\"90\" /></DataGrid.Columns></DataGrid>"}""",
+            """{"control":"CalendarDatePicker","parent":"stack-h","width":1600,"source":"bound","sets":["HorizontalAlignment=Left","ClipToBounds=False"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-292")]
+    public Task ADockPanelGivesItsDockedChildrenTheirRoomInOrderAsync() =>
+        HoldsAsync(
+            """{"control":"DockPanel","parent":"<Panel>{child}</Panel>","width":390,"height":200,"xaml":"<DockPanel {a} Width=\"300\" Height=\"60\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border DockPanel.Dock=\"Left\" Width=\"200\" Background=\"Red\" /><Border DockPanel.Dock=\"Left\" Width=\"200\" Background=\"Blue\" /><Border Background=\"Gray\" /></DockPanel>"}""",
+            """{"control":"DockPanel","parent":"<Panel>{child}</Panel>","width":390,"height":200,"xaml":"<DockPanel {a} Width=\"300\" Height=\"60\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border DockPanel.Dock=\"Left\" Width=\"200\" Background=\"Red\" /><Border DockPanel.Dock=\"Right\" Width=\"200\" Background=\"Blue\" /><Border Background=\"Gray\" /></DockPanel>"}""",
+            """{"control":"DockPanel","parent":"<Panel>{child}</Panel>","width":390,"height":200,"xaml":"<DockPanel {a} Width=\"300\" Height=\"100\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border DockPanel.Dock=\"Top\" Height=\"70\" Background=\"Red\" /><Border DockPanel.Dock=\"Bottom\" Height=\"70\" Background=\"Blue\" /><Border Background=\"Gray\" /></DockPanel>"}""",
+            """{"control":"DockPanel","parent":"<Panel>{child}</Panel>","width":390,"height":200,"xaml":"<DockPanel {a} Height=\"60\" VerticalAlignment=\"Top\"><TextBlock DockPanel.Dock=\"Left\" Text=\"A label long enough to take most of a phone row\" /><TextBlock DockPanel.Dock=\"Left\" Text=\"Second label also long enough to overflow\" /><TextBlock Text=\"Rest\" /></DockPanel>"}""",
+            """{"control":"DockPanel","parent":"<Panel>{child}</Panel>","width":390,"height":200,"xaml":"<DockPanel {a} Width=\"300\" Height=\"60\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border DockPanel.Dock=\"Left\" Width=\"100\" Background=\"Red\" /><Border DockPanel.Dock=\"Right\" Width=\"100\" Background=\"Blue\" /><Border Background=\"Gray\" /></DockPanel>"}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-293")]
+    public async Task ARelativePanelLaidOutLargerThanItsChildrenGrowsTheirRectanglesAsync()
+    {
+        await HoldsAsync(
+            """{"control":"RelativePanel","parent":"<Panel>{child}</Panel>","width":390,"height":300,"xaml":"<RelativePanel {a} MinHeight=\"200\" MinWidth=\"300\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\" Background=\"#eee\"><Border x:Name=\"a\" Width=\"60\" Background=\"Red\" MinHeight=\"30\" /><Border RelativePanel.Below=\"a\" Height=\"40\" Background=\"Blue\" /><TextBlock RelativePanel.RightOf=\"a\" HorizontalAlignment=\"Right\" Text=\"End\" /></RelativePanel>"}""",
+            """{"control":"ScrollViewer","parent":"<Panel>{child}</Panel>","width":390,"height":300,"xaml":"<ScrollViewer {a} HorizontalScrollBarVisibility=\"Auto\"><RelativePanel Background=\"#eee\"><TextBlock x:Name=\"a\" Text=\"First\" /><Border RelativePanel.RightOf=\"a\" Height=\"20\" Background=\"Blue\" MinWidth=\"20\" /><TextBlock RelativePanel.AlignRightWith=\"a\" RelativePanel.Below=\"a\" Text=\"R\" /></RelativePanel></ScrollViewer>"}""",
+            """{"control":"RelativePanel","parent":"stack-v","width":390,"content":"long","source":"query","sets":["Width=150","MinWidth=260","MaxWidth=90","MinHeight=70","HorizontalAlignment=Stretch","Margin=10,4","ClipToBounds=False"]}""",
+            """{"control":"RelativePanel","parent":"scroll","width":1600,"source":"query","sets":["VerticalAlignment=Top","ClipToBounds=False"]}""");
+        await fixture.PlansLikeAvaloniaAsync("""<RelativePanel MinHeight="200" MinWidth="300" HorizontalAlignment="Left"><TextBlock x:Name="a" Text="{Binding First}" /><TextBlock RelativePanel.RightOf="a" Text="Next" /></RelativePanel>""", Models.Stall.Bread, Models.Stall.Fish);
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-294")]
+    public Task AnAlignedControlInAnAutomaticColumnKeepsItsOwnMaximumWidthAsync() =>
+        HoldsAsync(
+            """{"control":"Button","parent":"grid-auto","width":390,"content":"long","source":"query","sets":["MinWidth=260","MaxWidth=90","HorizontalAlignment=Right","VerticalAlignment=Center","Margin=10,4"]}""",
+            """{"control":"TextBlock","parent":"grid-auto","width":390,"content":"long","source":"query","sets":["MinWidth=260","MaxWidth=90","HorizontalAlignment=Right","VerticalAlignment=Center","Margin=10,4","TextTrimming=CharacterEllipsis","FontSize=20","Padding=14,6"]}""",
+            """{"control":"AutoCompleteBox","parent":"grid-auto","width":390,"content":"long","source":"query","sets":["MinWidth=260","MaxWidth=90","HorizontalAlignment=Right","VerticalAlignment=Center","Margin=10,4"]}""");
+
+    [Fact]
+    [Trait("AC", "MEDIA-291")]
+    public Task ATransitioningContentControlsTextTakesTheControlsFontAsync() =>
+        HoldsAsync(
+            """{"control":"TransitioningContentControl","parent":"grid","width":1600}""",
+            """{"control":"TransitioningContentControl","parent":"canvas","width":1600,"source":"query","sets":["VerticalAlignment=Bottom","ClipToBounds=False","VerticalContentAlignment=Bottom","Padding=14,6"]}""");
+
+    [Fact]
+    [Trait("AC", "RANGES-184")]
+    public Task ASlidersTrackIsWhereAvaloniaArrangesItsTemplateAsync() =>
+        HoldsAsync(
+            """{"control":"Slider","parent":"stack-v","width":390,"sets":["Height=40","MaxWidth=90","MaxHeight=24","HorizontalAlignment=Center","VerticalAlignment=Bottom"]}""",
+            """{"control":"Slider","parent":"scroll","width":390,"source":"style","sets":["Height=40","MaxWidth=90","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Stretch"]}""",
+            """{"control":"Slider","parent":"grid","width":1600,"sets":["Width=150","MinWidth=260","MinHeight=70","HorizontalAlignment=Center","VerticalAlignment=Center","Margin=10,4","ClipToBounds=False"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-295")]
+    public Task AControlsPaddingAndMarginAreMirroredInARightToLeftFlowATextsPaddingIsNotAsync() =>
+        HoldsAsync(
+            """{"control":"TextBox","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBox {a} Text=\"Save\" />"}""",
+            """{"control":"NumericUpDown","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<NumericUpDown {a} Value=\"1234567890\" />"}""",
+            """{"control":"Border","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<Border {a} Padding=\"20,0,0,0\" Background=\"#ddd\"><TextBlock Text=\"Save\" /></Border>"}""",
+            """{"control":"TextBlock","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBlock {a} Padding=\"20,0,0,0\" Background=\"#ddd\" Text=\"Save\" />"}""",
+            """{"control":"Border","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<Border {a} Margin=\"30,0,0,0\" Background=\"#ddd\"><TextBlock Text=\"Save\" /></Border>"}""");
+
+    [Fact]
+    [Trait("AC", "TEXT-248")]
+    public Task ATextAlignedLeftStaysAtItsLeftInARightToLeftFlowAsync() =>
+        HoldsAsync(
+            """{"control":"TextBlock","parent":"<StackPanel FlowDirection=\"RightToLeft\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBlock {a} Width=\"200\" TextAlignment=\"Left\" Background=\"#ddd\" Text=\"Save\" />"}""",
+            """{"control":"TextBox","parent":"<StackPanel FlowDirection=\"RightToLeft\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBox {a} Width=\"200\" TextAlignment=\"Left\" Text=\"Save\" />"}""",
+            """{"control":"TextBlock","parent":"<StackPanel FlowDirection=\"RightToLeft\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBlock {a} Width=\"200\" Background=\"#ddd\" Text=\"Save\" />"}""");
+
+    private Task HoldsAsync(params string[] cases) => HoldsAsync([], cases);
+
+    private async Task HoldsAsync(ImmutableArray<Limit> limits, string[] cases)
     {
         var matrix = await Matrix.ShippedAsync();
         var tests = matrix.Written($"[{string.Join(',', cases.Select((c, i) => c.Insert(1, $"\"id\":\"case-{i}\",")))}]");
 
-        var results = await ConformanceRun.RunAsync(fixture, tests, [], TestContext.Current.CancellationToken);
+        var results = await ConformanceRun.RunAsync(fixture, tests, limits, TestContext.Current.CancellationToken);
 
-        Assert.All(results, r => Assert.True(r.Status == "pass", $"{r.Case.Summary}: {string.Join("; ", r.Failures)}\n{r.Case.Repro()}"));
+        Assert.All(results, r => Assert.True(r.Failures.IsEmpty && r.Status != "harness", $"{r.Case.Summary}: {string.Join("; ", r.Failures)}\n{r.Case.Repro()}"));
     }
+
+    private async Task HoldsWithinLimitsAsync(params string[] cases) => await HoldsAsync(await Limit.ShippedAsync(), cases);
 }

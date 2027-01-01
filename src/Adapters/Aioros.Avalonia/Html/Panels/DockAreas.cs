@@ -34,6 +34,26 @@ internal static class DockAreas
         return made;
     }
 
+    /// <summary>
+    /// The mark of a dock panel with two children or more docked on one axis (<c>data-aioros-dock</c>, its counts of left,
+    /// right, top and bottom children), whose tracks the fit module sizes where the docked children do not fit: Avalonia's
+    /// <c>DockPanel</c> measures and arranges each docked child at the smaller of its desired size and the room the
+    /// children before it left (<c>DockPanel.cs:125-207</c>, <c>:215-273</c>), so the first takes what it wants and the
+    /// later ones the rest, where a grid shares the free room among its tracks equally (CSS Grid 1 §12.6, LAYOUT-292). A
+    /// panel a container query restyles keeps its tracks in an element of its own, and one whose child claims the rest
+    /// gives the room to that child, so neither is marked.
+    /// </summary>
+    public static string Shares(Control control)
+    {
+        if (control is not Panel panel || !Docks(panel) || Requeried(panel) || ViewportShells.Claimant(panel, down: false) >= 0 || ViewportShells.Claimant(panel, down: true) >= 0)
+        {
+            return string.Empty;
+        }
+
+        var (top, left, right, bottom) = Counts(panel, panel.Children.Count);
+        return left + right < 2 && top + bottom < 2 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" data-aioros-dock=\"{left} {right} {top} {bottom}\"");
+    }
+
     public static void Layout(Panel panel, StringBuilder style)
     {
         var columns = Tracks(panel, Dock.Left, Dock.Right, ViewportShells.Claimant(panel, down: false));

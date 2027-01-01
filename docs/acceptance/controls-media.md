@@ -804,3 +804,12 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **When** the page is laid out in Chromium with the fit module and beside Avalonia's render
 - **Then** the four texts are where the desktop draws them, within 2 px: both canvases keep their own size.
 
+## Conformance, content
+
+### MEDIA-291: A transitioning content control's text takes the control's font
+
+*Precedent: Avalonia's `TransitioningContentControl` shows its content in the `ContentPresenter`s of its template (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TransitioningContentControl.xaml`), and a `ContentPresenter` showing a text draws it with the control's inherited font, 14 px under Fluent (`ControlContentThemeFontSize`). The web wrote the text with no font of its own, so it took the page's 16 px and every box sized by it was larger. Content that is not a control now carries the control's font size and weight, as a content control's does.*
+
+- **Given** a transitioning content control with a short text in a grid cell at 1600 px set locally, and on a canvas at 1600 px under a container query, each from the matrix's cases
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the control and its text are where the desktop draws them, the text 14 px high in its line.

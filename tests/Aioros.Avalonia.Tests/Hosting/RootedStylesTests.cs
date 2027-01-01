@@ -75,6 +75,7 @@ public sealed class RootedStylesTests(EngineFixture fixture)
 
         Assert.Equal(4, System.Text.RegularExpressions.Regex.Count(EngineFixture.Body(await fixture.CompileAsync(Painted, Tile.On), Tile.Off), "style=\"background:#00ff00\""));
         Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(EngineFixture.Body(await fixture.CompileAsync(Framed, Shaped.On), Shaped.Off), "padding:9px 9px 9px 9px[;\"]"));
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(EngineFixture.Body(await fixture.CompileAsync(Framed, Shaped.Off), Shaped.On), "padding:2px 3px 4px 1px;padding-inline:1px 3px[;\"]"));
 
         var check = await fixture.CompileAsync("""<CheckBox Padding="{Binding Pad}">Go</CheckBox>""", Shaped.On);
         Assert.False(check.Reusable);

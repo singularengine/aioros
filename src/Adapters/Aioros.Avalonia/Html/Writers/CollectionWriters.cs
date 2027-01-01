@@ -64,7 +64,7 @@ internal static class CollectionWriters
         var fill = header is null ? null : CssValues.Brush(ItemLooks.Part<ContentPresenter>(header, "PART_ContentPresenter")?.Background ?? header.Background);
         var height = header is null || double.IsNaN(header.Height) ? string.Empty : $"height:{CssValues.Px(header.Height)};";
         var padding = header?.Padding ?? default;
-        var css = new StringBuilder($"| th{{{height}background:{fill ?? "transparent"};padding:{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} {CssValues.Px(padding.Left)}}}");
+        var css = new StringBuilder($"| th{{{height}background:{fill ?? "transparent"};{CssValues.Padding(padding)}}}");
         css.Append(CultureInfo.InvariantCulture, $"| th:is(:first-child,:last-child){{padding-left:{CssValues.Px(padding.Left)};padding-right:{CssValues.Px(padding.Right)}}}");
         if (ItemLooks.Part<Border>(table, "PART_Header") is { BorderThickness.Bottom: > 0 } line)
         {
@@ -90,7 +90,7 @@ internal static class CollectionWriters
         var separator = ItemLooks.Resource(table, "TableViewColumnHeaderSeparatorBackground") ?? "transparent";
         var css =
             $"{{border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%}}" +
-            $"| :is(td,th){{padding:{CssValues.Px(row.Top + cell.Top)} {CssValues.Px(cell.Right)} {CssValues.Px(row.Bottom + cell.Bottom)} {CssValues.Px(cell.Left)};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}}" +
+            $"| :is(td,th){{{CssValues.Padding(new(cell.Left, row.Top + cell.Top, cell.Right, row.Bottom + cell.Bottom))}overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}}" +
             $"| :is(td,th):first-child{{padding-left:{CssValues.Px(row.Left + cell.Left)}}}" +
             $"| :is(td,th):last-child{{padding-right:{CssValues.Px(row.Right + cell.Right)}}}" +
             $"| th{{font-weight:{weight};background:{background};box-shadow:inset -1px 0 {separator}}}" +

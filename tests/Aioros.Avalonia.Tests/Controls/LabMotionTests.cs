@@ -179,4 +179,66 @@ public sealed class LabMotionTests(EngineFixture fixture)
 
         Assert.Matches("@keyframes a[0-9a-f]+\\{0%\\{max-height:0px;padding:0px 8px 0px 8px;\\}100%\\{max-height:400px;\\}\\}", page.Css);
     }
+
+    [Fact]
+    [Trait("AC", "MOTION-117")]
+    public async Task AStaggerByPlaceHoldsBesideStylesThatCountOtherListsChildrenAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <StackPanel.Styles>
+                <Style Selector="ListBox.toggle-group > ListBoxItem:nth-last-child(1)"><Setter Property="CornerRadius" Value="0,6,6,0" /></Style>
+                <Style Selector="Expander:nth-last-child(1)"><Setter Property="Margin" Value="0,0,0,4" /></Style>
+              </StackPanel.Styles>
+              <ItemsControl Classes="strip" ItemsSource="{Binding Chats}">
+                <ItemsControl.Styles>
+                <Style Selector="ItemsControl.strip > ContentPresenter:nth-child(1)">
+                  <Style.Animations>
+                    <Animation Duration="0:0:0.5" FillMode="Both" Delay="0:0:0.36">
+                      <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="10" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+                <Style Selector="ItemsControl.strip > ContentPresenter:nth-child(2)">
+                  <Style.Animations>
+                    <Animation Duration="0:0:0.5" FillMode="Both" Delay="0:0:0.42">
+                      <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="10" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+                <Style Selector="ItemsControl.strip > ContentPresenter:nth-child(3)">
+                  <Style.Animations>
+                    <Animation Duration="0:0:0.5" FillMode="Both" Delay="0:0:0.48">
+                      <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="10" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+                <Style Selector="ItemsControl.strip > ContentPresenter:nth-child(4)">
+                  <Style.Animations>
+                    <Animation Duration="0:0:0.5" FillMode="Both" Delay="0:0:0.54">
+                      <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="10" /></KeyFrame>
+                      <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+                    </Animation>
+                  </Style.Animations>
+                </Style>
+                </ItemsControl.Styles>
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="m:StripChat"><Border Padding="14" Margin="0,0,10,0" Background="Teal"><TextBlock Text="{Binding Title}" /></Border></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            """;
+
+        var page = await fixture.PlansLikeAvaloniaAsync(Body, ChatStrip.Four, ChatStrip.Six);
+        var html = EngineFixture.Body(page, ChatStrip.Six);
+        string Delay(string title) => Regex.Match(page.Css, "\\." + Regex.Match(html, "class=\"c eb (k[0-9a-f]+)\"><div class=\"c k[0-9a-f]+\"><div class=\"k[0-9a-f]+\">" + title + "<").Groups[1].Value + "\\{animation:a\\w+ 500ms [^ ]+ (\\d+)ms").Groups[1].Value;
+
+        Assert.Equal(["360", "420", "480", "540"], [Delay("Docs"), Delay("Demos"), Delay("Forge"), Delay("Pulse")]);
+        Assert.Empty(Delay("Reef"));
+        Assert.Contains(">Reef<", html, StringComparison.Ordinal);
+    }
 }

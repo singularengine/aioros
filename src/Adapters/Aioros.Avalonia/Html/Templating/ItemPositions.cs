@@ -13,7 +13,7 @@ namespace Aioros.Avalonia.Html.Templating;
 /// <c>:nth-child</c> or <c>:nth-last-child</c> style is in its scope. Each body is learned from a stand-in list of the
 /// traced item, of three items and of one, as Avalonia's render shows them.
 /// </summary>
-internal static partial class ItemPositions
+internal static class ItemPositions
 {
     public static bool Matter(ItemsControl items) => LibraryValues.FromLibrary(items.GetType()) || CountsChildren(items);
 
@@ -43,23 +43,24 @@ internal static partial class ItemPositions
     /// third item): the number of first places learned one by one, and the period after which every item repeats the
     /// last of them by its place, as Avalonia matches <c>an+b</c> (<c>SelectorText.Position</c>); none when a style counts
     /// from the end, the list is a library's, which may prepare its first and last containers, or the places are too many
-    /// to learn.
+    /// to learn. Only the positions that name the place of the list's containers count (<c>SelectorText.Places</c>), not
+    /// those of a theme's other lists (MOTION-117).
     /// </summary>
-    public static (int Count, int Cycle)? Cycle(ItemsControl items)
+    public static (int Count, int Cycle)? Cycle(ItemsControl items, Control container)
     {
         if (LibraryValues.FromLibrary(items.GetType()))
         {
             return null;
         }
 
-        var arguments = Selectors(items).SelectMany(selector => Nth().Matches(selector)).ToList();
-        if (arguments.Count == 0 || arguments.Any(match => match.Groups["last"].Success))
+        var arguments = Selectors(items).SelectMany(selector => Looks.SelectorText.Places(selector, container)).ToList();
+        if (arguments.Count == 0 || arguments.Any(static place => place.FromEnd))
         {
             return null;
         }
 
         var (start, cycle) = (1, 1);
-        foreach (var (step, offset) in arguments.Select(match => Looks.SelectorText.Linear(match.Groups["argument"].Value)))
+        foreach (var (step, offset) in arguments.Select(static place => Looks.SelectorText.Linear(place.Argument)))
         {
             start = Math.Max(start, offset);
             cycle = step > 0 ? cycle / Gcd(cycle, step) * step : cycle;
@@ -86,9 +87,6 @@ internal static partial class ItemPositions
         TopLevel.GetTopLevel(items)?.UpdateLayout();
         return places.Length == count ? places : [];
     }
-
-    [System.Text.RegularExpressions.GeneratedRegex(@":nth-(?:(?<last>last-)?child)\((?<argument>[^)]+)\)")]
-    private static partial System.Text.RegularExpressions.Regex Nth();
 
     /// <summary>Whether every position has the same body.</summary>
     public static bool Same(ImmutableArray<ImmutableArray<IPlanNode>> positions) =>

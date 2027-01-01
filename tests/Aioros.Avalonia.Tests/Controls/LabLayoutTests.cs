@@ -205,4 +205,24 @@ public sealed class LabLayoutTests(EngineFixture fixture)
 
         Assert.Equal(["350|M34 20L340 20|M340 15L350 15L350 25L340 25L340 15Z", "1560|M34 20L1550 20|M1550 15L1560 15L1560 25L1550 25L1550 15Z"], drawn);
     }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-303")]
+    public async Task AStackPanelsSpacingBoundFromTheModelIsWrittenByTheEngineAsTheModelGivesItAsync()
+    {
+        const string Body = """<StackPanel Orientation="Horizontal" Spacing="{Binding Spacing}"><Border Width="40" Height="30" Background="Red" /><Border Width="40" Height="30" Background="Blue" /></StackPanel>""";
+
+        var overlapping = await fixture.CompileAsync(Body, Huddle.Overlapping);
+        var apart = await fixture.CompileAsync(Body, Huddle.Apart);
+        var stack = Regex.Match(EngineFixture.Body(overlapping, Huddle.Overlapping), "^<div class=\"([^\"]+)\"").Groups[1].Value;
+
+        Assert.False(overlapping.Reusable);
+        Assert.Contains("StackPanel.Spacing is bound, and the plan does not follow it", overlapping.Failure, StringComparison.Ordinal);
+        Assert.Contains(" sor6", " " + stack, StringComparison.Ordinal);
+        Assert.Contains(":where(.sor6>*+*,", overlapping.Css, StringComparison.Ordinal);
+        Assert.Contains("margin-inline-start:-6px}", overlapping.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("gap:", overlapping.Css, StringComparison.Ordinal);
+        Assert.Contains("gap:8px;", apart.Css, StringComparison.Ordinal);
+        Assert.DoesNotContain("sor", EngineFixture.Body(apart, Huddle.Apart), StringComparison.Ordinal);
+    }
 }

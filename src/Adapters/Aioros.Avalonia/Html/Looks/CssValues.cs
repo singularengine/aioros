@@ -157,6 +157,9 @@ internal static class CssValues
     /// <summary>A box's margin, its left and right sides also written as the inline start and end, mirrored in a right-to-left flow as <see cref="Padding"/> is.</summary>
     public static string Margin(global::Avalonia.Thickness margin) => Margin(Px(margin.Top), Px(margin.Right), Px(margin.Bottom), Px(margin.Left));
 
+    /// <summary>A control's margin from its sides as CSS lengths, overlapping a stack's children as its negative spacing does (<see cref="Panels.StackOverlaps.Margin"/>).</summary>
+    public static string Margin(global::Avalonia.Controls.Control control, string top, string right, string bottom, string left) => Panels.StackOverlaps.Margin(control, top, right, bottom, left);
+
     /// <summary>
     /// A margin from its sides as CSS lengths, the left and right ones also as the inline start and end; on a control that
     /// flows otherwise than its parent, whose margin Avalonia lays out in the parent's space (<see cref="MirroredFlows"/>)

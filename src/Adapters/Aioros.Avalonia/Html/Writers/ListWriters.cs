@@ -56,7 +56,9 @@ internal static class ListWriters
     /// included, so a list that scrolls in the room it is given keeps its rows at their height; a kept row for a panel
     /// stacking them across, which keeps them at their width; a column otherwise.
     /// </summary>
-    private static string? ListClass(HtmlContext context, Panel? panel, bool sized) => sized ? "c"
+    private static string? ListClass(HtmlContext context, Panel? panel, bool sized) => Panels.PanelLayouts.Overlapped(Layout(context, panel, sized), panel, context.Sheet);
+
+    private static string? Layout(HtmlContext context, Panel? panel, bool sized) => sized ? "c"
         : panel is global::Avalonia.Controls.Primitives.UniformGrid ? null
         : panel is StackPanel { Orientation: Orientation.Vertical } or VirtualizingStackPanel { Orientation: Orientation.Vertical } or Panels.WindowedPanel { Orientation: Orientation.Vertical } ? Panels.PanelLayouts.KeepsRows(context.Sheet)
         : panel is StackPanel { Orientation: Orientation.Horizontal } or VirtualizingStackPanel { Orientation: Orientation.Horizontal } ? Panels.PanelLayouts.KeepsColumns(context.Sheet)
@@ -112,7 +114,7 @@ internal static class ListWriters
 
     public static string Flow(Panel? panel) => panel switch
     {
-        StackPanel { Orientation: Orientation.Horizontal } stack => $"flex-direction:row;gap:{CssValues.Px(stack.Spacing)};",
+        StackPanel { Orientation: Orientation.Horizontal } stack => $"flex-direction:row;gap:{CssValues.Px(Math.Max(0, stack.Spacing))};",
         StackPanel stack when stack.Spacing > 0 => $"gap:{CssValues.Px(stack.Spacing)};",
         WrapPanel wrap => $"flex-direction:row;flex-wrap:wrap;align-content:flex-start;column-gap:{CssValues.Px(wrap.ItemSpacing)};row-gap:{CssValues.Px(wrap.LineSpacing)};",
         global::Avalonia.Controls.Primitives.UniformGrid uniform => Uniform(uniform),

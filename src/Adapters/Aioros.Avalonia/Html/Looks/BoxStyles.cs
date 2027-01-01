@@ -276,7 +276,7 @@ internal static class BoxStyles
 
         var right = center ? "auto" : CssValues.Px(margin.Right);
         var left = center ? Centered(margin, Math.Max(control.MaxWidth, control.MinWidth)) : CssValues.Px(margin.Left);
-        style.Append(CssValues.Margin(CssValues.Px(margin.Top), right, CssValues.Px(margin.Bottom), left, MirroredFlows.Turned(control)));
+        style.Append(CssValues.Margin(control, CssValues.Px(margin.Top), right, CssValues.Px(margin.Bottom), left));
         if (center)
         {
             var sides = margin.Left + margin.Right;

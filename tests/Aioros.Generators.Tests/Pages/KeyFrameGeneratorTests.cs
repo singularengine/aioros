@@ -289,4 +289,54 @@ public sealed class KeyFrameGeneratorTests
         Assert.Contains("so the desktop fails to show the page holding it", warning, StringComparison.Ordinal);
         Assert.DoesNotContain("never opens", warning, StringComparison.Ordinal);
     }
+
+    [Fact]
+    [Trait("AC", "GENERATOR-740")]
+    public void AGradientResourceEveryAnimatedElementSetsIsNotReported()
+    {
+        var result = new GeneratorHarness()
+            .Source(Transforms)
+            .Xaml("Pages/Page.axaml", """
+                <StackPanel>
+                    <TextBlock Classes="shimmer" Foreground="{StaticResource ShimmerBrush}" Text="working" />
+                    <TextBlock Classes="big shimmer" Foreground="{StaticResource ShimmerBrush}" Text="moving" />
+                    <TextBlock Classes="glint" Foreground="{StaticResource ShimmerBrush}" Text="one" />
+                    <TextBlock Classes="glint" Foreground="{StaticResource FaintBrush}" Text="two" />
+                    <TextBlock Classes="sheen" Foreground="{StaticResource MixedBrush}" Text="three" />
+                    <TextBlock Classes="gleam" Foreground="{Binding Tint}" Text="four" />
+                </StackPanel>
+                """)
+            .File("App.axaml", """
+                <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                  <Application.Resources>
+                    <ResourceDictionary>
+                      <SolidColorBrush x:Key="FaintBrush" Color="#71717A" />
+                      <LinearGradientBrush x:Key="ShimmerBrush"><GradientStop Color="Gold" Offset="0" /></LinearGradientBrush>
+                      <LinearGradientBrush x:Key="MixedBrush"><GradientStop Color="Gold" Offset="0" /></LinearGradientBrush>
+                    </ResourceDictionary>
+                  </Application.Resources>
+                </Application>
+                """)
+            .File("Styles/Theme.axaml", """
+                <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                  <SolidColorBrush x:Key="MixedBrush" Color="Gray" />
+                </ResourceDictionary>
+                """)
+            .File("Styles/Proof.axaml", $"""
+                <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                <Style Selector="TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+                {Shimmer("TextBlock.shimmer", "Foreground")}
+                {Shimmer("TextBlock.glint", "Foreground")}
+                {Shimmer("TextBlock.sheen", "Foreground")}
+                {Shimmer("TextBlock.gleam", "Foreground")}
+                </Styles>
+                """)
+            .Run();
+        var warnings = result.Diagnostics.Where(diagnostic => diagnostic.Id == "AIOROS068").Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)).ToList();
+
+        Assert.Equal(3, warnings.Count);
+        Assert.StartsWith("The style 'TextBlock.glint' animates 'Foreground'", warnings[0], StringComparison.Ordinal);
+        Assert.StartsWith("The style 'TextBlock.sheen' animates 'Foreground'", warnings[1], StringComparison.Ordinal);
+        Assert.StartsWith("The style 'TextBlock.gleam' animates 'Foreground'", warnings[2], StringComparison.Ordinal);
+    }
 }

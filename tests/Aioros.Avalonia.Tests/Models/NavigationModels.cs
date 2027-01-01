@@ -117,6 +117,8 @@ public sealed partial class FadedRegistration : ObservableValidator
 
     public double Fade { get; set; } = 0.5;
 
+    public global::Avalonia.Thickness Nudge { get; set; } = new(4, 0, 0, 0);
+
     public static FadedRegistration Invalid()
     {
         var registration = new FadedRegistration();

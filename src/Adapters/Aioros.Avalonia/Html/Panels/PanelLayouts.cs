@@ -19,7 +19,8 @@ internal static class PanelLayouts
         switch (control)
         {
             case StackPanel stack:
-                return Kept(Stack(stack.Orientation, stack.Spacing, stack is ReversibleStackPanel { ReverseOrder: true }, style), sheet);
+                var kept = Kept(Stack(stack.Orientation, stack.Spacing, stack is ReversibleStackPanel { ReverseOrder: true }, style), sheet);
+                return (CssValues.Join(kept.Classes, StackOverlaps.Class(stack, sheet)), kept.Kind);
             case VirtualizingStackPanel virtualizing:
                 Realize(virtualizing);
                 return Kept(Stack(virtualizing.Orientation, 0, false, style), sheet);
@@ -128,6 +129,9 @@ internal static class PanelLayouts
     /// a stack bounded by its slot (a star row, the viewport) lets them overflow instead of shrinking them (LAYOUT-107).
     /// </summary>
     private const string KeptRows = ".c.ks>*,.c.ks>:is(.li,.tip,[style*=\"display:contents\"])>*,.c.ks>:is(.li,.tip,[style*=\"display:contents\"])>:is(.li,.tip,[style*=\"display:contents\"])>*{flex-shrink:0}\n";
+
+    /// <summary>A list's layout class with the one that overlaps its items when its panel is a stack with a negative spacing (<see cref="StackOverlaps"/>).</summary>
+    public static string? Overlapped(string? classes, Panel? panel, StyleSheet sheet) => StackOverlaps.Class(panel, sheet) is { } overlap ? CssValues.Join(classes, overlap) : classes;
 
     /// <summary>The class, with its rule, that keeps the items of a list whose panel stacks them down at their height, as a stack panel's own children are kept; the list's element is the stack's.</summary>
     public static string KeepsRows(StyleSheet sheet)

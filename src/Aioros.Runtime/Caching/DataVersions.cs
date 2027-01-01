@@ -26,7 +26,7 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
 
     private State _state = new(0, 0, None);
 
-    private ImmutableArray<ChannelWriter<string?>> _watchers = [];
+    private ImmutableArray<ChannelWriter<(string? Key, long Clock)>> _watchers = [];
 
     private ImmutableHashSet<string> _reported = ImmutableHashSet.Create<string>(StringComparer.Ordinal);
 
@@ -74,17 +74,17 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
     /// </summary>
     public IAsyncEnumerable<Invalidation> WatchAsync(CancellationToken cancellationToken)
     {
-        var channel = Channel.CreateUnbounded<string?>(new UnboundedChannelOptions { SingleReader = true });
+        var channel = Channel.CreateUnbounded<(string? Key, long Clock)>(new UnboundedChannelOptions { SingleReader = true });
         ImmutableInterlocked.Update(ref _watchers, static (watchers, writer) => watchers.Add(writer), channel.Writer);
         var registration = cancellationToken.Register(static state =>
         {
-            var (versions, writer) = ((DataVersions, ChannelWriter<string?>))state!;
+            var (versions, writer) = ((DataVersions, ChannelWriter<(string? Key, long Clock)>))state!;
             versions.Unwatch(writer);
         }, (this, channel.Writer));
         return ReadAsync(channel, registration, CancellationToken.None);
     }
 
-    private async IAsyncEnumerable<Invalidation> ReadAsync(Channel<string?> channel, CancellationTokenRegistration registration, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<Invalidation> ReadAsync(Channel<(string? Key, long Clock)> channel, CancellationTokenRegistration registration, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         try
         {
@@ -100,24 +100,24 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
         }
     }
 
-    /// <summary>Everything the reader holds, as one invalidation.</summary>
-    private static Invalidation Drain(ChannelReader<string?> reader)
+    /// <summary>Everything the reader holds, as one invalidation, at the clock of the latest.</summary>
+    private static Invalidation Drain(ChannelReader<(string? Key, long Clock)> reader)
     {
         var keys = ImmutableHashSet.CreateBuilder<string>(StringComparer.Ordinal);
-        var all = false;
-        while (reader.TryRead(out var key))
+        var (all, at) = (false, 0L);
+        while (reader.TryRead(out var item))
         {
-            all |= key is null;
-            if (key is not null)
+            (all, at) = (all || item.Key is null, Math.Max(at, item.Clock));
+            if (item.Key is not null)
             {
-                keys.Add(key);
+                keys.Add(item.Key);
             }
         }
 
-        return new Invalidation(keys.ToImmutable(), all);
+        return new Invalidation(keys.ToImmutable(), all) { At = at };
     }
 
-    private void Unwatch(ChannelWriter<string?> writer)
+    private void Unwatch(ChannelWriter<(string? Key, long Clock)> writer)
     {
         ImmutableInterlocked.Update(ref _watchers, static (watchers, writer) => watchers.Remove(writer), writer);
         writer.TryComplete();
@@ -135,11 +135,18 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
             return;
         }
 
+        var clock = Clock;
         foreach (var watcher in _watchers)
         {
-            watcher.TryWrite(key);
+            watcher.TryWrite((key, clock));
         }
     }
+
+    /// <summary>
+    /// Whether <paramref name="key"/> itself was invalidated after a read stamped <paramref name="stamp"/>, leaving out what
+    /// invalidated everything: an invalidation of every key is known by its watchers' <see cref="Invalidation.All"/>.
+    /// </summary>
+    public bool Invalidated(long stamp, string key) => Volatile.Read(ref _state).Keys.TryGetValue(key, out var version) && version > stamp;
 
     /// <summary>Whether a read stamped <paramref name="stamp"/> that read <paramref name="keys"/> is still current.</summary>
     public bool Current(long stamp, ImmutableArray<string> keys)
@@ -193,6 +200,9 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
 /// </summary>
 public sealed record Invalidation(ImmutableHashSet<string> Keys, bool All)
 {
+    /// <summary>The data clock after the latest invalidation it gathers, when it comes from the app's own <see cref="DataVersions"/>.</summary>
+    public long? At { get; init; }
+
     /// <summary>Whether a load that read <paramref name="read"/> is stale after this invalidation.</summary>
     public bool Meets(ImmutableArray<string> read) => All || (!read.IsDefaultOrEmpty && read.Any(Keys.Contains));
 }

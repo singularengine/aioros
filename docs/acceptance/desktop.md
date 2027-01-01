@@ -303,7 +303,7 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 - **Given** the remote navigator (DESKTOP-27) on a live page whose `/_data` answer says A read `sales` and B read `other`
 - **When** the server invalidates `sales`
-- **Then** the navigator, subscribed to `/_live?keys=other,sales` (the mounted views' keys, sorted, then its page and views as DESKTOP-107 names them) on a server that sends keys only, asks `/_data{route}` for A alone (`X-Aioros-View`), A's view model takes the server's data, B's is kept and `LiveRefreshed` is raised; navigating to a page that is not live ends the subscription on the server.
+- **Then** the navigator, subscribed to `/_live?keys=other,sales` (the mounted views' keys, sorted, then its page and views as DESKTOP-107 names them, then the clock its `/_data` answer was read at, DESKTOP-171) on a server that sends keys only, asks `/_data{route}` for A alone (`X-Aioros-View`), A's view model takes the server's data, B's is kept and `LiveRefreshed` is raised; navigating to a page that is not live ends the subscription on the server.
 
 *Precedent: React Router's `useRevalidator` on a socket message; Turbo 8 refreshes that refetch with the client's own session.*
 
@@ -853,3 +853,59 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** the engine started for the desktop on a host with fonts
 - **When** Avalonia's default family is read
 - **Then** it is the platform's own (Skia's default typeface, DejaVu Sans on the suite's machines), not Inter: only a host that offers no family falls back to Inter, so a native window keeps looking native.
+
+## Live changes during a load
+
+*Precedent: TanStack Query's `invalidateQueries` on a query whose fetch is in flight refetches once that fetch settles, and SWR dedupes the revalidations asked meanwhile into one; Phoenix LiveView renders again when its socket connects after the static render (SSR-602), so what changed between the read and the watch is not lost.*
+
+### DESKTOP-167: An invalidation during a load refreshes the live page once after it
+
+- **Given** the in-process navigator on a live page whose view A reads `sales`, watching the app's data versions, and a command whose revalidation of the page holds its loaders until it is released
+- **When** `sales` is invalidated while that revalidation loads, and the revalidation then ends
+- **Then** the page refreshes exactly once after it: `LiveRefreshed` is raised once and A's loader runs once more, where the invalidation was dropped because a load was in progress.
+
+### DESKTOP-168: A change between the page's read and its watch's start refreshes the live page
+
+- **Given** the in-process navigator opening a live page whose view A reads `sales` and then waits, before the page is shown and its watch starts
+- **When** `sales` is invalidated while A waits after its read, and the page is then shown
+- **Then** the page refreshes once as its watch starts (`LiveRefreshed`, A's loader running a second time), since the navigator notes the data clock before the page's loaders read and checks each view's keys against it when it starts watching; a page whose read keys were not invalidated meanwhile does not refresh.
+
+### DESKTOP-169: Many invalidations during a load make one refresh
+
+- **Given** the page and command of DESKTOP-167, with views A and B reading `sales` and `other`
+- **When** `sales`, `other` and `sales` again are invalidated while the revalidation loads, and it then ends
+- **Then** one refresh follows: `LiveRefreshed` is raised once, A's and B's loaders each run once more, and nothing else is loaded.
+
+### DESKTOP-170: An invalidation of a key the page does not read during a load refreshes nothing
+
+- **Given** the page and command of DESKTOP-167
+- **When** `unrelated` is invalidated while the revalidation loads, and it then ends
+- **Then** no refresh follows: `LiveRefreshed` is not raised and no loader runs after the revalidation's.
+
+### DESKTOP-171: The installed app's stream carries the clock its page was read at
+
+- **Given** an installed app whose live page `/board` has a view reading `sales`, and whose `/_data` answer for it names the data clock `e1.5` (`X-Aioros-Live-At`)
+- **When** the app watches the page's keys after that answer, and the stream ends and opens again
+- **Then** the first stream asks for `/_live?keys=sales&page=%2Fboard&view={key}:sales&_at=e1.5`, so the server sends at once the keys invalidated since the read (SSR-1005); the reopened stream asks for the same address without `_at` and reports everything invalidated, as a reopened stream always does; a page watched without an answer that named a clock asks for no `_at` (DESKTOP-154).
+
+## Links from the keyboard
+
+*Precedent: Avalonia's `HyperlinkButton` opens its `NavigateUri` in `OnClick`, which a `Button` raises for a left click, for Enter while it has the focus, and for Space on its release (`Button.OnKeyDown`, `Button.OnKeyUp`, Avalonia 12.2.1); an HTML `<a href>` follows on Enter and not on Space (HTML, "activation behavior" of the `a` element; a `keydown` of Enter fires its `click`).*
+
+### DESKTOP-172: A link button follows its address on Enter and Space
+
+- **Given** a page with a `HyperlinkButton` whose `NavigateUri` is `/about` and a `Button` with `a:Web.Href="/items/7"`
+- **When** either has the focus and Enter is pressed, or Space is pressed and released (real key events, Avalonia.Headless `KeyPress` and `KeyRelease`)
+- **Then** the window navigates to that path each time, on the button's `Click`.
+
+### DESKTOP-173: A click on a link button navigates once
+
+- **Given** the page of DESKTOP-172
+- **When** the `Button` with `a:Web.Href` is clicked with the mouse
+- **Then** the window navigates to `/items/7` exactly once: the click follows the link through the button's `Click` and the pointer's release does not follow it a second time.
+
+### DESKTOP-174: A focusable element with an address follows it on Enter and not on Space
+
+- **Given** a page with a focusable `Border` with `a:Web.Href="/about"`
+- **When** it has the focus and Space is pressed and released, then Enter is pressed
+- **Then** Space navigates nowhere (the window still shows the page) and Enter navigates to `/about`, as an HTML link does; Enter with Ctrl held navigates nowhere either.

@@ -1,0 +1,7 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="https://aioros.dev">
+  <StackPanel>
+    <HyperlinkButton Name="Hyperlink" NavigateUri="/about" Content="About link" />
+    <Button Name="Linked" a:Web.Href="/items/7" Content="Item button" />
+    <Border Name="Card" a:Web.Href="/about" Focusable="True" Background="#eee" Padding="10"><TextBlock Text="About card" /></Border>
+  </StackPanel>
+</UserControl>

@@ -24,7 +24,9 @@ namespace Aioros.Runtime.Pages;
 /// view's text only grew, the server sends the appended part alone (<see cref="DeltaEvent"/>), which the app applies to
 /// the answer it holds when the delta names the epoch the stream opened with and the tag of that answer, and the answer
 /// it makes has the tag the delta names; any other delta is dropped with the answer it named, so the invalidation after it
-/// asks <c>/_data</c>. A stream that opens again drops the answers held before it.
+/// asks <c>/_data</c>. A stream that opens again drops the answers held before it. A page's stream opens with the data
+/// clock of the page's last answer (<c>_at</c>), so the server sends at once the keys invalidated between that read and
+/// the stream's start; a stream that opens again does not send it, since it refreshes everything.
 /// </summary>
 public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnection = null, RemoteLoaderResults? results = null) : ILiveKeys
 {
@@ -56,7 +58,10 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
 
     private readonly LiveReconnection _reconnection = reconnection ?? new LiveReconnection(TimeProvider.System);
 
-    public IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken) => ReadAsync(Address(keys), null, cancellationToken);
+    /// <summary>The query parameter carrying the data clock the page was read at.</summary>
+    public const string ReadQuery = "_at";
+
+    public IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken) => ReadAsync(Address(keys), null, null, cancellationToken);
 
     public IAsyncEnumerable<Invalidation> WatchAsync(PageDefinition page, PageRequest request, ImmutableArray<ImmutableArray<string>> keys, CancellationToken cancellationToken)
     {
@@ -64,9 +69,10 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         ArgumentNullException.ThrowIfNull(request);
         var address = Address(PageKeys.All(keys)) + "&page=" + Uri.EscapeDataString(RemoteLoaderResults.Address(request)[RemoteLoaderResults.Prefix.Length..]);
         var views = results is null ? string.Empty : Views(page, keys);
+        var read = results?.TakeRead(RemoteLoaderResults.Address(request)) is { } at ? "&" + ReadQuery + "=" + Uri.EscapeDataString(at) : null;
         return views.Length == 0
-            ? ReadAsync(address, null, cancellationToken)
-            : ReadAsync(address + views, new LiveTarget(page.DataContract, RemoteLoaderResults.Address(request)), cancellationToken);
+            ? ReadAsync(address, read, null, cancellationToken)
+            : ReadAsync(address + views, read, new LiveTarget(page.DataContract, RemoteLoaderResults.Address(request)), cancellationToken);
     }
 
     /// <summary>The query of a stream for <paramref name="keys"/>: each key escaped as a URI component, separated by commas.</summary>
@@ -95,11 +101,11 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         return views.ToString();
     }
 
-    private async IAsyncEnumerable<Invalidation> ReadAsync(string watched, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<Invalidation> ReadAsync(string watched, string? read, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (target is null)
         {
-            await foreach (var invalidation in StreamsAsync(watched, null, cancellationToken).ConfigureAwait(false))
+            await foreach (var invalidation in StreamsAsync(watched, read, null, cancellationToken).ConfigureAwait(false))
             {
                 yield return invalidation;
             }
@@ -110,7 +116,7 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         results!.Watch(target.Address);
         try
         {
-            await foreach (var invalidation in StreamsAsync(watched, target, cancellationToken).ConfigureAwait(false))
+            await foreach (var invalidation in StreamsAsync(watched, read, target, cancellationToken).ConfigureAwait(false))
             {
                 yield return invalidation;
             }
@@ -121,13 +127,13 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
     }
 
-    private async IAsyncEnumerable<Invalidation> StreamsAsync(string watched, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<Invalidation> StreamsAsync(string watched, string? read, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var address = new Uri(watched, UriKind.Relative);
+        var (first, address) = (new Uri(watched + read, UriKind.Relative), new Uri(watched, UriKind.Relative));
         var (attempt, retry, reopening) = (0, (TimeSpan?)null, false);
         while (true)
         {
-            var (response, refused, floor) = await OpenAsync(address, target?.Contract, cancellationToken).ConfigureAwait(false);
+            var (response, refused, floor) = await OpenAsync(reopening ? address : first, target?.Contract, cancellationToken).ConfigureAwait(false);
             if (refused)
             {
                 yield break;

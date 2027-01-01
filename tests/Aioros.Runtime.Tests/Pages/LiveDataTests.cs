@@ -55,6 +55,26 @@ public sealed class LiveDataTests
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-171")]
+    public async Task TheInstalledAppsStreamCarriesTheClockItsPageWasReadAtAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var server = new Script([Open("e1"), Open("e1")], "fetched", ["e1.5"]);
+        using var http = new HttpClient(server) { BaseAddress = new Uri("https://app.example.test/") };
+        var results = new RemoteLoaderResults(http);
+        var live = (ILiveKeys)new RemoteLiveKeys(http, new LiveReconnection(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(), static () => 0), results);
+        await results.LoadViewAsync(Board(), PageRequest.For("/board"), 0, token);
+
+        await using var invalidations = live.WatchAsync(Board(), PageRequest.For("/board"), [[], ["sales"]], token).GetAsyncEnumerator(token);
+        await invalidations.MoveNextAsync();
+        var reopened = invalidations.Current.All;
+
+        var watched = "/_live?keys=sales&page=%2Fboard&view=" + Uri.EscapeDataString(Sales) + ":sales";
+        Assert.Equal([watched + "&_at=e1.5", watched], server.Opened);
+        Assert.True(reopened);
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-160")]
     public async Task ADeltaAppliesToTheViewsAnswerTheAppHoldsAsync()
     {
@@ -219,10 +239,13 @@ public sealed class LiveDataTests
 
         public int Fetches => Volatile.Read(ref _fetches);
 
+        public ConcurrentQueue<string> Opened { get; } = new();
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.AbsolutePath == RemoteLiveKeys.Path)
             {
+                Opened.Enqueue(request.RequestUri.PathAndQuery);
                 var index = Interlocked.Increment(ref _streams) - 1;
                 return Task.FromResult(index < streams.Length
                     ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(streams[index], Encoding.UTF8, "text/event-stream") }

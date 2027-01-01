@@ -2588,6 +2588,14 @@ A press of a button whose command only changes the view (GENERATOR-736) is warme
 
 *Precedent: Turbo, which does not visit same-page anchors; the browser's own fragment navigation.*
 
+### SSR-1006: Enter on a focused link follows it in place, Space does not
+
+- **Given** a page in Chromium with a link to another page of the app (`<a href="/files">`) that has the focus
+- **When** the visitor presses Space, then Enter
+- **Then** Space follows nothing, and Enter follows the link once, in place: the address becomes `/files` and the page's window keeps its state (no document is loaded), the only request being the one for `/files`.
+
+*Precedent: HTML's activation behavior of the `a` element, which a `keydown` of Enter fires as a `click` and Space does not; the desktop follows the same links on Enter (DESKTOP-172, DESKTOP-174).*
+
 ### SSR-315: A sent draft is not offered back on the same page
 
 - **Given** a page in Chromium with a text field the visitor types into (kept as a draft, SSR-279) and a button whose answer clears the field (a chat's Send)
@@ -3237,6 +3245,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** each stream with a stamp pushes the page with its fresh data at once, before any invalidation, and none fails; the stream with no stamp pushes nothing until `sales` is invalidated, since its page asked for no catch-up.
 
 *Precedent: SSR-990: LiveView falls back to a page request for a session it cannot verify, and Mercure sends a subscriber whose `Last-Event-ID` it does not know back to the full state; a stamp the server cannot read is one it did not issue.*
+
+### SSR-1005: The installed app's stream opened after its keys changed sends them at once
+
+- **Given** the installed app's stream `GET /_live?keys=sales,other` and the stamp `s` the server's data versions give before `sales` is invalidated
+- **When** it opens with `_at=s`; with a stamp of another epoch, or one it cannot read; with the stamp read after the invalidation; and with no stamp
+- **Then** the stream sent `s` answers its `open` event and then, before any other invalidation, a `keys` event carrying `sales` alone; the stream of another epoch or an unreadable stamp sends `other,sales`, every key it watches; the stream with the later stamp and the stream with none send nothing until a watched key is invalidated again.
+
+*Precedent: SSR-602 and SSR-990 for a browser's stream: Phoenix LiveView renders again when its socket connects after the static render, and falls back to the full state for a session it does not know.*
 
 ### SSR-992: A page reopens a live stream the server refused, after a growing random wait
 

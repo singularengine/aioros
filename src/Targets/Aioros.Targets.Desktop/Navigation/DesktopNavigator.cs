@@ -135,6 +135,7 @@ public sealed class DesktopNavigator
 
     private async Task ShowAsync(string path, CancellationToken cancellationToken, bool back = false)
     {
+        var read = _live.Clock;
         _live.Stop();
         var split = path.IndexOf('?', StringComparison.Ordinal);
         var route = split < 0 ? path : path[..split];
@@ -185,7 +186,7 @@ public sealed class DesktopNavigator
         Show(page, loaded, back);
         await KeepAsync(scope, services, owners);
         (_page, _request) = (page, request);
-        _live.Follow(page, _request, _keys, RefreshLiveAsync);
+        _live.Follow(page, _request, _keys, RefreshLiveAsync, read);
         await _live.PresentAsync(page, _request, page is not null && loaded.Models.Length > page.Layouts.Length ? loaded.Models[page.Layouts.Length] : null);
         DesktopRequests.MarkCurrent(_window.Content as Control, route);
         Current = path;
@@ -225,11 +226,17 @@ public sealed class DesktopNavigator
     /// <summary>
     /// Refreshes the views of the live page shown whose read keys an invalidation reached, from the app's data versions in
     /// process or the server's live stream: their loaders run again (through the data endpoint for the installed app) and
-    /// their view models take the data, as after a command, unless a navigation is loading.
+    /// their view models take the data, as after a command; while a navigation or a revalidation loads, once it ends.
     /// </summary>
     private async Task RefreshLiveAsync(Invalidation invalidation)
     {
-        if (_page is not { Live: true } page || _request is null || _pageServices is null || _loading is not null)
+        if (_loading is not null)
+        {
+            _live.Defer(invalidation);
+            return;
+        }
+
+        if (_page is not { Live: true } page || _request is null || _pageServices is null)
         {
             return;
         }
@@ -261,14 +268,14 @@ public sealed class DesktopNavigator
             return await RevalidateAsync(slots);
         }
 
-        var generation = _generation;
+        var (generation, read) = (_generation, _live.Clock);
         var fresh = await PageLoader.RevalidateViewsAsync(_pageServices!, page, _request!, loaded, slots, CancellationToken.None);
         if (generation != _generation)
         {
             return false;
         }
 
-        await TakeAsync(page, slots, fresh);
+        await TakeAsync(page, slots, fresh, read);
         return true;
     }
 
@@ -280,6 +287,7 @@ public sealed class DesktopNavigator
         }
 
         var (generation, token) = Begin(CancellationToken.None);
+        var read = _live.Clock;
         LoadedPage fresh;
         try
         {
@@ -311,7 +319,7 @@ public sealed class DesktopNavigator
         var owners = Owners(_scope, fresh.Models);
         (_models, _keys) = (fresh.Models, fresh.Keys);
         await KeepAsync(_scope, _pageServices, owners);
-        _live.Follow(_page, _request, _keys, RefreshLiveAsync);
+        _live.Follow(_page, _request, _keys, RefreshLiveAsync, read);
         _window.Title = PageLoader.Title(fresh) is { Length: > 0 } title ? title : _window.Title;
         return true;
     }
@@ -345,7 +353,7 @@ public sealed class DesktopNavigator
             return await RevalidateAsync(views);
         }
 
-        var generation = _generation;
+        var (generation, read) = (_generation, _live.Clock);
         var loading = await _viewLoads.StartAsync(view);
         var token = loading.Token;
         LoadedPage fresh;
@@ -364,7 +372,7 @@ public sealed class DesktopNavigator
         }
 
         _viewLoads.Finish(view, loading);
-        await TakeAsync(page, views, fresh);
+        await TakeAsync(page, views, fresh, read);
         return true;
     }
 
@@ -375,7 +383,7 @@ public sealed class DesktopNavigator
     }
 
     /// <summary>Takes the refreshed views' models and keys, and binds them to their controls.</summary>
-    private async Task TakeAsync(PageDefinition page, ImmutableArray<int> views, LoadedPage fresh)
+    private async Task TakeAsync(PageDefinition page, ImmutableArray<int> views, LoadedPage fresh, long? read)
     {
         var models = _models.ToBuilder();
         var keys = _keys.IsDefaultOrEmpty ? fresh.Keys.ToBuilder() : _keys.ToBuilder();
@@ -393,7 +401,7 @@ public sealed class DesktopNavigator
         (_models, _keys) = (current, keys.ToImmutable());
         _mounted.BindViews(page, current);
         await KeepAsync(_scope, _pageServices, owners);
-        _live.Follow(page, _request, _keys, RefreshLiveAsync);
+        _live.Follow(page, _request, _keys, RefreshLiveAsync, read, views);
     }
 
     private IServiceScope? CreateScope() => (_services.GetService(typeof(IServiceScopeFactory)) as IServiceScopeFactory)?.CreateScope();
@@ -607,5 +615,4 @@ public sealed class DesktopNavigator
         await KeepAsync(null, null, []);
         (_page, _request) = (null, null);
     }
-
 }

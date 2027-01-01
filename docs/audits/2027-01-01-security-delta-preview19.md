@@ -121,9 +121,9 @@ A warm-up is a post: `PageHandler.AnswerPostAsync` checks cross-origin protectio
 
 ## Verification
 
-All of it ran on worker-2, in throwaway containers built from CI's image, which were removed at the end:
-- The full suite (`dotnet test --solution Aioros.slnx`, no `CONFIGURATION` set) on the fixed tree: 2,801 tests, 2,798 passed, 1 skipped, 2 failed. Both failures were Chromium's "Unable to capture screenshot" on a loaded worker (LAYOUT-114 and ENGINE-961), and both passed when run again.
-- An earlier run, before the GENERATOR-741 fix: 2,800 tests, 2 failed. One was the same screenshot failure (MEDIA-280). The other was SSR-1006, which counted the plan template's fetch that follows a navigation. Its test now counts only page navigations, and it passes.
-- The new criteria SSR-1010, SSR-1011, SSR-1012 and GENERATOR-741 each fail with their guard broken on purpose, and pass with it in place.
+All of it ran on workers, in throwaway containers built from CI's image, which were removed at the end:
+- The full suite (`dotnet test --solution Aioros.slnx`, no `CONFIGURATION` set) on the final tree, on worker-3: 2,806 tests, 2,805 passed, 1 skipped, none failed. Earlier runs on worker-2, before the GENERATOR-741 and L3 fixes, failed only on Chromium's "Unable to capture screenshot" on a loaded worker (LAYOUT-114, ENGINE-961, MEDIA-280), which passed when run again, and on SSR-1006, whose test counted the plan template's fetch that follows a navigation and now counts only page navigations.
+- The new criteria SSR-1010 to SSR-1015, DESKTOP-175, DESKTOP-176 and GENERATOR-741 each fail with their guard broken on purpose, and pass with it in place.
 - `bench/compat/run.sh gallery --check` (80 variants) and `controlcatalog --check` (32 variants) both exit 0.
 - `eng/check-dependencies.py` is clean (I8).
+- The lab (`eng/verify-remote.sh pr`, 151 apps): plans the same as `baseline-2027-01-01.txt` (462 of 485 pages in 151 of 151 apps), and demos OK for all 127 apps. No lab app declares a partial member that another generator implements, other than `[ObservableProperty]` properties (916), so L4 changes no lab command.

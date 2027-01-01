@@ -112,6 +112,46 @@ public sealed class ConformanceTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "CONFORMANCE-07")]
+    public async Task APageIsReadOnceItsScriptsModulesHaveLoadedAndAPageWhoseModulesDoNotLoadIsAHarnessCaseAsync()
+    {
+        var matrix = await Matrix.ShippedAsync();
+        var tests = matrix.Written("""[{"id":"fitted","control":"Viewbox","parent":"stack-h","width":1600,"content":"long","source":"style","sets":["Width=150","MinWidth=260","MinHeight=70","HorizontalAlignment=Right","VerticalAlignment=Stretch","Margin=10,4","ClipToBounds=True"]}]""");
+        static bool Fit(string path) => path.Contains("/fit/", StringComparison.Ordinal);
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var asked = 0;
+
+        var held = await ConformanceRun.RunAsync(fixture, tests, [], TestContext.Current.CancellationToken, new ModuleAnswers
+        {
+            Answer = async path =>
+            {
+                if (Fit(path))
+                {
+                    await waiting.Task;
+                }
+
+                return true;
+            },
+            Reading = () => waiting.TrySetResult(),
+        });
+        var refusedOnce = await ConformanceRun.RunAsync(fixture, tests, [], TestContext.Current.CancellationToken, new ModuleAnswers
+        {
+            Answer = path => Task.FromResult(!Fit(path) || Interlocked.Increment(ref asked) > 1),
+        });
+        var refused = await ConformanceRun.RunAsync(fixture, tests, [], TestContext.Current.CancellationToken, new ModuleAnswers
+        {
+            Answer = path => Task.FromResult(!Fit(path)),
+        });
+
+        Assert.Equal("pass", Assert.Single(held).Status);
+        Assert.Equal("pass", Assert.Single(refusedOnce).Status);
+        var unloaded = Assert.Single(refused);
+        Assert.Equal("harness", unloaded.Status);
+        Assert.Empty(unloaded.Failures);
+        Assert.Matches("^the case does not render: InvalidOperationException: the page's modules did not load: \\.\\./fit/[^/]+\\.js$", Assert.Single(unloaded.Unheld));
+    }
+
+    [Fact]
     [Trait("AC", "CONFORMANCE-04")]
     public async Task ALimitCoversOnlyTheDivergenceItNamesAndPointsAtItsDocumentAsync()
     {

@@ -172,6 +172,7 @@ function morphNodes(current, next) {
   for (let i = 0; i < s; i++) morph(currentNodes[cl - s + i], nextNodes[nl - s + i]);
   next.childNodes.forEach(n => isDeck(n) && (swipeModule ? swipeModule.a(current, n) : current.appendChild(n.cloneNode(true))));
 }
+const moduleLoads = [];
 let sortModule, gridModule, tileModule, fitModule, shareModule, transitionModule, morphModule, pointerModule, overlayModule, keysModule, splitModule, carouselModule, filterModule, flagsModule, scrollModule, copyModule, choiceModule, modalModule, rangeModule, scrollerModule, swipeModule, answerModule, draftModule, revealModule, eventsModule;
 let earlyMenu = 0,
   chosenMenu = 0;
@@ -207,7 +208,7 @@ const retireStyles = styles => {
   },
   parseFragment = h => adoptStyles(parser.parseFromString("<div>" + h + "</div>", "text/html").body.firstChild),
   initMorphed = x => morphModule && morphModule.i(x),
-  importWhenPresent = (s, u, f2) => document.querySelector(s) && import(u).then(x => f2(x.default), () => 0),
+  importWhenPresent = (s, u, f2) => document.querySelector(s) && moduleLoads.push(import(u).then(x => (f2(x.default), ""), () => u)),
   moreObserver = "IntersectionObserver" in window && new IntersectionObserver(es => es.forEach(e => {
     const s = e.target,
       form = currentForm();
@@ -804,7 +805,8 @@ async function adoptStylesheets(d) {
   };
 }
 window.aioros = {
-  go
+  go,
+  modules: () => Promise.all(moduleLoads).then(f => f.filter(u => u))
 };
 const isSamePage = (a, u) => u.pathname === location.pathname && u.search === location.search && (u.hash !== "" || a.getAttribute("href").startsWith("#"));
 const sameOriginUrl = a => {

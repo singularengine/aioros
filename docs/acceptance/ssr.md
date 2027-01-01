@@ -2632,6 +2632,17 @@ A press of a button whose command only changes the view (GENERATOR-736) is warme
 
 *Precedent: HTML's activation behavior of the `a` element, which a `keydown` of Enter fires as a `click` and Space does not; the desktop follows the same links on Enter (DESKTOP-172, DESKTOP-174).*
 
+### SSR-1016: The page's script tells when the modules it asked for have loaded, and which did not
+
+*Precedent: `document.fonts.ready` and the `ready` promise of the Web Animations API (`Animation.ready`), which resolve once what the page asked for is usable; the script loads each module only for the elements that need it (`importWhenPresent`), so only the page knows which it asked for.*
+
+- **Given** a page in Chromium holding an element that needs a module (a copy button, `data-aioros-copies`)
+- **When** a test awaits `aioros.modules()`
+- **Then** it resolves with an empty list, once the module has loaded (its request has completed).
+- **Given** the same page, the module's request answered with HTTP 500
+- **When** a test awaits `aioros.modules()`
+- **Then** it resolves with a list holding only the module's path (`../copy/...js`), as a module that failed to load is counted and not thrown.
+
 ### SSR-315: A sent draft is not offered back on the same page
 
 - **Given** a page in Chromium with a text field the visitor types into (kept as a draft, SSR-279) and a button whose answer clears the field (a chat's Send)

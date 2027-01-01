@@ -2,7 +2,7 @@
 
 The generated, per-control comparison of the desktop and the web (`tests/Aioros.Avalonia.Tests/Conformance`): every control the [controls page](../controls.md) marks done is written into small frames, one control in a controlled context, from a declared matrix (`matrix.json`), rendered by headless Avalonia and by Chromium, and compared element by element through the design render's source marks (`data-aioros-src`).
 
-5 criteria. Each has an identifier and exactly one test.
+7 criteria. Each has an identifier and exactly one test.
 
 ## The gate
 
@@ -21,6 +21,20 @@ The generated, per-control comparison of the desktop and the web (`tests/Aioros.
 - **Given** factors of 11, 2, 3, 5, 4, 4 and 3 values
 - **When** the covering arrays are generated
 - **Then** every pair of values of every two factors appears in a row of the pairwise array, the same array comes out on every run, its size is between five and ten times the largest factor, and the gate's array has as many rows as the largest factor with every value of every factor in a row.
+
+### CONFORMANCE-07: A page is read once its script's modules have loaded, and a page whose modules do not load is a harness case
+
+*Precedent: Playwright's web-first assertions and Cypress's retry-ability, which wait on the state the page reports and not on the requests the runner happened to see; a failed load is retried once, as Playwright's `retries` reruns a test before it reports it. Under load the harness saw a module's request after it had listed the ones to await (43 times in 8 gate runs, `fit.js` in 22), so a viewbox could be read before it was fitted.*
+
+- **Given** a viewbox's case whose size holds only once the fit module (`fit.js`) has scaled its content (a `Viewbox` 260 px wide in a horizontal stack, with a long text), and the harness holding the module's answer until it starts waiting for the page's modules
+- **When** the case runs
+- **Then** the case holds: the page is read after the module the page itself counts (`aioros.modules()`, SSR-1016) has run, however late its request reached the harness.
+- **Given** the same case and the fit module refused (HTTP 500) on the page's first read only
+- **When** the case runs
+- **Then** the page is read once more in a new tab and the case holds.
+- **Given** the same case and the fit module refused on every read
+- **When** the case runs
+- **Then** the case is a harness case, with no divergence, its reason naming the modules that did not load (`the page's modules did not load: ../fit/...`), never a failing or passing comparison of the page drawn without them.
 
 ## Reporting
 

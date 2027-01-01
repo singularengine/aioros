@@ -130,12 +130,15 @@ internal sealed class WebRender : IAsyncDisposable
         }
         """;
 
+    private const string Settled = "() => (window.aioros ? aioros.modules() : Promise.resolve(['the script did not run'])).then(failed => document.fonts.ready.then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(failed))))))";
+
     private readonly IPlaywright _playwright;
     private readonly IBrowser _browser;
+    private readonly ModuleAnswers _answers;
 
-    private WebRender(IPlaywright playwright, IBrowser browser) => (_playwright, _browser) = (playwright, browser);
+    private WebRender(IPlaywright playwright, IBrowser browser, ModuleAnswers answers) => (_playwright, _browser, _answers) = (playwright, browser, answers);
 
-    public static async Task<WebRender> StartAsync()
+    public static async Task<WebRender> StartAsync(ModuleAnswers? answers = null)
     {
         var playwright = await Playwright.CreateAsync();
         var browser = await playwright.Chromium.LaunchAsync(new()
@@ -143,10 +146,26 @@ internal sealed class WebRender : IAsyncDisposable
             ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium",
             Args = ["--no-sandbox", "--force-color-profile=srgb", "--hide-scrollbars"],
         });
-        return new WebRender(playwright, browser);
+        return new WebRender(playwright, browser, answers ?? new ModuleAnswers());
     }
 
+    /// <summary>
+    /// Reads the page once the modules its script asked for have loaded, as the script itself counts them, however late
+    /// their requests reach the harness. A page whose modules did not load is read once more in a new tab, then reported
+    /// as an error naming them, so a page drawn without its modules is never compared.
+    /// </summary>
     public async Task<MeasuredPage> ReadAsync(CompiledPage page, string body, int width, int height, IReadOnlyList<string> frames)
+    {
+        var (measured, failed) = await AttemptAsync(page, body, width, height, frames);
+        if (failed.Length > 0)
+        {
+            (measured, failed) = await AttemptAsync(page, body, width, height, frames);
+        }
+
+        return failed.Length == 0 ? measured : throw new InvalidOperationException($"the page's modules did not load: {string.Join(", ", failed)}");
+    }
+
+    private async Task<(MeasuredPage Page, string[] Failed)> AttemptAsync(CompiledPage page, string body, int width, int height, IReadOnlyList<string> frames)
     {
         await using var context = await _browser.NewContextAsync(new() { ViewportSize = new() { Width = width, Height = height }, DeviceScaleFactor = 1 });
         var tab = await context.NewPageAsync();
@@ -157,7 +176,6 @@ internal sealed class WebRender : IAsyncDisposable
             await File.WriteAllTextAsync(System.IO.Path.Combine(dump, $"{width}-{frames[0].Replace(',', '-')}.html"), document);
         }
 
-        var requested = new List<string>();
         await tab.RouteAsync(FontRoot + "/**", async route =>
         {
             var file = await WebFonts.ReadAsync(route.Request.Url[(FontRoot.Length + 1)..], CancellationToken.None);
@@ -176,7 +194,12 @@ internal sealed class WebRender : IAsyncDisposable
 
             if (Served.FirstOrDefault(module => module.Path == path) is { Serve: { } serve })
             {
-                requested.Add(path);
+                if (!await _answers.Answer(path))
+                {
+                    await route.FulfillAsync(new() { Status = 500 });
+                    return;
+                }
+
                 var http = new DefaultHttpContext();
                 http.Response.Body = new MemoryStream();
                 await serve(http, path[(path.LastIndexOf('/') + 1)..]);
@@ -191,17 +214,18 @@ internal sealed class WebRender : IAsyncDisposable
             await (image is { } served ? route.FulfillAsync(new() { BodyBytes = served.Bytes, ContentType = served.ContentType }) : route.FulfillAsync(new() { Status = 404 }));
         });
         await tab.GotoAsync(Origin + "/", new() { WaitUntil = WaitUntilState.Load });
-        await tab.EvaluateAsync("paths => Promise.all(paths.map(p => import(p).catch(() => 0))).then(() => document.fonts.ready).then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))", requested.Where(static path => path != Scripts.Path).ToArray());
+        _answers.Reading();
+        var failed = await tab.EvaluateAsync<string[]>(Settled);
         var read = JsonElement.Parse(await tab.EvaluateAsync<string>(Read, frames));
         var png = await tab.ScreenshotAsync(new() { FullPage = false });
-        return new MeasuredPage(
+        return (new MeasuredPage(
             [.. read.GetProperty("elements").EnumerateArray().Where(static e => e.GetProperty("place").ValueKind == JsonValueKind.String).Select(static e => new MeasuredElement(
                 e.GetProperty("place").GetString()!, string.Empty, Boxed(e.GetProperty("box")), Boxed(e.GetProperty("visible")), e.GetProperty("shown").GetBoolean(), e.GetProperty("lines").GetInt32(), e.GetProperty("trimmed").GetBoolean()))],
             [.. read.GetProperty("texts").EnumerateArray().Select(static t => new MeasuredText(t.GetProperty("text").GetString()!, Boxed(t.GetProperty("box"))))],
             DesktopRender.Decoded(png))
         {
             Html = read.GetProperty("html").EnumerateObject().ToImmutableDictionary(static h => h.Name, static h => h.Value.GetString()!, StringComparer.Ordinal),
-        };
+        }, failed);
     }
 
     private static Box Boxed(JsonElement box) =>

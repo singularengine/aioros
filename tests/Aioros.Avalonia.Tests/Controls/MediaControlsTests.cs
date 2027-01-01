@@ -46,7 +46,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<svg width=\"20\" height=\"10\" viewBox=\"0 0 20 10\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L20 0L20 10L0 0Z\" fill=\"#ff0000\" stroke=\"#0000ff\" stroke-width=\"2\" stroke-dasharray=\"4 2\" stroke-linecap=\"round\" stroke-linejoin=\"bevel\" fill-rule=\"evenodd\"/></svg>", html);
+        Assert.Matches("<svg width=\"20\" height=\"10\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L20 0L20 10L0 0Z\" fill=\"#ff0000\" stroke=\"#0000ff\" stroke-width=\"2\" stroke-dasharray=\"4 2\" stroke-linecap=\"round\" stroke-linejoin=\"bevel\" fill-rule=\"evenodd\"/></svg>", html);
         Assert.Matches("<svg width=\"40\" height=\"40\" viewBox=\"0 0 20 10\" preserveAspectRatio=\"xMinYMin meet\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L20 0L20 10L0 0Z\" fill=\"#ff0000\" fill-rule=\"evenodd\"/></svg>", html);
     }
 
@@ -98,10 +98,10 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<svg width=\"30\" height=\"10\" viewBox=\"0 0 30 10\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L30 10\" fill=\"none\" stroke=\"#ff0000\" stroke-width=\"2\" stroke-miterlimit=\"10\"/></svg>", html);
-        Assert.Matches("<svg width=\"20\" height=\"5\" viewBox=\"0 0 20 5\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L10 5L20 0\" fill=\"none\" stroke=\"#008000\" stroke-width=\"1\" stroke-miterlimit=\"10\"/></svg>", html);
+        Assert.Matches("<svg width=\"30\" height=\"10\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L30 10\" fill=\"none\" stroke=\"#ff0000\" stroke-width=\"2\" stroke-miterlimit=\"10\"/></svg>", html);
+        Assert.Matches("<svg width=\"20\" height=\"5\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L10 5L20 0\" fill=\"none\" stroke=\"#008000\" stroke-width=\"1\" stroke-miterlimit=\"10\"/></svg>", html);
         Assert.Matches("<svg width=\"30\" height=\"30\" viewBox=\"0 0 30 30\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M[^\"]+Z\" fill=\"#ffa500\"", html);
-        Assert.Matches("<svg width=\"10\" height=\"8\" viewBox=\"0 0 10 8\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L10 0L5 8L0 0Z\" fill=\"#0000ff\"", html);
+        Assert.Matches("<svg width=\"10\" height=\"8\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M0 0L10 0L5 8L0 0Z\" fill=\"#0000ff\"", html);
         Assert.Matches("<svg width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" overflow=\"visible\" class=\"eb k[0-9a-f]+\"><path d=\"M[^\"]+\" fill=\"none\" stroke=\"#ff0000\" stroke-width=\"2\" stroke-miterlimit=\"10\"/></svg>", html);
     }
 
@@ -282,8 +282,8 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             """);
         var html = EngineFixture.Body(page, [null]);
 
-        Assert.Matches("<svg viewBox=\"0 0 20 20\" preserveAspectRatio=\"xMidYMid meet\" class=\"k[0-9a-f]+\"><foreignObject class=\"c\" width=\"20\" height=\"20\"><div class=\"c k[0-9a-f]+\"></div></foreignObject></svg>", html);
-        Assert.Matches("<svg viewBox=\"0 0 20 10\" preserveAspectRatio=\"none\" class=\"k[0-9a-f]+\"><foreignObject class=\"c\" width=\"20\" height=\"10\">", html);
+        Assert.Matches("<svg viewBox=\"0 0 20 20\" preserveAspectRatio=\"xMidYMid meet\" class=\"k[0-9a-f]+\"><foreignObject class=\"c vbr\" width=\"20\" height=\"20\"><div class=\"c k[0-9a-f]+\"></div></foreignObject></svg>", html);
+        Assert.Matches("<svg viewBox=\"0 0 20 10\" preserveAspectRatio=\"none\" class=\"k[0-9a-f]+\"><foreignObject class=\"c vbr\" width=\"20\" height=\"10\">", html);
         Assert.Contains("width:100px;height:50px;", page.Css, StringComparison.Ordinal);
     }
 
@@ -504,7 +504,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
         Assert.Contains($"""<path transform="translate(0 20)" d="M0 0L40 0" fill="none" stroke="url(#{reflected.Groups[1].Value})" stroke-width="4" stroke-miterlimit="10"/>""", html, StringComparison.Ordinal);
         Assert.Matches("""<linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="-2" y1="-2" x2="42" y2="-2" spreadMethod="repeat">""", html);
         Assert.Matches("""<svg width="40" height="40" viewBox="0 0 20 10" preserveAspectRatio="none" overflow="visible" class="eb k[0-9a-f]+"><path d="M0 0L20 0L20 10L0 0Z" fill="url\(#vg[0-9a-f]{8}\)" fill-rule="evenodd"/><defs><linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="40" y2="40" gradientTransform="matrix\(0.5 0 0 0.25 0 0\)">""", html);
-        Assert.Matches("""<svg width="20" height="10" viewBox="0 0 20 10" overflow="visible" class="eb k[0-9a-f]+"><path d="M0 0L20 0L20 10L0 0Z" fill="url\(#vg[0-9a-f]{8}\)" fill-rule="evenodd"/><defs><linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="20" y2="10"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#00ff00"/>""", html);
+        Assert.Matches("""<svg width="20" height="10" overflow="visible" class="eb k[0-9a-f]+"><path d="M0 0L20 0L20 10L0 0Z" fill="url\(#vg[0-9a-f]{8}\)" fill-rule="evenodd"/><defs><linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="20" y2="10"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#00ff00"/>""", html);
     }
 
     [Fact]
@@ -858,7 +858,7 @@ public sealed class MediaControlsTests(EngineFixture fixture)
             </Viewbox>
             """);
 
-        Assert.Matches("""<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" class="k[0-9a-f]+"><foreignObject class="c" width="64" height="64"><div class="k[0-9a-f]+"><svg width="64" height="64" class="eb k[0-9a-f]+"><rect width="64" height="64" rx="14" ry="14" fill="url\(#vg[0-9a-f]{8}\)"/>""", html);
+        Assert.Matches("""<svg viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" class="k[0-9a-f]+"><foreignObject class="c vbr" width="64" height="64"><div class="k[0-9a-f]+"><svg width="64" height="64" class="eb k[0-9a-f]+"><rect width="64" height="64" rx="14" ry="14" fill="url\(#vg[0-9a-f]{8}\)"/>""", html);
         Assert.Contains("""<path d="M25 39L19 55M39 39L45 55" fill="none" stroke="#c7d2fe" stroke-width="3.2" stroke-linecap="round" stroke-miterlimit="10"/>""", html, StringComparison.Ordinal);
         Assert.Contains("""<rect transform="translate(13 9)" width="38" height="28" rx="4.5" ry="4.5" fill="#ffffff"/>""", html, StringComparison.Ordinal);
         Assert.Matches("""<linearGradient id="vg[0-9a-f]{8}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs></svg></div></foreignObject></svg>""", html);

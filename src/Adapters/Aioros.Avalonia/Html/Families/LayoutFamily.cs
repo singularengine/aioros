@@ -12,13 +12,13 @@ internal static class LayoutFamily
     public static ImmutableArray<IControlWriter> Writers { get; } =
     [
         new ControlWriter<global::Avalonia.Controls.Primitives.ScrollBar>(static (_, _, _) => { }),
-        new ControlWriter<GridSplitter>(SplitterWriters.Write) { Rooted = true },
-        new ControlWriter<Separator>(LayoutWriters.WriteSeparator) { Rooted = true },
-        new ControlWriter<GroupBox>(LayoutWriters.WriteGroupBox) { Rooted = true },
-        new ControlWriter<ThemeVariantScope>(LayoutWriters.WriteThemeScope) { Rooted = true },
-        new ControlWriter<ExperimentalAcrylicBorder>(LayoutWriters.WriteAcrylic) { Rooted = true },
+        new ControlWriter<GridSplitter>(SplitterWriters.Write) { Looks = true },
+        new ControlWriter<Separator>(LayoutWriters.WriteSeparator) { Looks = true },
+        new ControlWriter<GroupBox>(LayoutWriters.WriteGroupBox) { Looks = true },
+        new ControlWriter<ThemeVariantScope>(LayoutWriters.WriteThemeScope) { Looks = true },
+        new ControlWriter<ExperimentalAcrylicBorder>(LayoutWriters.WriteAcrylic) { Looks = true },
         new ControlWriter<LayoutTransformControl>(LayoutWriters.WriteLayoutTransform),
-        new ControlWriter<ItemsRepeater>(RepeaterWriters.Write) { Rooted = true },
+        new ControlWriter<ItemsRepeater>(RepeaterWriters.Write) { Looks = true },
         new ControlWriter<Control>(WrittenSlots.Write, WrittenSlots.Handles),
         new ControlWriter<Control>(LayoutWriters.WriteDrawing, Drawings.IsSelfDrawn),
     ];

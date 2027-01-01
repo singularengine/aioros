@@ -115,6 +115,32 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
         HoldsAsync("""{"control":"TextBlock","parent":"viewbox","width":1600,"content":"short","source":"local"}""");
 
     [Fact]
+    [Trait("AC", "MEDIA-295")]
+    public Task AViewboxsChildIsLaidOutInWholePixelsBeforeItIsScaledAsync() =>
+        HoldsAsync(
+            """{"control":"Grid","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True"]}""",
+            """{"control":"WrapPanel","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True"]}""",
+            """{"control":"DockPanel","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True"]}""",
+            """{"control":"RelativePanel","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True"]}""",
+            """{"control":"DropDownButton","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True","HorizontalContentAlignment=Center","VerticalContentAlignment=Top","Padding=0"]}""");
+
+    [Fact]
+    [Trait("AC", "MEDIA-296")]
+    public Task APathIconWhoseLimitsGiveItAnotherBoxDrawsAtItsOwnSizeInTheMiddleAsync() =>
+        HoldsAsync(
+            """{"control":"PathIcon","parent":"grid","width":390,"content":"short","source":"style","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Top","Margin=10,4"]}""",
+            """{"control":"PathIcon","parent":"wrap","width":390,"content":"short","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Center","VerticalAlignment=Top","Margin=10,4"]}""",
+            """{"control":"PathIcon","parent":"stack-h","width":1600,"content":"short","source":"local","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Center","VerticalAlignment=Top","Margin=10,4"]}""");
+
+    [Fact]
+    [Trait("AC", "TEXT-249")]
+    public Task AFieldDrawnUnderAScalePlacesItsTextAsAvaloniaDoesAsync() =>
+        HoldsAsync(
+            """{"control":"TextBox","parent":"viewbox","width":390,"content":"long","source":"local","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4"]}""",
+            """{"control":"MaskedTextBox","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True","Padding=0"]}""",
+            """{"control":"NumericUpDown","parent":"viewbox","width":390,"content":"short","source":"theme","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4"]}""");
+
+    [Fact]
     [Trait("AC", "LAYOUT-278")]
     public Task AControlWithItsOwnWidthIsCenteredByItsAlignmentAsync() =>
         HoldsAsync(

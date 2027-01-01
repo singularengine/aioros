@@ -2,7 +2,7 @@
 
 The generated, per-control comparison of the desktop and the web (`tests/Aioros.Avalonia.Tests/Conformance`): every control the [controls page](../controls.md) marks done is written into small frames, one control in a controlled context, from a declared matrix (`matrix.json`), rendered by headless Avalonia and by Chromium, and compared element by element through the design render's source marks (`data-aioros-src`).
 
-5 criteria. Each has an identifier and exactly one test.
+7 criteria. Each has an identifier and exactly one test.
 
 ## The gate
 
@@ -22,6 +22,20 @@ The generated, per-control comparison of the desktop and the web (`tests/Aioros.
 - **When** the covering arrays are generated
 - **Then** every pair of values of every two factors appears in a row of the pairwise array, the same array comes out on every run, its size is between five and ten times the largest factor, and the gate's array has as many rows as the largest factor with every value of every factor in a row.
 
+### CONFORMANCE-07: A page is read once its script's modules have loaded, and a page whose modules do not load is a harness case
+
+*Precedent: Playwright's web-first assertions and Cypress's retry-ability, which wait on the state the page reports and not on the requests the runner happened to see; a failed load is retried once, as Playwright's `retries` reruns a test before it reports it. Under load the harness saw a module's request after it had listed the ones to await (43 times in 8 gate runs, `fit.js` in 22), so a viewbox could be read before it was fitted.*
+
+- **Given** a viewbox's case whose size holds only once the fit module (`fit.js`) has scaled its content (a `Viewbox` 260 px wide in a horizontal stack, with a long text), and the harness holding the module's answer until it starts waiting for the page's modules
+- **When** the case runs
+- **Then** the case holds: the page is read after the module the page itself counts (`aioros.modules()`, SSR-1016) has run, however late its request reached the harness.
+- **Given** the same case and the fit module refused (HTTP 500) on the page's first read only
+- **When** the case runs
+- **Then** the page is read once more in a new tab and the case holds.
+- **Given** the same case and the fit module refused on every read
+- **When** the case runs
+- **Then** the case is a harness case, with no divergence, its reason naming the modules that did not load (`the page's modules did not load: ../fit/...`), never a failing or passing comparison of the page drawn without them.
+
 ## Reporting
 
 ### CONFORMANCE-03: A divergence beyond its tolerance is reported with its path, values and repro
@@ -29,6 +43,14 @@ The generated, per-control comparison of the desktop and the web (`tests/Aioros.
 - **Given** a button's case, its desktop box 80 px wide, and a web box wider by the edge tolerance (2 px) and by half a pixel more
 - **When** the two are compared
 - **Then** the first comparison finds nothing, the second exactly one divergence, the button's `box`, desktop `10,10 80x32` and web `10,10 82.5x32`, and the case's repro is a XAML page holding the button.
+
+### CONFORMANCE-06: A key point's color on a drawing's antialiased edge is compared with the pixels around it
+
+*Precedent: the compatibility bench compares pixels with a channel tolerance and leaves glyph edges out (`PIXEL_TOLERANCE`, `GLYPH_SHIFT`), and the comparison takes a box within two pixels (`Tolerances.Edge`) because both engines round edges differently. A path icon's center falls on its triangle's diagonal, where Skia's scan converter in Avalonia covers the pixel by 38% (`#9f9f9f`) and Blink's analytic one by 50% (`#7f7f7f`): 31 of the matrix's 56 path icon cases failed on that pixel alone, with every other point the desktop's.*
+
+- **Given** a button's case whose desktop render has a vertical edge through the button's center, white to its left, black to its right and `#9f9f9f` on the edge's pixel column, and a web render with `#7f7f7f` on that column; and a desktop render black from 5 px left of the center
+- **When** each pair is compared
+- **Then** the first comparison finds nothing, the web's gray being within the colors the desktop has a pixel around the point, and the second two divergences, the button's `color.center` and `color.top` on that column, each desktop `#000000` and web `#7f7f7f`.
 
 ### CONFORMANCE-04: A limit covers only the divergence it names and points at its document
 

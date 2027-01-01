@@ -203,6 +203,7 @@ internal sealed class HtmlTreeWriter
 
     private void WriteShown(Control control, ParentKind parent)
     {
+        _context.Boxes.Settle(_context);
         if (_context.Plan.Planning && control.TemplatedParent is null)
         {
             _context.Plan.Written(control);
@@ -262,7 +263,9 @@ internal sealed class HtmlTreeWriter
 
         if (!_context.HoldsPrompts(control) && ControlWriters.For(control) is { } writer)
         {
+            _context.Boxes.Open(_context, control);
             writer.Write(_context, control, parent);
+            _context.Boxes.Close(_context);
             return;
         }
 

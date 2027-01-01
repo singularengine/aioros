@@ -11,12 +11,12 @@ internal static class RangesFamily
 {
     public static ImmutableArray<IControlWriter> Writers { get; } =
     [
-        new ControlWriter<Slider>(RangeWriters.WriteSlider) { Rooted = true },
-        new ControlWriter<ProgressBar>(RangeWriters.WriteProgress) { Rooted = true },
+        new ControlWriter<Slider>(RangeWriters.WriteSlider) { Looks = true },
+        new ControlWriter<ProgressBar>(RangeWriters.WriteProgress) { Looks = true },
         new ControlWriter<Calendar>(CalendarWriters.WriteCalendar),
-        new ControlWriter<CalendarDatePicker>(DateWriters.WriteCalendarDatePicker) { Rooted = true },
-        new ControlWriter<DatePicker>(DateWriters.WriteDatePicker) { Rooted = true },
-        new ControlWriter<TimePicker>(DateWriters.WriteTimePicker) { Rooted = true },
+        new ControlWriter<CalendarDatePicker>(DateWriters.WriteCalendarDatePicker) { Looks = true },
+        new ControlWriter<DatePicker>(DateWriters.WriteDatePicker) { Looks = true },
+        new ControlWriter<TimePicker>(DateWriters.WriteTimePicker) { Looks = true },
         new ControlWriter<global::Avalonia.Controls.Primitives.RangeBase>(RangeWriters.WriteDrawnRange, RangeWriters.Drawn),
     ];
 

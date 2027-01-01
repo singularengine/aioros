@@ -10,14 +10,14 @@ internal static class MediaFamily
 {
     public static ImmutableArray<IControlWriter> Writers { get; } =
     [
-        new ControlWriter<Aioros.Avalonia.Controls.Icon>(IconWriters.WriteIcon) { Rooted = true },
+        new ControlWriter<Aioros.Avalonia.Controls.Icon>(IconWriters.WriteIcon) { Looks = true },
         new ControlWriter<Aioros.Avalonia.Controls.Chart>(ChartWriters.WriteChart),
-        new ControlWriter<Canvas>(CanvasWriters.WriteCanvas, canvas => !Panels.CanvasPlacement.Positions(canvas)) { Rooted = true },
+        new ControlWriter<Canvas>(CanvasWriters.WriteCanvas, canvas => !Panels.CanvasPlacement.Positions(canvas)) { Looks = true },
         new ControlWriter<PathIcon>(ShapeWriters.WritePathIcon),
-        new ControlWriter<Image>(MediaWriters.WriteImage) { Rooted = true },
-        new ControlWriter<Viewbox>(MediaWriters.WriteViewbox) { Rooted = true },
-        new ControlWriter<Rectangle>(ShapeWriters.WriteBox) { Rooted = true },
-        new ControlWriter<Ellipse>(ShapeWriters.WriteBox) { Rooted = true },
+        new ControlWriter<Image>(MediaWriters.WriteImage) { Looks = true },
+        new ControlWriter<Viewbox>(MediaWriters.WriteViewbox) { Looks = true },
+        new ControlWriter<Rectangle>(ShapeWriters.WriteBox) { Looks = true },
+        new ControlWriter<Ellipse>(ShapeWriters.WriteBox) { Looks = true },
         new ControlWriter<Shape>(ShapeWriters.WriteGeometry),
     ];
 

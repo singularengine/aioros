@@ -472,6 +472,48 @@ internal sealed class PlanRecorder
     /// <inheritdoc cref="PlanBuilder.Rewrite"/>
     public int Rewrite((int Depth, int Count, int Offset) mark, Func<string, string> rewrite) => _builder.Rewrite(mark, rewrite);
 
+    /// <summary>
+    /// Writes declarations into the inline style of the first element opened since <paramref name="mark"/>, at the end of
+    /// its own style or as a style of its own: whether such an element was there to take them (<see cref="OpenedTags"/>).
+    /// </summary>
+    public bool StyleFirst((int Depth, int Count, int Offset) mark, Action declarations)
+    {
+        if (_builder.Detach(mark) is not { } taken)
+        {
+            return false;
+        }
+
+        var at = OpenedTags.StyleAt(taken);
+        for (var index = 0; index < taken.Length; index++)
+        {
+            if (index != at?.Node || taken[index] is not LiteralNode literal)
+            {
+                Readd(taken[index]);
+                continue;
+            }
+
+            _builder.Literal(literal.Text[..at.Value.At]);
+            Literal(at.Value.Own ? ";" : " style=\"");
+            declarations();
+            Literal(at.Value.Own ? string.Empty : "\"");
+            _builder.Literal(literal.Text[at.Value.At..]);
+        }
+
+        return at is not null;
+    }
+
+    private void Readd(IPlanNode node)
+    {
+        if (node is LiteralNode literal)
+        {
+            _builder.Literal(literal.Text);
+        }
+        else
+        {
+            _builder.Add(node);
+        }
+    }
+
     /// <summary>Whether the write reserved no popover and noted no warning or failure.</summary>
     public bool Untouched => _popovers.Count == 0 && _warnings.Count == 0 && Failure is null;
 }

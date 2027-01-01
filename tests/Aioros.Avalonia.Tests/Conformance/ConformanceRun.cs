@@ -38,10 +38,10 @@ internal static class ConformanceRun
     private const int MostHeight = 4800;
     private const int FirstFrameLine = 4;
 
-    public static async Task<ImmutableArray<CaseResult>> RunAsync(EngineFixture fixture, IReadOnlyList<ConformanceCase> cases, ImmutableArray<Limit> limits, CancellationToken cancellationToken)
+    public static async Task<ImmutableArray<CaseResult>> RunAsync(EngineFixture fixture, IReadOnlyList<ConformanceCase> cases, ImmutableArray<Limit> limits, CancellationToken cancellationToken, ModuleAnswers? answers = null)
     {
         ArgumentNullException.ThrowIfNull(fixture);
-        await using var web = await WebRender.StartAsync();
+        await using var web = await WebRender.StartAsync(answers);
         var pages = Pages(cases).ToImmutableArray();
         var results = new ImmutableArray<CaseResult>[pages.Length];
         await Parallel.ForEachAsync(pages, new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = cancellationToken }, async (page, token) =>
@@ -50,12 +50,12 @@ internal static class ConformanceRun
             {
                 results[page.Number] = await PageAsync(fixture, web, page, $"page-{page.Number}", limits, token);
             }
-            catch (Exception error) when (error is not OperationCanceledException && page.Spans.Length > 1)
+            catch (Exception error) when (error is not OperationCanceledException)
             {
                 var alone = new List<CaseResult>();
                 foreach (var span in page.Spans)
                 {
-                    alone.AddRange(await AloneAsync(fixture, web, span.Case, page.Number, limits, token));
+                    alone.AddRange(page.Spans.Length > 1 ? await AloneAsync(fixture, web, span.Case, page.Number, limits, token) : [Unrendered(span.Case, error)]);
                 }
 
                 results[page.Number] = [.. alone];
@@ -73,9 +73,12 @@ internal static class ConformanceRun
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            return [new CaseResult(test, [], [], [$"the case does not render: {error.GetType().Name}: {error.Message.Split('\n')[0]}"]) { Harness = true }];
+            return [Unrendered(test, error)];
         }
     }
+
+    private static CaseResult Unrendered(ConformanceCase test, Exception error) =>
+        new(test, [], [], [$"the case does not render: {error.GetType().Name}: {error.Message.Split('\n')[0]}"]) { Harness = true };
 
     private static async Task<ImmutableArray<CaseResult>> PageAsync(EngineFixture fixture, WebRender web, CasePage page, string name, ImmutableArray<Limit> limits, CancellationToken cancellationToken)
     {

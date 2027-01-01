@@ -6,8 +6,11 @@ internal interface IControlWriter
 {
     bool Handles(Control control);
 
-    /// <summary>Whether the writer opens the control's element with <see cref="HtmlContext.Root"/>, so its bound box values are written in its inline style.</summary>
-    bool Rooted { get; }
+    /// <summary>
+    /// Whether the writer's element is the control's frame and holds its text, so its bound background, padding, corner
+    /// radius, text color and size are written in its inline style too; its bound box values always are (<see cref="BoxValues"/>).
+    /// </summary>
+    bool Looks { get; }
 
     void Write(HtmlContext context, Control control, ParentKind parent);
 }
@@ -15,7 +18,7 @@ internal interface IControlWriter
 internal sealed class ControlWriter<T>(Action<HtmlContext, T, ParentKind> write, Func<T, bool>? when = null) : IControlWriter
     where T : Control
 {
-    public bool Rooted { get; init; }
+    public bool Looks { get; init; }
 
     public bool Handles(Control control) => control is T typed && (when is null || when(typed));
 

@@ -135,6 +135,43 @@ public sealed class PlanBuilder
         return changed;
     }
 
+    /// <summary>
+    /// Takes back the text and nodes added since <paramref name="mark"/> in the same scope, the literal text pending
+    /// included, to be added again around what is written into them; none when the scope is no longer the one marked.
+    /// </summary>
+    public ImmutableArray<IPlanNode>? Detach((int Depth, int Count, int Offset) mark)
+    {
+        if (_scopes.Count != mark.Depth)
+        {
+            return null;
+        }
+
+        Flush();
+        var nodes = _scopes.Peek();
+        var taken = ImmutableArray.CreateBuilder<IPlanNode>();
+        for (var index = mark.Count; index < nodes.Count; index++)
+        {
+            taken.Add(nodes[index]);
+        }
+
+        while (nodes.Count > mark.Count)
+        {
+            nodes.RemoveAt(nodes.Count - 1);
+        }
+
+        if (mark.Offset > 0 && taken.Count > 0 && taken[0] is LiteralNode first)
+        {
+            nodes.Add(new LiteralNode(first.Text[..mark.Offset]));
+            taken.RemoveAt(0);
+            if (first.Text.Length > mark.Offset)
+            {
+                taken.Insert(0, new LiteralNode(first.Text[mark.Offset..]));
+            }
+        }
+
+        return taken.ToImmutable();
+    }
+
     private static string? Rewritten(string text, int from, Func<string, string> rewrite)
     {
         if (from >= text.Length)

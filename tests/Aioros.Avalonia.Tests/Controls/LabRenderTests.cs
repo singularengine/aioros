@@ -116,7 +116,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
             </StackPanel>
             """, await ChartAsync());
 
-        Assert.Matches("<div class=\"k[0-9a-f]{8}\" style=\"height:200px;width:300px\" data-aioros-fit=\"u b g g 0.5 0.5\"><div class=\"vbf vbc\">", html);
+        Assert.Matches("<div class=\"k[0-9a-f]{8}\" style=\"height:200px;width:300px\" data-aioros-fit=\"u b g g 0.5 0.5\"><div class=\"vbf vbr vbc\">", html);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
     {
         var html = await LaidOutAsync("""<StackPanel><Path Width="24" Height="24" Stroke="Blue" StrokeThickness="2" Data="M2,3 L20,21" /></StackPanel>""");
 
-        Assert.Contains("<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" overflow=\"visible\"", html, StringComparison.Ordinal);
+        Assert.Contains("<svg width=\"24\" height=\"24\" overflow=\"visible\"", html, StringComparison.Ordinal);
     }
 
     [Fact]

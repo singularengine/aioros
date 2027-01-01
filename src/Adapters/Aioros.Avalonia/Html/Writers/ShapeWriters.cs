@@ -53,7 +53,7 @@ internal static class ShapeWriters
 
         var preserve = Preserve(stretched ? shape.Stretch : Stretch.None);
         var (target, toUser) = stretched ? Rendered(shape, bounds) : (bounds, Matrix.Identity);
-        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"{preserve} overflow=\"visible\"");
+        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\"{Viewing(view, stretched, laidOut is not null)}{preserve} overflow=\"visible\"");
         Classed(context, shape, style);
         var full = ShapePaint.Markup(shape, element, paints, string.Empty, target, toUser, nonScaling: stretched);
         var markup = BoundArcs.Slotted(context.Plan, shape, angle, element, full, view.Size, paints);
@@ -93,10 +93,15 @@ internal static class ShapeWriters
         return (stretched || laidOut is not null ? view : new Rect(0, 0, width, height), width, height);
     }
 
+    /// <summary>The view box of a stretched or laid out shape; an unstretched one has none (<see cref="Unscaled"/>).</summary>
+    private static string Viewing(Rect view, bool stretched, bool laidOut) =>
+        stretched || laidOut ? $" viewBox=\"{ViewBox(stretched ? Flat(view) : view)}\"" : string.Empty;
+
     /// <summary>
     /// An unstretched shape's drawing kept at its own scale: Avalonia draws a shape with <c>Stretch="None"</c> at its
     /// geometry's coordinates whatever slot it is arranged in (<c>Shape.CalculateSizeAndTransform</c> leaves its transform
-    /// the identity), so the SVG, whose view box would scale the drawing to a box its panel grows, does not grow and keeps its own size as its basis: a basis of 0% that does not grow lays it out 0 px tall in a column.
+    /// the identity), so its SVG has no view box, whose user units are then the box's pixels from its top left corner
+    /// whatever size its limits or the model give the box (SVG 2 §8.2), and it does not grow and keeps its own size as its basis: a basis of 0% that does not grow lays it out 0 px tall in a column.
     /// </summary>
     public static string Unscaled(StringBuilder style) => style.ToString().Contains(BoxStyles.Fills, StringComparison.Ordinal) ? "flex:0 0 auto;" : string.Empty;
 
@@ -273,9 +278,31 @@ internal static class ShapeWriters
         style.Append(local && CssValues.Brush(icon.Foreground) is { } color ? $"color:{color};" : string.Empty);
         var width = double.IsNaN(icon.Width) ? geometry.Bounds.Width : icon.Width;
         var height = double.IsNaN(icon.Height) ? geometry.Bounds.Height : icon.Height;
-        context.Plan.Literal($"<svg width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\" viewBox=\"{ViewBox(geometry.Bounds)}\" fill=\"currentColor\" class=\"{context.Classes(icon, null, style)}\">");
-        context.Plan.Literal($"<path d=\"{data.Data}\"{(data.EvenOdd ? " fill-rule=\"evenodd\"" : string.Empty)}/></svg>");
+        var size = $"width=\"{CssValues.Num(width)}\" height=\"{CssValues.Num(height)}\"";
+        var path = $"<path d=\"{data.Data}\"{(data.EvenOdd ? " fill-rule=\"evenodd\"" : string.Empty)}/>";
+        if (!Limited(context, icon))
+        {
+            context.Plan.Literal($"<svg {size} viewBox=\"{ViewBox(geometry.Bounds)}\" fill=\"currentColor\" class=\"{context.Classes(icon, null, style)}\">{path}</svg>");
+            return;
+        }
+
+        context.Plan.Literal($"<svg {size} fill=\"currentColor\" class=\"{context.Classes(icon, null, style)}\">");
+        context.Plan.Literal(string.Create(CultureInfo.InvariantCulture, $"<svg x=\"50%\" y=\"50%\" {size} viewBox=\"{ViewBox(geometry.Bounds)}\" overflow=\"visible\" style=\"transform:translate({CssValues.Px(-width / 2)},{CssValues.Px(-height / 2)})\">{path}</svg></svg>"));
     }
+
+    /// <summary>
+    /// Whether the icon's limits may lay its box out at another size than its drawing: Fluent's template draws the geometry
+    /// in a <c>Viewbox</c> of the icon's own width and height, centered in the border its box is (<c>PathIcon.xaml</c>), so
+    /// a minimum above that size or a maximum below it moves the box, not the drawing, which is then an SVG of its own at
+    /// the middle of the box. Inside a container query, whose states must write the same markup but for the drawing's size
+    /// (<see cref="Variants.QueryOutputs"/>), the icon stays one SVG.
+    /// </summary>
+    private static bool Limited(HtmlContext context, PathIcon icon) =>
+        !context.Flags.Framed
+        && (icon.MinWidth > 0 || icon.MinHeight > 0 || double.IsFinite(icon.MaxWidth) || double.IsFinite(icon.MaxHeight)
+            || Limits.Any(property => LocalBindings.IsBound(icon, property)));
+
+    private static readonly AvaloniaProperty[] Limits = [Layoutable.MinWidthProperty, Layoutable.MaxWidthProperty, Layoutable.MinHeightProperty, Layoutable.MaxHeightProperty];
 
     /// <summary>
     /// Fails the plan on a geometric property bound to the model, which the shape's markup holds as a constant;

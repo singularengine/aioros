@@ -467,9 +467,8 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
         }
 
         var list = await fixture.CompileAsync("""<ListBox Opacity="{Binding Size}"><ListBoxItem>Go</ListBoxItem></ListBox>""", Tile.On);
-        Assert.False(list.Reusable);
-        Assert.Contains("ListBox.Opacity", list.Failure, StringComparison.Ordinal);
-        Assert.Contains("opacity:0.5", list.Css, StringComparison.Ordinal);
+        Assert.True(list.Reusable, list.Failure);
+        Assert.Matches("style=\"[^\"]*opacity:0\\.9[;\"]", EngineFixture.Body(list, Tile.Off));
     }
 
     [Fact]
@@ -633,7 +632,6 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
         foreach (var (xaml, property) in new[]
         {
             ("""<Border Height="4" Background="Red"><Border.RenderTransform><TransformGroup><ScaleTransform ScaleX="2" /><RotateTransform Angle="10" CenterX="{Binding AngleX}" /></TransformGroup></Border.RenderTransform></Border>""", "RotateTransform.CenterX"),
-            ("""<ListBox RenderTransform="{Binding Transform}"><ListBoxItem>Go</ListBoxItem></ListBox>""", "ListBox.RenderTransform"),
         })
         {
             var page = await fixture.CompileAsync(xaml, Shaped.On);

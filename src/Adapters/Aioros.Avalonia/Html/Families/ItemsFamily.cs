@@ -10,9 +10,9 @@ internal static class ItemsFamily
 {
     public static ImmutableArray<IControlWriter> Writers { get; } =
     [
-        new ControlWriter<ComboBox>(InputWriters.WriteSelect) { Rooted = true },
+        new ControlWriter<ComboBox>(InputWriters.WriteSelect) { Looks = true },
         new ControlWriter<TableView>(CollectionWriters.WriteTableView),
-        new ControlWriter<DataGrid>(DataGridWriters.WriteDataGrid) { Rooted = true },
+        new ControlWriter<DataGrid>(DataGridWriters.WriteDataGrid) { Looks = true },
         new ControlWriter<ListBox>(ListWriters.WriteListBox),
         new ControlWriter<TabStrip>(ListWriters.WriteTabStrip),
         new ControlWriter<TabControl>(ListWriters.WriteTabControl),

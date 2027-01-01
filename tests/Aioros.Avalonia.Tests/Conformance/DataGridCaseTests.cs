@@ -31,4 +31,13 @@ public sealed class DataGridCaseTests(EngineFixture fixture)
             """{"control":"DataGrid","parent":"grid","width":390,"source":"bound","sets":["Height=40","MaxWidth=90","MaxHeight=24"]}""",
             """{"control":"DataGrid","parent":"stack-v","width":390,"source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","Margin=10,4"]}""",
         ]);
+
+    [Fact]
+    [Trait("AC", "ITEMS-396")]
+    public Task ADataGridsTextSitsInItsCellWhereAvaloniaArrangesItAsync() =>
+        CaseHolds.HoldsAsync(fixture, [
+            """{"control":"DataGrid","parent":"viewbox","width":1600,"content":"short","source":"bound","sets":["HorizontalAlignment=Center","VerticalAlignment=Top"]}""",
+            """{"control":"DataGrid","parent":"viewbox","width":1600,"content":"short","source":"local","sets":["ClipToBounds=False"]}""",
+            """{"control":"DataGrid","parent":"viewbox","width":1600,"content":"short","source":"theme","sets":["HorizontalAlignment=Right","VerticalAlignment=Stretch","ClipToBounds=True"]}""",
+        ]);
 }

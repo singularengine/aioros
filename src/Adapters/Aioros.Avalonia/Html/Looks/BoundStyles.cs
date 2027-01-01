@@ -17,13 +17,22 @@ namespace Aioros.Avalonia.Html.Looks;
 /// the opacity, a single rotate, scale, translate, skew or matrix transform or a bound render transform, a frame's
 /// background, padding and corner radius, a box shape's fill (its background), the bound source of an image brush that
 /// fills either, a border's shadow, and the text color
-/// and size of text and of controls with text content. Only elements whose writer opens them with <see cref="HtmlContext.Root"/> (containers, text, icons and
-/// the rooted control writers) take them, and their class leaves those declarations out; elsewhere the value stays in
-/// the class and the plan reports the binding it does not follow.
+/// and size of text and of controls with text content. Every control's element takes its bound box values (its size,
+/// limits, margin, opacity, layer, shadow and transform; <see cref="BoxValues"/>), and its class leaves those
+/// declarations out; the frame and text values only where the writer's element is the control's frame and holds its
+/// text (<see cref="IControlWriter.Looks"/>).
 /// </summary>
 internal static class BoundStyles
 {
-    public static bool Inline(Control control) => ControlWriters.For(control) is not { Rooted: false };
+    /// <summary>
+    /// The bound values of the control's box, which every element takes whatever writes it (<see cref="BoxValues"/>): its
+    /// size and limits, margin, opacity, layer, shadow, transform, effects and place in its panel; not its frame, paint or
+    /// text, which only a writer whose element is the control's frame writes (<see cref="IControlWriter.Looks"/>).
+    /// </summary>
+    public static List<InlineSlot> Box(Control control) =>
+        [.. Slots(control).Where(static slot => Array.IndexOf(Boxed, slot.Name) >= 0), .. Effects(control), .. Panels.PanelPlacements.Slots(control)];
+
+    private static readonly string[] Boxed = ["height", "width", "min-width", "max-width", "min-height", "max-height", "margin", "margin-inline", "opacity", "z-index", "box-shadow", "transform"];
 
     /// <summary>
     /// Whether a brush is bound to the model, through a binding or a multi-binding (ENGINE-960), or shown by a template part
@@ -45,21 +54,21 @@ internal static class BoundStyles
         brush is GradientBrush { SpreadMethod: GradientSpreadMethod.Pad, Opacity: 1 } gradient && gradient.GradientStops.Any(static stop => LocalBindings.IsBound(stop, GradientStop.ColorProperty))
         && !gradient.GradientStops.Any(static stop => LocalBindings.IsBound(stop, GradientStop.OffsetProperty));
 
-    public static bool Opacity(Control control) => LocalBindings.IsBound(control, Visual.OpacityProperty) && Inline(control);
+    public static bool Opacity(Control control) => LocalBindings.IsBound(control, Visual.OpacityProperty);
 
     /// <summary>Whether the control's <c>ZIndex</c> is bound, by itself or its container's style, and written as its inline <c>z-index</c>.</summary>
-    public static bool Layer(Control control) => LocalBindings.IsBound(control, Visual.ZIndexProperty) && Inline(control);
+    public static bool Layer(Control control) => LocalBindings.IsBound(control, Visual.ZIndexProperty);
 
     public static bool Margin(Control control) =>
-        LocalBindings.IsBound(control, Layoutable.MarginProperty) && !BoxStyles.CentersByMaxWidth(control) && Inline(control);
+        LocalBindings.IsBound(control, Layoutable.MarginProperty) && !BoxStyles.CentersByMaxWidth(control);
 
-    public static bool Shadow(Control control) => control is Border && LocalBindings.IsBound(control, Border.BoxShadowProperty) && Inline(control);
+    public static bool Shadow(Control control) => control is Border && LocalBindings.IsBound(control, Border.BoxShadowProperty);
 
     public static bool Padding(Control control) => FramePart(control, Decorator.PaddingProperty, TemplatedControl.PaddingProperty) is { } property && LocalBindings.IsBound(control, property);
 
     public static bool Radius(Control control) => FramePart(control, Border.CornerRadiusProperty, TemplatedControl.CornerRadiusProperty) is { } property && LocalBindings.IsBound(control, property);
 
-    public static bool Transform(Control control) => Transformed(control) is not null && Inline(control);
+    public static bool Transform(Control control) => Transformed(control) is not null;
 
     public static bool Any(Control control) => Slots(control).Count > 0;
 
@@ -130,7 +139,7 @@ internal static class BoundStyles
         slots.AddRange(Effects(control));
         slots.AddRange(Panels.PanelPlacements.Slots(control));
         slots.AddRange(Tracks(control));
-        return slots.Count == 0 || Inline(control) ? slots : [];
+        return slots;
     }
 
     /// <summary>
@@ -325,17 +334,17 @@ internal static class BoundStyles
     /// color and size), so a bound text color or size inherits as Avalonia's inherited properties do.
     /// </summary>
     private static bool TextContent(Control control) =>
-        control is ContentControl { Content: null or string } and not SplitButton && ControlWriters.For(control) is { Rooted: true };
+        control is ContentControl { Content: null or string } and not SplitButton && ControlWriters.For(control) is { Looks: true };
 
     /// <summary>A control whose element is its frame, carrying its background, border, padding and corner radius as Avalonia's template does.</summary>
     private static bool Frames(Control control) =>
         control is (Button or TextBox or ComboBox) and not (CheckBox or RadioButton or ToggleSwitch)
-        && ControlWriters.For(control) is { Rooted: true };
+        && ControlWriters.For(control) is { Looks: true };
 
     private static AvaloniaProperty? FramePart(Control control, AvaloniaProperty border, AvaloniaProperty templated) => control switch
     {
-        Border when Inline(control) => border,
-        Decorator when Inline(control) && border == Decorator.PaddingProperty => border,
+        Border => border,
+        Decorator when border == Decorator.PaddingProperty => border,
         ComboBox when templated == TemplatedControl.PaddingProperty => null,
         TemplatedControl when Frames(control) => templated,
         _ => null,

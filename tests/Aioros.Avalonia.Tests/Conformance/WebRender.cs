@@ -110,12 +110,13 @@ internal sealed class WebRender : IAsyncDisposable
             const value = f.tagName === 'SELECT' ? (f.selectedOptions[0]?.textContent ?? '') : f.value
             if (!value.trim() || !f.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
             const s = getComputedStyle(f), r = f.getBoundingClientRect()
+            const [sx, sy] = [f.offsetWidth ? r.width / f.offsetWidth : 1, f.offsetHeight ? r.height / f.offsetHeight : 1]
             canvas.font = s.font
             const inner = f.tagName === 'TEXTAREA' ? f.clientWidth : f.offsetWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth)
-            const m = canvas.measureText(value.trim()), width = Math.min(m.width, inner - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))
-            const [x0, x1] = [r.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight)]
-            const [y0, y1] = [r.top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop), r.bottom - parseFloat(s.borderBottomWidth) - parseFloat(s.paddingBottom)]
-            const line = parseFloat(s.lineHeight) || (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)
+            const m = canvas.measureText(value.trim()), width = Math.min(m.width, inner - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) * sx
+            const [x0, x1] = [r.left + (parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft)) * sx, r.right - (parseFloat(s.borderRightWidth) + parseFloat(s.paddingRight)) * sx]
+            const [y0, y1] = [r.top + (parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop)) * sy, r.bottom - (parseFloat(s.borderBottomWidth) + parseFloat(s.paddingBottom)) * sy]
+            const line = (parseFloat(s.lineHeight) || (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) * sy
             const align = ({ start: s.direction === 'rtl' ? 'right' : 'left', end: s.direction === 'rtl' ? 'left' : 'right' })[s.textAlign] ?? s.textAlign
             const left = align === 'center' ? (x0 + x1 - width) / 2 : align === 'right' ? x1 - width : x0
             const field = f.tagName === 'SELECT' ? (CSS.supports('appearance', 'base-select') ? ({ start: 'flex-start', 'flow-start': 'flex-start', 'flex-start': 'flex-start', end: 'flex-end', 'flow-end': 'flex-end', 'flex-end': 'flex-end' }[s.alignItems.replace('safe ', '')] ?? 'center') : 'center') : fielded(f)

@@ -208,7 +208,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 - **Given** a bound `Opacity`, `Margin` or (on a `Border`) `BoxShadow`, a single bound rotate, scale or translate transform, or a bound `FontSize` on a `TextBlock`, on an element written as a container, text or icon
 - **When** the page is compiled
-- **Then** the plan is reusable and each render writes the model's value, converted as Avalonia converts it, in the element's inline style, the same HTML as a page compiled with that value, also after the plans file; on a control whose writer does not open its element with the shared root writer (a `ListBox`) the binding is reported and the literal render keeps the value; controls written by their own writer follow ENGINE-158.
+- **Then** the plan is reusable and each render writes the model's value, converted as Avalonia converts it, in the element's inline style, the same HTML as a page compiled with that value, also after the plans file; on a control whose writer does not open its element with the shared root writer (a `ListBox`) the plan is reusable too, the value in its first element's inline style (ENGINE-1003); controls written by their own writer follow ENGINE-158.
 
 ### ENGINE-33: Bound flags convert as Avalonia does
 
@@ -242,7 +242,7 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 - **When** the page is compiled
 - **Then**
   - The plan is reusable and each render writes the matrix Avalonia computes for the model's value in the element's inline style, the same `transform` a page with that transform written in XAML has in its class (text parsed as Avalonia's `TransformConverter` parses it), and the element keeps its `RenderTransformOrigin` as `transform-origin` whatever the compiled model's value, also after the plans file.
-  - A value Avalonia does not convert (a matrix as text, text that is not a transform, null) writes the property's default (the identity matrix, or no transform); given a bound rotation center inside a `TransformGroup` (whose other bound members are inline styles, ENGINE-553), or a bound `RenderTransform` on a control written without the shared root writer (a `ListBox`), the plan is not reusable, its failure names the property, and the literal render keeps the value.
+  - A value Avalonia does not convert (a matrix as text, text that is not a transform, null) writes the property's default (the identity matrix, or no transform); given a bound rotation center inside a `TransformGroup` (whose other bound members are inline styles, ENGINE-553), the plan is not reusable, its failure names the property, and the literal render keeps the value; a bound `RenderTransform` on a control written without the shared root writer (a `ListBox`) is its first element's inline style (ENGINE-1003).
 
 ## Items controls
 
@@ -689,6 +689,14 @@ Given the page of ENGINE-52, when a post carries every field and names the secon
 - **Given** a bound `Background`, `Padding` or `CornerRadius` on a control whose element is its frame (a `Button`, a `ToggleButton`, a `TextBox`, a `ComboBox`, except a `ComboBox`'s `Padding`, from which its height is computed)
 - **When** the page is compiled
 - **Then** the plan is reusable and each render writes the model's value in the element's inline style (`background`, `padding` and `border-radius` in px), the same HTML as a page compiled with that model, also after the plans file; given a bound `Padding` on a control whose element is not its frame (a `CheckBox`, whose padding Avalonia puts between its box and its text), the plan is not reusable and its failure names `CheckBox.Padding`.
+
+### ENGINE-1003: Bound box values reach every control's element, whatever writes it
+
+*Precedent: Avalonia lays every control out by its own `Width`, `Height`, `Margin`, limits and `Opacity` (`Layoutable.MeasureCore`, Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:560-612`), whichever template draws it. The writers of ENGINE-158 wrote the bound ones through one shared root writer, which 34 of the 76 writers did not call (a list box, a pips pager, a split view, a menu, a layout transform control, a line, a path, a polygon among them), so a bound margin or width was dropped: 244 of the conformance matrix's bound cases failed, against none with the same values set locally. The tree writer now opens every control's write, marks where its element starts, and writes the bound values into the first element's style when the writer did not.*
+
+- **Given** a `ListBox`, a `PipsPager`, a `SplitView`, a `Menu`, a `LayoutTransformControl`, a `TabControl`, a `Line`, a `Path` and a `Polygon`, each with a `Margin` and an `Opacity` bound to the model
+- **When** the page is compiled with one model and rendered with another
+- **Then** the plan is reusable and each render writes the model's margin and opacity in each control's element's inline style, the same HTML as a page compiled with that model, also after the plans file.
 
 ### ENGINE-509: Bound fills of box shapes are inline backgrounds
 

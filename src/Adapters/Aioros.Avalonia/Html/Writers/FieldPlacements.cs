@@ -66,8 +66,19 @@ internal static class FieldPlacements
 
         var (padding, border) = frame is { } own ? (own.Padding, own.Thickness) : (field.Padding, field.BorderThickness);
         var line = text + padding.Top + padding.Bottom + border.Top + border.Bottom;
-        return (frame is null ? Height(owner, field) : Height(owner)) > line + MostOff * 2 ? placed : null;
+        return (frame is null ? Height(owner, field) : Height(owner)) > line + (MostOff * 2 / Scale(owner)) ? placed : null;
     }
+
+    /// <summary>
+    /// How much larger the box is drawn than it is laid out, by a viewbox or a scale it is rendered under: Avalonia lays a
+    /// scaled child out at its own size and draws it scaled (<c>Viewbox.ArrangeOverride</c>), so a line a pixel off in the
+    /// box is as many pixels off as the scale makes it.
+    /// </summary>
+    private static double Scale(Control owner) =>
+        TopLevel.GetTopLevel(owner) is { } root && owner.TransformToVisual(root) is { } transform
+            && Math.Max(Math.Abs(transform.M11), Math.Abs(transform.M22)) is var scale && double.IsFinite(scale)
+            ? Math.Max(1, scale)
+            : 1;
 
     /// <summary>
     /// Whether the window holds a single-line field a parent may stretch taller than its line, not laid out yet: the page

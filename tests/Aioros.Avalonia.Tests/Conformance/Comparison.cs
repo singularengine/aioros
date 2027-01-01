@@ -252,13 +252,26 @@ internal static class Comparison
                 continue;
             }
 
-            var mine = desktop.At((int)Math.Floor(deskFrame.X + x), (int)Math.Floor(deskFrame.Y + y));
+            var (px, py) = ((int)Math.Floor(deskFrame.X + x), (int)Math.Floor(deskFrame.Y + y));
+            var mine = desktop.At(px, py);
             var yours = web.At((int)Math.Floor(webFrame.X + x), (int)Math.Floor(webFrame.Y + y));
-            if (mine is { } a && yours is { } b && (Math.Abs(a.R - b.R) > Tolerances.Channel || Math.Abs(a.G - b.G) > Tolerances.Channel || Math.Abs(a.B - b.B) > Tolerances.Channel))
+            if (mine is { } a && yours is { } b && !Near(desktop, px, py, b))
             {
                 yield return new Divergence(type, "color." + name, Hex(a), Hex(b));
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the web's color at a key point is within <see cref="Tolerances.Channel"/> of the range the desktop's pixels
+    /// span a pixel around it, per channel: where the point falls on an antialiased edge of a drawing, Skia's scan converter
+    /// and Blink's give that pixel different coverage, and a drawing's edge may be a pixel off either way, as a box's is.
+    /// </summary>
+    private static bool Near(Pixels desktop, int x, int y, (byte R, byte G, byte B) web)
+    {
+        var around = Enumerable.Range(-1, 3).SelectMany(dy => Enumerable.Range(-1, 3).Select(dx => desktop.At(x + dx, y + dy))).OfType<(byte R, byte G, byte B)>().ToArray();
+        static bool Within(IEnumerable<byte> values, byte value) => value >= values.Min() - Tolerances.Channel && value <= values.Max() + Tolerances.Channel;
+        return Within(around.Select(static c => c.R), web.R) && Within(around.Select(static c => c.G), web.G) && Within(around.Select(static c => c.B), web.B);
     }
 
     private static string Hex((byte R, byte G, byte B) color) => $"#{color.R:x2}{color.G:x2}{color.B:x2}";

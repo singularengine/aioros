@@ -79,6 +79,39 @@ public sealed class ConformanceTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "CONFORMANCE-06")]
+    public async Task AKeyPointsColorOnADrawingsAntialiasedEdgeIsComparedWithThePixelsAroundItAsync()
+    {
+        var matrix = await Matrix.ShippedAsync();
+        var test = matrix.Cases(full: false).First(static c => c.Control.Type == "Button");
+        var span = ConformanceRun.Pages([test]).Single().Spans.Single();
+        static Pixels Drawn(int from, byte edge)
+        {
+            var bgra = new byte[400 * 120 * 4];
+            for (var at = 0; at < 400 * 120; at++)
+            {
+                var value = (at % 400) switch { var x when x < from => (byte)255, var x when x == from => edge, _ => (byte)0 };
+                (bgra[(at * 4) + 0], bgra[(at * 4) + 1], bgra[(at * 4) + 2], bgra[(at * 4) + 3]) = (value, value, value, 255);
+            }
+
+            return new Pixels(400, 120, bgra);
+        }
+
+        MeasuredPage Page(Pixels pixels) => new(
+            [new MeasuredElement(span.Frame, "Border", new Box(0, 0, 400, 120), new Box(0, 0, 400, 120), true, 0, false), new MeasuredElement(span.Subject, "Button", new Box(10, 10, 80, 32), new Box(10, 10, 80, 32), true, 0, false)],
+            [],
+            pixels);
+
+        var onEdge = Comparison.Compare(span, Page(Drawn(50, 0x9f)), Page(Drawn(50, 0x7f)));
+        var inside = Comparison.Compare(span, Page(Drawn(45, 0)), Page(Drawn(50, 0x7f)));
+
+        Assert.DoesNotContain(onEdge, static d => d.Path.StartsWith("color.", StringComparison.Ordinal));
+        Assert.Equal(
+            [("Button", "color.center", "#000000", "#7f7f7f"), ("Button", "color.top", "#000000", "#7f7f7f")],
+            inside.Where(static d => d.Path.StartsWith("color.", StringComparison.Ordinal)).Select(static d => (d.Element, d.Path, d.Desktop, d.Web)));
+    }
+
+    [Fact]
     [Trait("AC", "CONFORMANCE-04")]
     public async Task ALimitCoversOnlyTheDivergenceItNamesAndPointsAtItsDocumentAsync()
     {

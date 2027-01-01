@@ -226,6 +226,8 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     /// <summary>The controls written in place of a clipping wrapper that adds no element, whose own element carries the wrapper's clip (<see cref="ContainerWriter.PassThrough"/>).</summary>
     public HashSet<Control> ClippedInPlace { get; } = [];
 
+    public BoxValues Boxes { get; } = new();
+
     private string InPlaceClip(Control control) => ClippedInPlace.Contains(control) && !Clipping.Clips(control) ? Clipping.InPlace(control) : string.Empty;
 
     /// <summary>The control's minimum height for its own element: the one its field's parts give it inside the element that carries its whole box, its own otherwise.</summary>
@@ -589,7 +591,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     }
 
     /// <summary>The control's bound place in a canvas, written in the inline style of an element its writer opens itself (a shape drawn as SVG).</summary>
-    public void Placed(Control control, List<InlineSlot> slots) => InlineStyle(control, slots, null);
+    public void Placed(Control control, List<InlineSlot> slots) => InlineStyle(control, slots, null, own: false);
 
     public void DynamicStyle(Control control) => InlineStyle(control, OwnSlots(control), null);
 
@@ -599,8 +601,9 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     private List<InlineSlot> OwnSlots(Control control) =>
         Wrapped.Contains(control) ? BoundStyles.Outer(BoundStyles.Slots(control), outer: false) : BoundStyles.Slots(control);
 
-    private void InlineStyle(Control control, List<InlineSlot> slots, string? inline)
+    private void InlineStyle(Control control, List<InlineSlot> slots, string? inline, bool own = true)
     {
+        slots = own ? Boxes.Carry(control, slots) : slots;
         if (slots.Count == 0 && string.IsNullOrEmpty(inline))
         {
             return;

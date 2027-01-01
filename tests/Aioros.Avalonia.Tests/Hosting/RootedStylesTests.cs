@@ -40,6 +40,37 @@ public sealed class RootedStylesTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "ENGINE-1003")]
+    public async Task BoundBoxValuesReachEveryControlsElementWhateverWritesItAsync()
+    {
+        const string Xaml = """
+            <StackPanel>
+              <ListBox Margin="{Binding Gap}" Opacity="{Binding Size}"><ListBoxItem>One</ListBoxItem></ListBox>
+              <PipsPager Margin="{Binding Gap}" Opacity="{Binding Size}" NumberOfPages="3" />
+              <SplitView Margin="{Binding Gap}" Opacity="{Binding Size}" IsPaneOpen="True"><SplitView.Pane><TextBlock Text="Pane" /></SplitView.Pane><TextBlock Text="Body" /></SplitView>
+              <Menu Margin="{Binding Gap}" Opacity="{Binding Size}"><MenuItem Header="File" /></Menu>
+              <LayoutTransformControl Margin="{Binding Gap}" Opacity="{Binding Size}"><TextBlock Text="Turned" /></LayoutTransformControl>
+              <TabControl Margin="{Binding Gap}" Opacity="{Binding Size}"><TabItem Header="A"><TextBlock Text="a" /></TabItem></TabControl>
+              <Line Margin="{Binding Gap}" Opacity="{Binding Size}" StartPoint="0,0" EndPoint="80,20" Stroke="Black" />
+              <Path Margin="{Binding Gap}" Opacity="{Binding Size}" Data="M0,0 L40,0 40,30 Z" Fill="Blue" />
+              <Polygon Margin="{Binding Gap}" Opacity="{Binding Size}" Points="0,0 40,0 20,30" Fill="Blue" />
+            </StackPanel>
+            """;
+        foreach (var (from, to) in new[] { (Tile.On, Tile.Off), (Tile.Off, Tile.On) })
+        {
+            var planned = await fixture.CompileAsync(Xaml, from);
+            Assert.True(planned.Reusable, planned.Failure);
+            var saved = PlansFile.Read(PlansFile.Write([new PlannedPage("/", "light", planned)]).Json, new Plans.AdapterSlotResolver()).Single().Page;
+            var expected = EngineFixture.Body(await fixture.CompileAsync(Xaml, to), to);
+
+            Assert.Equal(expected, EngineFixture.Body(planned, to));
+            Assert.Equal(expected, EngineFixture.Body(saved, to));
+            Assert.Equal(9, System.Text.RegularExpressions.Regex.Count(expected, $"style=\"[^\"]*margin:{to.Size2}px"));
+            Assert.Equal(9, System.Text.RegularExpressions.Regex.Count(expected, $"style=\"[^\"]*opacity:{to.Size.ToString(System.Globalization.CultureInfo.InvariantCulture)}[;\"]"));
+        }
+    }
+
+    [Fact]
     [Trait("AC", "ENGINE-159")]
     public async Task BoundFramesOnControlsAreInlineStylesAsync()
     {

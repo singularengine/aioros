@@ -64,8 +64,18 @@ internal static class DataGridLooks
         var font = content is TextBlock text && column is DataGridTextColumn
             ? $"font-size:{CssValues.Px(text.FontSize)};font-weight:{(int)text.FontWeight};color:{CssValues.Brush(text.Foreground) ?? "inherit"};{(text.TextTrimming == TextTrimming.None ? "text-overflow:clip;" : string.Empty)}"
             : string.Empty;
-        return $"|>td:nth-child({place}){{{CssValues.Padding(padding)}{font}}}";
+        return $"|>td:nth-child({place}){{{CssValues.Padding(padding)}{font}{Placed(content, cell, column)}}}";
     }
+
+    /// <summary>
+    /// Where a text column's line sits in its cell, as Avalonia arranges it: its presenter centers the line and rounds the
+    /// offset to a whole pixel, to the even one at half a pixel (<c>Layoutable.ArrangeCore</c>, <c>LayoutHelper.RoundLayoutPoint</c>),
+    /// where the cell's own centering keeps the half pixel.
+    /// </summary>
+    private static string Placed(Control content, DataGridCell cell, DataGridColumn column) =>
+        column is DataGridTextColumn && content is TextBlock { VerticalAlignment: global::Avalonia.Layout.VerticalAlignment.Center, IsArrangeValid: true } && content.TranslatePoint(default, cell) is { } at
+            ? string.Create(CultureInfo.InvariantCulture, $"padding-top:{CssValues.Px(at.Y)};vertical-align:top;align-content:start;")
+            : string.Empty;
 
     /// <summary>The row's look selected, pointed at, and both, as rules on the row whose radio is checked and on the row under the pointer.</summary>
     private static string States(DataGridRow row)

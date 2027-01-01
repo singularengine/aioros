@@ -30,6 +30,14 @@ The generated, per-control comparison of the desktop and the web (`tests/Aioros.
 - **When** the two are compared
 - **Then** the first comparison finds nothing, the second exactly one divergence, the button's `box`, desktop `10,10 80x32` and web `10,10 82.5x32`, and the case's repro is a XAML page holding the button.
 
+### CONFORMANCE-06: A key point's color on a drawing's antialiased edge is compared with the pixels around it
+
+*Precedent: the compatibility bench compares pixels with a channel tolerance and leaves glyph edges out (`PIXEL_TOLERANCE`, `GLYPH_SHIFT`), and the comparison takes a box within two pixels (`Tolerances.Edge`) because both engines round edges differently. A path icon's center falls on its triangle's diagonal, where Skia's scan converter in Avalonia covers the pixel by 38% (`#9f9f9f`) and Blink's analytic one by 50% (`#7f7f7f`): 31 of the matrix's 56 path icon cases failed on that pixel alone, with every other point the desktop's.*
+
+- **Given** a button's case whose desktop render has a vertical edge through the button's center, white to its left, black to its right and `#9f9f9f` on the edge's pixel column, and a web render with `#7f7f7f` on that column; and a desktop render black from 5 px left of the center
+- **When** each pair is compared
+- **Then** the first comparison finds nothing, the web's gray being within the colors the desktop has a pixel around the point, and the second two divergences, the button's `color.center` and `color.top` on that column, each desktop `#000000` and web `#7f7f7f`.
+
 ### CONFORMANCE-04: A limit covers only the divergence it names and points at its document
 
 - **Given** a limit naming the date picker's `text.missing`, and the shipped limits

@@ -14,7 +14,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a `Path` with fill, stroke, thickness, dash array, line cap and join
 - **When** it is rendered
-- **Then** it is an `<svg>` holding a `<path>` whose `d` is the geometry's path data, with `fill`, `stroke`, `stroke-width`, `stroke-dasharray` (the dashes times the thickness), `stroke-linecap`, `stroke-linejoin` and its fill rule; with no stretch the view box runs from the origin to the geometry's far corner, and with `Stretch="Uniform"` and a size the view box is the geometry bounds, scaled with `preserveAspectRatio="xMinYMin meet"`.
+- **Then** it is an `<svg>` holding a `<path>` whose `d` is the geometry's path data, with `fill`, `stroke`, `stroke-width`, `stroke-dasharray` (the dashes times the thickness), `stroke-linecap`, `stroke-linejoin` and its fill rule; with no stretch it has no view box, its user units the box's pixels from its top left corner, as wide and tall as the geometry's far corner, and with `Stretch="Uniform"` and a size the view box is the geometry bounds, scaled with `preserveAspectRatio="xMinYMin meet"`.
 
 ### MEDIA-03: Path icons are inline SVG
 
@@ -610,7 +610,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a 24 × 24 `Path` with a 2 px blue stroke from 2,3 to 20,21
 - **When** the page is rendered
-- **Then** it is `<svg width="24" height="24" viewBox="0 0 24 24"`, its line where the desktop draws it.
+- **Then** it is `<svg width="24" height="24" overflow="visible"`, with no view box, its line where the desktop draws it.
 
 ### MEDIA-260: A fitted viewbox keeps the size its model binds
 
@@ -837,3 +837,19 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a uniform image 100 px wide whose source is bound to a model's bitmap, and a covering image that may only shrink whose source is bound, and a covering image in a border whose width and height are bound to the model
 - **When** the pages are compiled and rendered for a 40 by 20 px bitmap and for a 2 by 2 px one, and the framed one for both borders
 - **Then** the first page's plan is kept and writes the source's size in the slot's style (`--iw:40;--ih:20` and `--iw:2;--ih:2`) under the same classes; the framed image's plan is kept for an 80 px and a 120 px border under the same classes; the covering page's plan is not kept and says that `an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box`, and the engine writes it for each bitmap.
+
+### MEDIA-295: A viewbox's child is laid out in whole pixels before it is scaled
+
+*Precedent: Avalonia lays a viewbox's child out at its own size and draws it scaled (Avalonia 12.2.1 `src/Avalonia.Controls/Viewbox.cs:128-153`, `child.Measure(Size.Infinity)`, then `InternalTransform = Matrix.CreateScale(...)`), and every control's measure rounds its desired size up to a whole pixel of the root's scaling, not the viewbox's (`src/Avalonia.Base/Layout/Layoutable.cs:603` and `:712`, `LayoutHelper.RoundLayoutSizeUp`, `src/Avalonia.Base/Layout/LayoutHelper.cs:138`, `GetLayoutScale` reads the root's `LayoutScaling`, `:154-164`). So a 32.2 px text is 33 px wide in the child and 33 times the scale on the screen, where the web kept 32.2: a fraction of a pixel that no comparison sees at scale 1 grew past the 2 px tolerance under the matrix's scales (7 times for a 17 px line in a 120 px row). CSS Values 5 `calc-size(auto, round(up, size, 1px))` rounds an element's automatic width up the same way and leaves a stretched one at its slot's width.*
+
+- **Given** a grid, a wrap panel, a dock panel and a relative panel of short texts and a drop-down button with no padding, each centered in a viewbox at 390 px, from the matrix's theme cases
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text, panel and button holds the desktop's box, within 2 px: its width rounded up to a whole pixel, then scaled, where a viewbox drawing the 7 px wider text grew it by 7 times its fraction.
+
+### MEDIA-296: A path icon whose limits give it another box draws at its own size in the middle
+
+*Precedent: Fluent's `PathIcon` template draws its geometry in a `Viewbox` of the icon's own `Width` and `Height`, inside a `Border` that is the icon's box (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/PathIcon.xaml`, `<Viewbox Height="{TemplateBinding Height}" Width="{TemplateBinding Width}">`), and `Layoutable.ArrangeCore` centers a child of a size of its own in a larger slot (`src/Avalonia.Base/Layout/Layoutable.cs:716-738`). A minimum above the icon's size makes the box larger and leaves the drawing at its size in the middle; the web's `<svg>` scaled its view box to the whole box, so the conformance matrix found a 70 px drawing where the desktop draws 20 px. A nested `<svg>` at `x="50%" y="50%"` moved back by half its size is the drawing of its own size in the middle of the outer one.*
+
+- **Given** the matrix's path icon with a width of 150, a minimum width of 260 and a minimum height of 70 set by a style in a grid cell at 390 px, bound to the model in a wrap panel at 390 px, and set on the icon in a horizontal stack at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each icon's box is the desktop's and its drawing is in the middle of the box at the icon's own width and height: the key points' colors are the desktop's.

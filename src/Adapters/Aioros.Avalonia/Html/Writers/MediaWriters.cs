@@ -204,7 +204,8 @@ internal static class MediaWriters
         var height = CssValues.Num(size.Height);
         context.Plan.Literal($"<svg viewBox=\"0 0 {width} {height}\" preserveAspectRatio=\"{preserve}\"");
         context.Root(viewbox, null, style, attributes: false);
-        context.Plan.Literal($"><foreignObject class=\"c\" width=\"{width}\" height=\"{height}\">");
+        context.Sheet.AddRule(RoundedLayout, RoundedRule);
+        context.Plan.Literal($"><foreignObject class=\"c {RoundedLayout}\" width=\"{width}\" height=\"{height}\">");
         context.Plan.Begin(context.Plan.Scope);
         context.Write(child, ParentKind.Single);
         var written = context.Plan.End();
@@ -263,7 +264,8 @@ internal static class MediaWriters
             context.Sheet.AddRule(ClippedChild, $".{ClippedChild}{{overflow:clip}}\n");
         }
 
-        context.Plan.Literal($" data-aioros-fit=\"{(context.Flags.Framed ? FromStyle : fit)}\"><div class=\"{FittedChild}{clipped}\">");
+        context.Sheet.AddRule(RoundedLayout, RoundedRule);
+        context.Plan.Literal($" data-aioros-fit=\"{(context.Flags.Framed ? FromStyle : fit)}\"><div class=\"{FittedChild} {RoundedLayout}{clipped}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div>");
     }
@@ -279,6 +281,17 @@ internal static class MediaWriters
         + Stacked(viewbox, down);
 
     private const string FittedChild = "vbf";
+
+    /// <summary>
+    /// The class of what a viewbox scales, whose HTML elements lay out in whole pixels: Avalonia measures the child at its own
+    /// size and rounds every desired size up to a whole pixel of the window's scaling, not the viewbox's
+    /// (<c>Layoutable.MeasureCore</c>, <c>LayoutHelper.RoundLayoutSizeUp</c>), so a fraction the browser keeps grows by the
+    /// scale; an automatic width rounds up and a stretched one keeps its slot's (CSS Values 5 <c>calc-size()</c>), and a
+    /// class's own width wins over the rule, which has none of its own (<c>:where()</c>).
+    /// </summary>
+    private const string RoundedLayout = "vbr";
+
+    private const string RoundedRule = ":where(.vbr :is(div,span,label,button,a,input,select,textarea,ul,ol,li,menu,details,summary,section,nav,aside,header,footer,fieldset,legend,progress,meter,output,p,hr)){width:calc-size(auto,round(up,size,1px))}\n";
 
     /// <summary>
     /// The custom property that carries a fitted viewbox's fit inside a container query or a flagged panel, where its

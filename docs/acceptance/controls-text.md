@@ -733,3 +733,11 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each text is where the desktop draws it: the left-aligned ones at their box's left, the default one at its right.
 
+
+### TEXT-249: A field drawn under a scale places its text as Avalonia does
+
+*Precedent: Fluent's `TextBox` template places its `TextPresenter` at the top of its content (its `VerticalContentAlignment` is `Top` unless set, Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TextBox.xaml:125-181`), where Chromium centers an `<input>`'s line; TEXT-240 keeps a plain input where the two are at most a pixel apart (`FieldPlacements.MostOff`). Under a viewbox Avalonia lays the field out at its own size and draws it scaled (`src/Avalonia.Controls/Viewbox.cs:142-153`), so that pixel is drawn as many pixels as the scale: 3.75 px for a 32 px field in a 120 px row. The comparison also measured a field's text at its own size in a scaled field (the canvas measures the value unscaled), which showed a 120 px line 32 px wide.*
+
+- **Given** a text box, a masked text box and a number box in a viewbox at 390 px, from the matrix's local and theme cases
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each field's text is where the desktop draws it, within 2 px, at the field's scale.

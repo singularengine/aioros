@@ -1288,3 +1288,11 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a data grid whose `Height`, `MaxWidth` and `MaxHeight` are bound to the model in a grid cell at 390 px, and one whose `Width`, `Height` and limits are all bound in a vertical stack at 390 px
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each grid's box is where the desktop has it, within 2 px, its bound values written in its inline style as the model gives them.
+
+### ITEMS-396: A data grid's text sits in its cell where Avalonia arranges it
+
+*Precedent: a `DataGridTextColumn`'s text is centered in its cell and its offset rounded to a whole pixel, to the even one at half a pixel (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:744`, `LayoutHelper.RoundLayoutPoint`, `src/Avalonia.Base/Layout/LayoutHelper.cs:198-207`, `Math.Round`), so a 19 px line in a 32 px row is 6 px down, where a table cell's `vertical-align:middle` puts it 6.5 px down. The rest of the difference the matrix found in a viewbox is how each engine measures a line, not where it is: Avalonia's line is the font's exact ascent and descent (18.16 px for Inter at 15 px), Chromium's text box its whole-pixel ascent and descent (15 and 4, Blink's `FontMetrics`), 18.2 against 19 before the viewbox scales both.*
+
+- **Given** the matrix's data grid in a viewbox, from a bound, a local and a theme case
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each cell's text is where the desktop draws it, within 2 px, the cell's text written 6 px below the row's top (`padding-top:6px;vertical-align:top`).

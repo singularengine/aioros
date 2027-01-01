@@ -23,7 +23,11 @@ namespace Aioros.Targets.Ssr.Live;
 /// the keys, so the app does not refetch it, or, when only its text grew, the appended part alone. The stream opens with
 /// the server's epoch (<see cref="DataVersions.Epoch"/>), which each delta names. A stream that has sent nothing for <see cref="SsrOptions.LiveHeartbeat"/>
 /// sends a <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores. A stream that names a live page announces it on
-/// the app's event bus with its user while it is open (<see cref="LivePageOpened"/>), as a browser's stream does.
+/// the app's event bus with its user while it is open (<see cref="LivePageOpened"/>), as a browser's stream does. A stream
+/// that names the data clock its page was read at (<see cref="RemoteLiveKeys.ReadQuery"/>) gets at once the keys it watches
+/// that were invalidated since, every one when the clock is of another process or cannot be read, as a browser's stream
+/// catches up with its page's stamp (<see cref="LiveStamps"/>); an invalidation the stream's watch hands over that was
+/// already counted then is not sent again.
 /// </summary>
 public static class LiveKeys
 {
@@ -53,7 +57,8 @@ public static class LiveKeys
         var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes, versions);
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
         var presence = Presence(http, pages, query);
-        var events = EventsAsync(versions, keys, data, window, Heartbeat.For(http), http.RequestAborted, stopping);
+        var read = LiveData.Parameters(query, RemoteLiveKeys.ReadQuery).FirstOrDefault() is { } sent ? Uri.UnescapeDataString(sent) : null;
+        var events = EventsAsync(new Watched(versions, keys, read), data, window, Heartbeat.For(http), http.RequestAborted, stopping);
         return TypedResults.ServerSentEvents(presence is { } announced ? AnnouncedAsync(events, announced, http.RequestAborted) : events);
     }
 
@@ -90,12 +95,20 @@ public static class LiveKeys
         }
     }
 
-    private static async IAsyncEnumerable<SseItem<string>> EventsAsync(DataVersions versions, ImmutableHashSet<string> keys, LiveData? data, LiveWindow window, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    private static async IAsyncEnumerable<SseItem<string>> EventsAsync(Watched watched, LiveData? data, LiveWindow window, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var _ = heartbeat;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, stopping, cancellationToken);
+        var (versions, keys, read) = watched;
         await using var invalidations = versions.WatchAsync(stop.Token).GetAsyncEnumerator(CancellationToken.None);
+        var caught = read is null ? (long?)null : versions.Clock;
+        var behind = read is null ? [] : keys.Where(key => !versions.Current(read, [key])).ToImmutableHashSet(StringComparer.Ordinal);
         yield return new SseItem<string>(versions.Epoch, RemoteLiveKeys.OpenEvent);
+        await foreach (var item in SentAsync(new Invalidation(behind, false), keys, data, heartbeat, stop.Token).ConfigureAwait(false))
+        {
+            yield return item;
+        }
+
         await foreach (var invalidation in GatheredAsync(invalidations, window, heartbeat, stop.Token).ConfigureAwait(false))
         {
             if (invalidation is null)
@@ -105,23 +118,37 @@ public static class LiveKeys
                 continue;
             }
 
-            var named = invalidation.All ? keys : keys.Intersect(invalidation.Keys);
-            if (named.IsEmpty)
+            if (invalidation.At <= caught)
             {
                 continue;
             }
 
-            if (data is not null)
+            await foreach (var item in SentAsync(invalidation, keys, data, heartbeat, stop.Token).ConfigureAwait(false))
             {
-                await foreach (var answer in data.AnswersAsync(invalidation, stop.Token).ConfigureAwait(false))
-                {
-                    yield return answer;
-                }
+                yield return item;
             }
-
-            heartbeat.Sent();
-            yield return new SseItem<string>(string.Join(',', named.Order(StringComparer.Ordinal).Select(Uri.EscapeDataString)), RemoteLiveKeys.KeysEvent);
         }
+    }
+
+    /// <summary>The events of one invalidation: the small views' answers, then the watched keys it names; nothing when it names none.</summary>
+    private static async IAsyncEnumerable<SseItem<string>> SentAsync(Invalidation invalidation, ImmutableHashSet<string> keys, LiveData? data, Heartbeat heartbeat, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var named = invalidation.All ? keys : keys.Intersect(invalidation.Keys);
+        if (named.IsEmpty)
+        {
+            yield break;
+        }
+
+        if (data is not null)
+        {
+            await foreach (var answer in data.AnswersAsync(invalidation, cancellationToken).ConfigureAwait(false))
+            {
+                yield return answer;
+            }
+        }
+
+        heartbeat.Sent();
+        yield return new SseItem<string>(string.Join(',', named.Order(StringComparer.Ordinal).Select(Uri.EscapeDataString)), RemoteLiveKeys.KeysEvent);
     }
 
     /// <summary>
@@ -176,4 +203,7 @@ public static class LiveKeys
             ? (LiveWindow.Merge(pending, invalidations.Current), invalidations.MoveNextAsync().AsTask())
             : (pending, Task.FromResult(false));
     }
+
+    /// <summary>What a stream watches: the app's data versions, the keys it was asked for, and the clock its page was read at.</summary>
+    private sealed record Watched(DataVersions Versions, ImmutableHashSet<string> Keys, string? Read);
 }

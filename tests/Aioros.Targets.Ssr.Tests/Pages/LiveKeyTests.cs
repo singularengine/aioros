@@ -151,6 +151,47 @@ public sealed class LiveKeyTests
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-1005")]
+    public async Task TheInstalledAppsStreamOpenedAfterItsKeysChangedSendsThemAtOnceAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<DataVersions>();
+        await using var app = builder.Build();
+        app.MapLiveKeys();
+        await app.StartAsync(token);
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        using var client = app.GetTestClient();
+        var read = versions.Stamp;
+        versions.Invalidate("sales");
+
+        async Task<(string Type, string Data)[]> FirstAsync(string? at)
+        {
+            using var response = await client.GetAsync(new Uri("/_live?keys=sales,other" + (at is null ? string.Empty : "&_at=" + Uri.EscapeDataString(at)), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+            await using var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
+            await events.MoveNextAsync();
+            var open = (events.Current.EventType, events.Current.Data);
+            var first = events.MoveNextAsync().AsTask();
+            versions.Invalidate("other");
+            await first;
+            return [(open.EventType, open.Data.Length == 0 ? string.Empty : "epoch"), (events.Current.EventType, events.Current.Data)];
+        }
+
+        var sent = await FirstAsync(read);
+        var elsewhere = await FirstAsync("0123456789abcdef.0");
+        var unreadable = await FirstAsync(versions.Epoch + ".x");
+        var current = await FirstAsync(versions.Stamp);
+        var none = await FirstAsync(null);
+
+        Assert.Equal([("open", "epoch"), ("keys", "sales")], sent);
+        Assert.Equal([("open", "epoch"), ("keys", "other,sales")], elsewhere);
+        Assert.Equal([("open", "epoch"), ("keys", "other,sales")], unreadable);
+        Assert.Equal([("open", "epoch"), ("keys", "other")], current);
+        Assert.Equal([("open", "epoch"), ("keys", "other")], none);
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "SSR-192")]
     public async Task AnInvalidationDuringTheSettleOfARefreshIsStillPushedAsync()
     {

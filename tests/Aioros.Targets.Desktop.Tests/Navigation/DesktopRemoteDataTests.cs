@@ -141,6 +141,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var services = Client(server, requests, opened);
         var versions = server.Services.GetRequiredService<Aioros.Runtime.Caching.DataVersions>();
+        var read = versions.Stamp;
         var (labels, kept, sent) = await fixture.OnUiAsync(async () =>
         {
             var (window, navigator) = DesktopFixture.Open(services: services, pages: Pages(new Counts()));
@@ -159,7 +160,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
         Assert.Equal(["page 1 on server", "a 2 on server", "b 1 on server", "c 1 on server"], labels);
         Assert.True(kept);
-        Assert.Equal(["/_data/live c1", LiveAddress, "/_data/live c1 " + Keyed + ":0.2"], sent);
+        Assert.Equal(["/_data/live c1", LiveAddress(read), "/_data/live c1 " + Keyed + ":0.2"], sent);
         Assert.Equal(0, versions.Watchers);
     }
 
@@ -174,6 +175,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var services = Client(server, requests, opened);
         var versions = server.Services.GetRequiredService<Aioros.Runtime.Caching.DataVersions>();
+        var read = versions.Stamp;
         var (labels, kept, sent) = await fixture.OnUiAsync(async () =>
         {
             var (window, navigator) = DesktopFixture.Open(services: services, pages: Pages(new Counts()));
@@ -192,7 +194,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
         Assert.Equal(["page 1 on server", "a 2 on server", "b 1 on server", "c 1 on server"], labels);
         Assert.True(kept);
-        Assert.Equal(["/_data/live c1", LiveAddress], sent);
+        Assert.Equal(["/_data/live c1", LiveAddress(read)], sent);
     }
 
     [Fact(Timeout = 60_000)]
@@ -245,8 +247,8 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         public void Append(string part) => Volatile.Write(ref _text, _text + part);
     }
 
-    private static readonly string LiveAddress =
-        "/_live?keys=other,sales&page=%2Flive&view=" + Uri.EscapeDataString(Keyed + ":0.2") + ":sales&view=" + Uri.EscapeDataString(Keyed + ":0.3") + ":other c1";
+    private static string LiveAddress(string read) =>
+        "/_live?keys=other,sales&page=%2Flive&view=" + Uri.EscapeDataString(Keyed + ":0.2") + ":sales&view=" + Uri.EscapeDataString(Keyed + ":0.3") + ":other&_at=" + Uri.EscapeDataString(read) + " c1";
 
     [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-85")]

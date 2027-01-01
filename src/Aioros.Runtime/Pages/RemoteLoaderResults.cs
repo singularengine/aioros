@@ -31,6 +31,8 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 
     private ImmutableDictionary<string, int> _watched = ImmutableDictionary.Create<string, int>(StringComparer.Ordinal);
 
+    private ImmutableDictionary<string, string> _read = ImmutableDictionary.Create<string, string>(StringComparer.Ordinal);
+
     /// <summary>Asks <c>/_data</c> for one view instance's results alone, by its key.</summary>
     public const string ViewHeader = "X-Aioros-View";
 
@@ -54,6 +56,7 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         switch (response.StatusCode)
         {
             case HttpStatusCode.OK:
+                Note(Address(request), response);
                 keys = await ReadAsync(response, page, outcomes, Address(request), Stamp(response), cancellationToken);
                 break;
             case HttpStatusCode.NotFound:
@@ -168,6 +171,20 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         ImmutableInterlocked.AddOrUpdate(ref _held, (address, view), held, (_, _) => held);
     }
 
+    /// <summary>
+    /// The data clock the last <c>/_data</c> answer for the page at <paramref name="address"/> named, taken once: what its
+    /// live stream sends when it opens, so the server sends at once the keys invalidated since (<c>_at</c>).
+    /// </summary>
+    internal string? TakeRead(string address) => ImmutableInterlocked.TryRemove(ref _read, address, out var read) ? read : null;
+
+    private void Note(string address, HttpResponseMessage response)
+    {
+        if (response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { Length: > 0 } stamp)
+        {
+            ImmutableInterlocked.AddOrUpdate(ref _read, address, stamp, (_, _) => stamp);
+        }
+    }
+
     /// <summary>The data clock a <c>/_data</c> answer names (<see cref="StampHeader"/>); none when it names none or cannot be read.</summary>
     private static LiveStamp? Stamp(HttpResponseMessage response) =>
         response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { } stamp && stamp.LastIndexOf('.') is var dot and > 0
@@ -203,6 +220,7 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         switch (response.StatusCode)
         {
             case HttpStatusCode.OK:
+                Note(Address(request), response);
                 await using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken))
                 {
                     using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);

@@ -3501,3 +3501,22 @@ An app whose XAML uses Avalonia's `OnFormFactor` gets each page rendered for the
 - **Given** a text box with suggestions `Tench` and `Perch` (`data-aioros-suggest="1 s"`) beside a default button `Log`
 - **When** `Te` is typed and Enter pressed, then `Log` is clicked, then the box is emptied, `Zz` typed and Enter pressed
 - **Then** the first Enter posts nothing, so only the click has posted (one post), and the Enter with no suggestion kept posts (two posts).
+
+## Readiness
+
+### SSR-1003: Readiness fails while the server cannot render
+
+*Precedent: ASP.NET Core's health checks separate readiness from liveness by tags (`MapHealthChecks` with a `Predicate`), and .NET Aspire's service defaults map `/health` to every check and `/alive` to those tagged `live`; Kubernetes stops sending traffic to a pod whose readiness probe fails and restarts one whose liveness probe fails, so a readiness check reports what traffic needs and a liveness check stays cheap. Found in Moontide, whose `/health` answered `200` while every page answered `500`.*
+
+- **Given** an app that maps `MapHealthChecks("/health")` and `MapHealthChecks("/alive")` for the checks tagged `live`
+- **When** its page engine failed to start (no default font family)
+- **Then** `/health` answers `503` (`Unhealthy`), the check `aioros-pages`, tagged `ready`, naming the engine's failure, and `/alive` answers `200`.
+- **When** its page engine is still starting
+- **Then** `/health` answers `503`, the check saying the engine is starting, and `/alive` answers `200`.
+- **And** the check reads the engine's start as it stands, once: it never starts the engine nor renders a page for a probe.
+
+### SSR-1004: Readiness passes once the server can render
+
+- **Given** the same app
+- **When** its page engine has started, or the app is precompiled and no page has needed the engine yet
+- **Then** `/health` answers `200` (`Healthy`), and a precompiled app's check leaves the engine unstarted, so probing a precompiled app never loads Avalonia.

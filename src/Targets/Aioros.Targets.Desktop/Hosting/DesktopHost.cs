@@ -33,7 +33,7 @@ public static class DesktopHost
         }
 
         var builder = AppBuilder.Configure(() => (Application)Activator.CreateInstance(app.ApplicationType ?? typeof(DefaultApplication))!)
-            .WithInterFont()
+            .WithInterFallback()
             .AfterSetup(started => Dispatcher.UIThread.Post(() => _ = DesktopOpening.OrExitAsync(() => renderer is null ? OpenAsync(app, args, instance) : RenderAsync(app, renderer), app.Services)));
         if (headless)
         {

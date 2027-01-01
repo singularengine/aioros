@@ -155,6 +155,7 @@ public static partial class AiorosHost
         Cultures(services, builder.Configuration[CulturesSetting]);
         AddEngine(services, app, development && !string.Equals(builder.Configuration[WatchSourcesSetting], "false", StringComparison.OrdinalIgnoreCase), development, mode, builder.Configuration);
         Engine(services);
+        PageReadiness.Add(services);
         services.AddSingleton<IFieldResolver>(new PlanSlotResolver(EngineFallback.Instance));
         services.AddHostedService<PlanInvalidation>();
         if (development)

@@ -260,3 +260,13 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 - **Then**
   - Each distinct literal is one node shared by every page that has it and each distinct stylesheet one string, so a file of hundreds of pages laid out alike keeps each text once and encodes it to UTF-8 once, and every page renders the same bytes as before.
   - The file is read page by page from its UTF-8 bytes, never as one string or one document as large as the file: the Gallery's 130 MB file held about 1.5 GB at idle, most of it the read's leftovers.
+
+## Hosts without fonts
+
+### PRODUCTION-45: A server that sees no font answers its pages and is ready
+
+*Precedent: Avalonia takes its default family from `FontManagerOptions.DefaultFamilyName`, else from the platform (Skia's `SKTypeface.Default`), else the first installed family, and throws "Default font family name can't be null or empty." when the host has none (`FontManager.GetDefaultFontFamilyName`, Avalonia 12.2.1); its own unit tests' font manager answers `avares://Avalonia.Fonts.Inter/Assets#Inter`, a bundled family, and Fluent's text is `fonts:Inter#Inter, $Default`. Found in Moontide, whose page answered 500 in `mcr.microsoft.com/dotnet/sdk:11.0` with `SkiaSharp.NativeAssets.Linux.NoDependencies`, a host with no font. Fontconfig reads its configuration from `FONTCONFIG_FILE`, so a configuration with no font folder shows the process a host with no font, as `mcr.microsoft.com/dotnet/sdk:11.0` and `aspnet:11.0` are.*
+
+- **Given** a published app, not precompiled, whose page shows a `TextBlock`, mapping `MapHealthChecks("/health")`, started in `Production` with fontconfig given a configuration with no font folder
+- **When** its page and `/health` are requested
+- **Then** the page answers `200` with its text, and `/health` answers `200` (`Healthy`), where the server answered every page `500` ("Default font family name can't be null or empty.") while its health answered `200`.

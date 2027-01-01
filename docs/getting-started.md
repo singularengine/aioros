@@ -183,6 +183,39 @@ if (builder.Environment.IsProduction() && !builder.Precompiling)
 }
 ```
 
+## Deploy it
+
+The server lays pages out with Avalonia and Skia, so on Linux it needs one native library, fontconfig. The .NET container images (`mcr.microsoft.com/dotnet/aspnet:11.0`, `sdk:11.0`) ship neither fontconfig nor a font; add it to your image:
+
+```dockerfile
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
+RUN apt-get update && apt-get install -y --no-install-recommends libfontconfig1 && rm -rf /var/lib/apt/lists/*
+```
+
+On Alpine, `apk add fontconfig`. Without it, the XAML engine fails to start with `DllNotFoundException: libSkiaSharp` and every page that needs the engine answers `500`. The server measures text as a native window on the same host draws it: with the fonts your app bundles, the host's fonts and the host's default family, falling back to the bundled Inter on a host with no font. Install the families your pages name (`fonts-liberation2` for `Arial`, `fonts-noto-cjk` for Chinese and Japanese) to have them measured in their own faces.
+
+If your pages use only fonts your app bundles, you can skip fontconfig by swapping Skia's native library for the one without dependencies, in the app's project file:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" ExcludeAssets="all" />
+  <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+</ItemGroup>
+```
+
+That library finds fonts only by file under `/usr/share/fonts`, without fontconfig's aliases and fallbacks: `Arial`, `monospace` or `sans-serif` are measured in the default family, and characters your fonts lack (Chinese, Japanese, emoji) are measured as missing glyphs, so keep fontconfig when your pages name system fonts.
+
+Point your orchestrator's readiness probe at your health checks. Aioros adds one, `aioros-pages`, tagged `ready`, which fails while the XAML engine is starting or after it failed to start, so a server that cannot render is taken out of rotation instead of answering `500`:
+
+```csharp
+builder.Services.AddHealthChecks();
+// ...
+app.MapHealthChecks("/health");
+app.MapHealthChecks("/alive", new HealthCheckOptions { Predicate = check => check.Tags.Contains("live") });
+```
+
+Use `/health` as the readiness probe and `/alive` as the liveness probe: the liveness check stays cheap and never restarts a server that is only starting. A precompiled app's probe passes without starting the engine.
+
 ## Next steps
 
 Read [Concepts](concepts.md) to learn how routes, loaders and commands fit together, or run one of the samples in the repository, such as `samples/Lumen/Lumen`, a complete SaaS app.

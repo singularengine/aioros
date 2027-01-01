@@ -21,6 +21,9 @@ public sealed class DeferredPageEngine(Func<Task<IPageEngine>> start) : IPageEng
 
     public Task<IPageEngine> Engine => Volatile.Read(ref _engine) ?? BeginAsync();
 
+    /// <summary>The engine's start as it stands, without starting it: null until a page or a post first needs the engine.</summary>
+    internal Task<IPageEngine>? Begun => Volatile.Read(ref _engine);
+
     public static DeferredPageEngine Start(Func<Task<IPageEngine>> start)
     {
         var engine = new DeferredPageEngine(start);

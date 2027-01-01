@@ -12,7 +12,8 @@ public interface ILiveKeys
 {
     /// <summary>
     /// The invalidations of <paramref name="keys"/> from now until <paramref name="cancellationToken"/> is cancelled; the
-    /// watch starts before this returns.
+    /// watch starts before this returns. From the server, only keys the app's <c>/_data</c> answers sealed for its user
+    /// are watched.
     /// </summary>
     IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken);
 

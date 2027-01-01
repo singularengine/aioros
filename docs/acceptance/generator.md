@@ -398,6 +398,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 - **When** the page registry is generated
 - **Then** only the last is in `ViewCommands`: a setter is followed into its body, its change hooks, its type's `OnPropertyChanged` overrides, every handler the app's code subscribes to that type's change events wherever it subscribes them, and the changes ReactiveUI, DynamicData and Rx observe, and a type whose change notification comes from a library base other than CommunityToolkit's is never proven, so no visitor sees a tap predicted whose answer runs anything beyond the view.
 
+### GENERATOR-741: A command that reaches code another generator writes is not listed
+
+*A source generator never sees what the others add, so a partial member whose implementation another generator writes (`[LibraryImport]`, `[LoggerMessage]`, an app's own generator) has no body the proof can read; taking it as empty ran its code on a hover (delta security audit of 2027-01-01, L4). C# drops the calls of a partial method only when it has no access modifier, returns nothing and has no `out` parameter; any other partial method must be implemented somewhere.*
+
+- **Given** a page whose model has a `[RelayCommand]` that calls `private static partial void Log(string text)`, one that sets a partial property without `[ObservableProperty]`, both implemented only by code another generator adds (writing to the console and to a file), and one that calls `partial void Noted()`, implemented nowhere, and sets an `[ObservableProperty]` partial property
+- **When** the page registry is generated
+- **Then** only the last is in `ViewCommands`: a partial method that must be implemented, or a partial property CommunityToolkit does not implement, whose implementation the generator cannot see, is never proven.
+
 ### GENERATOR-420: Commands of a referenced project's models are read from its sources
 
 - **Given** pages whose `x:DataType` is a view model of a project the app references, an assembly that references Avalonia (an attached property of its own), whose C# sources and compiler arguments the build passes to the generator (`AdditionalFiles` marked `AiorosReferencedSource` and `AiorosReferencedProject`, PRODUCTION-40), with CommunityToolkit commands over `[ObservableProperty]` partial properties: a `[RelayCommand]` that sets them and raises `OnPropertyChanged`, an async one that awaits the project's service interface (judged by the project's implementation) and calls a static helper of the project, one with a command parameter, one with a `CanExecute` method, and one reached from a template through `$parent[UserControl]`

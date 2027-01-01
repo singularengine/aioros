@@ -163,6 +163,22 @@ public sealed class SsrOptions
 
     public const int DefaultLiveDataBytes = 4 * 1024;
 
+    /// <summary>
+    /// How many bytes of view answers the installed app's streams keep, all together, as the bases of their text deltas
+    /// (32 MiB by default); a stream past it keeps none and sends its views' answers whole.
+    /// </summary>
+    public long LiveHeldBytes
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+        }
+    } = DefaultLiveHeldBytes;
+
+    public const long DefaultLiveHeldBytes = 32 * 1024 * 1024;
+
     /// <summary>How many bytes of answers the page cache keeps (<c>Aioros:PageCacheBytes</c>); 0 turns it off.</summary>
     public long PageCacheBytes { get; set; } = Caching.PageCache.DefaultMaxBytes;
 

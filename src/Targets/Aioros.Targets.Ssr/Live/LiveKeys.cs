@@ -27,7 +27,9 @@ namespace Aioros.Targets.Ssr.Live;
 /// that names the data clock its page was read at (<see cref="RemoteLiveKeys.ReadQuery"/>) gets at once the keys it watches
 /// that were invalidated since, every one when the clock is of another process or cannot be read, as a browser's stream
 /// catches up with its page's stamp (<see cref="LiveStamps"/>); an invalidation the stream's watch hands over that was
-/// already counted then is not sent again.
+/// already counted then is not sent again. It watches only the keys it names with their seals (<c>seals=</c>, in the same
+/// order), which the data answers give for the user (<see cref="KeySeals"/>), and answers <c>409</c> when it names none, as
+/// after the server restarted with a new key, so the app reads its data again and opens the stream with the new seals.
 /// </summary>
 public static class LiveKeys
 {
@@ -39,28 +41,44 @@ public static class LiveKeys
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         var known = LivePages.Of(pages ?? []);
-        endpoints.MapGet(Path, (HttpContext http) => Stream(http, known));
+        var held = new HeldAnswers(endpoints.ServiceProvider.GetService<SsrOptions>()?.LiveHeldBytes ?? SsrOptions.DefaultLiveHeldBytes);
+        endpoints.MapGet(Path, (HttpContext http) => Stream(http, known, held));
         return endpoints;
     }
 
-    private static IResult Stream(HttpContext http, LivePages pages)
+    private static IResult Stream(HttpContext http, LivePages pages, HeldAnswers held)
     {
         var query = http.Request.QueryString.Value;
-        var keys = LiveData.Parameters(query, "keys").FirstOrDefault() is { Length: > 0 } named ? RemoteLiveKeys.Parse(named) : [];
-        if (keys.IsEmpty || keys.Count > RemoteLiveKeys.MaxKeys || http.RequestServices.GetService<DataVersions>() is not { } versions)
+        var named = LiveData.Parameters(query, "keys").FirstOrDefault() is { Length: > 0 } listed ? listed.Split(',') : [];
+        if (named.Length == 0 || named.Length > RemoteLiveKeys.MaxKeys || KeySeals.For(http) is not { } seals)
         {
             return TypedResults.BadRequest();
         }
 
+        var keys = Sealed(named, LiveData.Parameters(query, RemoteLiveKeys.SealsQuery).FirstOrDefault()?.Split(',') ?? [], seals);
+        if (keys.IsEmpty)
+        {
+            return TypedResults.Conflict();
+        }
+
+        var versions = seals.Versions;
+
         var options = http.RequestServices.GetService<SsrOptions>();
         var window = new LiveWindow(options?.LiveWindow ?? TimeSpan.Zero, http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
-        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes, versions);
+        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes, (versions, held, keys));
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
         var presence = Presence(http, pages, query);
         var read = LiveData.Parameters(query, RemoteLiveKeys.ReadQuery).FirstOrDefault() is { } sent ? Uri.UnescapeDataString(sent) : null;
         var events = EventsAsync(new Watched(versions, keys, read), data, window, Heartbeat.For(http), http.RequestAborted, stopping);
         return TypedResults.ServerSentEvents(presence is { } announced ? AnnouncedAsync(events, announced, http.RequestAborted) : events);
     }
+
+    /// <summary>The keys the stream names with their seals for its user, in the same order; a key without its seal is not watched.</summary>
+    private static ImmutableHashSet<string> Sealed(string[] named, string[] sent, KeySeals seals) =>
+        named.Select(static (key, index) => (Key: Uri.UnescapeDataString(key), Index: index))
+            .Where(key => key.Index < sent.Length && seals.Opens(key.Key, sent[key.Index]))
+            .Select(static key => key.Key)
+            .ToImmutableHashSet(StringComparer.Ordinal);
 
     /// <summary>
     /// The live page the stream names (<c>page=</c>), announced with the stream's user: the installed app's view model lives
@@ -98,6 +116,7 @@ public static class LiveKeys
     private static async IAsyncEnumerable<SseItem<string>> EventsAsync(Watched watched, LiveData? data, LiveWindow window, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var _ = heartbeat;
+        using var owned = data;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, stopping, cancellationToken);
         var (versions, keys, read) = watched;
         await using var invalidations = versions.WatchAsync(stop.Token).GetAsyncEnumerator(CancellationToken.None);

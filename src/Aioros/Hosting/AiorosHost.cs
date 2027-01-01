@@ -48,6 +48,9 @@ public static partial class AiorosHost
 
     public const string LiveDataBytesSetting = "Aioros:LiveDataBytes";
 
+    /// <summary>The configuration key of the bytes the installed app's streams keep, all together, as the bases of their text deltas (32 MiB unless set).</summary>
+    public const string LiveHeldBytesSetting = "Aioros:LiveHeldBytes";
+
     /// <summary>How many realized pages the engine keeps between development answers once XAML was reloaded (4 by default; 0 keeps none).</summary>
     public const string KeptPagesSetting = "Aioros:KeptPages";
 
@@ -146,6 +149,7 @@ public static partial class AiorosHost
         options.LiveHeartbeat = TimeSpan.FromSeconds(Bytes(builder.Configuration[LiveHeartbeatSetting], (long)SsrOptions.DefaultLiveHeartbeat.TotalSeconds));
         options.LiveWindow = TimeSpan.FromMilliseconds(Bytes(builder.Configuration[LiveWindowSetting], 0));
         options.LiveDataBytes = (int)Math.Min(Bytes(builder.Configuration[LiveDataBytesSetting], SsrOptions.DefaultLiveDataBytes), int.MaxValue);
+        options.LiveHeldBytes = Bytes(builder.Configuration[LiveHeldBytesSetting], SsrOptions.DefaultLiveHeldBytes);
         options.Theme = builder.Configuration[ThemeSetting] is { } theme && theme is "light" or "dark" or "system" ? theme : app.RequestedTheme ?? "light";
         options.FormFactors = app.FormFactors;
         options.LivePrompts = string.Equals(builder.Configuration[LivePromptsSetting], "true", StringComparison.OrdinalIgnoreCase);

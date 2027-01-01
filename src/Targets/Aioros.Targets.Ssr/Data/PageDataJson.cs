@@ -3,16 +3,18 @@ using System.Text.Json;
 using Aioros.Pages;
 using Aioros.Runtime.Pages;
 using Aioros.Runtime.Rendering;
+using Aioros.Targets.Ssr.Live;
 
 namespace Aioros.Targets.Ssr.Data;
 
 /// <summary>
 /// The JSON of a data answer: each layout's and the page's segment (its data, title, metadata and read keys) and each
-/// view's data, items or state, written by the loaders' generated writers.
+/// view's data, items or state, written by the loaders' generated writers. The keys of a live page's answer come with their
+/// seals (<see cref="KeySeals"/>), in the same order.
 /// </summary>
 internal static class PageDataJson
 {
-    public static void Segments(Utf8JsonWriter writer, PageDefinition page, PageResults results)
+    public static void Segments(Utf8JsonWriter writer, PageDefinition page, PageResults results, KeySeals? seals)
     {
         writer.WriteStartArray("segments");
         for (var index = 0; index < results.Segments.Length && index < page.FirstView; index++)
@@ -24,13 +26,13 @@ internal static class PageDataJson
                 continue;
             }
 
-            Segment(writer, loader, results.Segments[index], KeysAt(results, index));
+            Segment(writer, loader, results.Segments[index], KeysAt(results, index), seals);
         }
 
         writer.WriteEndArray();
     }
 
-    public static void Views(Utf8JsonWriter writer, PageDefinition page, PageResults results)
+    public static void Views(Utf8JsonWriter writer, PageDefinition page, PageResults results, KeySeals? seals)
     {
         if (page.Views.IsEmpty)
         {
@@ -42,7 +44,7 @@ internal static class PageDataJson
         {
             if (page.Views[view].View.Loader is not null)
             {
-                View(writer, page.Views[view], results.Segments[page.FirstView + view], KeysAt(results, page.FirstView + view));
+                View(writer, page.Views[view], results.Segments[page.FirstView + view], KeysAt(results, page.FirstView + view), seals);
             }
         }
 
@@ -51,7 +53,7 @@ internal static class PageDataJson
 
     private static ImmutableArray<string> KeysAt(PageResults results, int slot) => !results.Keys.IsDefault && slot < results.Keys.Length ? results.Keys[slot] : [];
 
-    public static void View(Utf8JsonWriter writer, ViewInstance instance, LoaderOutcome result, ImmutableArray<string> keys)
+    public static void View(Utf8JsonWriter writer, ViewInstance instance, LoaderOutcome result, ImmutableArray<string> keys, KeySeals? seals)
     {
         writer.WriteStartObject(instance.Key);
         if (result.Data is ViewState state)
@@ -61,13 +63,13 @@ internal static class PageDataJson
         else if (result.Data is ItemResults items)
         {
             Items(writer, instance.View.Loader!, items);
-            Keys(writer, keys);
+            Keys(writer, keys, seals);
         }
         else
         {
             writer.WritePropertyName("data");
             instance.View.Loader!.Write!(writer, result.Data);
-            Keys(writer, keys);
+            Keys(writer, keys, seals);
         }
 
         writer.WriteEndObject();
@@ -97,7 +99,7 @@ internal static class PageDataJson
         writer.WriteEndArray();
     }
 
-    private static void Keys(Utf8JsonWriter writer, ImmutableArray<string> keys)
+    private static void Keys(Utf8JsonWriter writer, ImmutableArray<string> keys, KeySeals? seals)
     {
         if (keys.IsDefaultOrEmpty)
         {
@@ -111,9 +113,21 @@ internal static class PageDataJson
         }
 
         writer.WriteEndArray();
+        if (seals is null)
+        {
+            return;
+        }
+
+        writer.WriteStartArray("seals");
+        foreach (var key in keys)
+        {
+            writer.WriteStringValue(seals.Of(key));
+        }
+
+        writer.WriteEndArray();
     }
 
-    private static void Segment(Utf8JsonWriter writer, LoaderDefinition loader, LoaderOutcome segment, ImmutableArray<string> keys)
+    private static void Segment(Utf8JsonWriter writer, LoaderDefinition loader, LoaderOutcome segment, ImmutableArray<string> keys, KeySeals? seals)
     {
         writer.WriteStartObject();
         writer.WritePropertyName("data");
@@ -134,7 +148,7 @@ internal static class PageDataJson
             writer.WriteEndObject();
         }
 
-        Keys(writer, keys);
+        Keys(writer, keys, seals);
         writer.WriteEndObject();
     }
 }

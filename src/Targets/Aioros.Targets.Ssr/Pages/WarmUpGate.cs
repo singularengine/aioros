@@ -7,7 +7,8 @@ namespace Aioros.Targets.Ssr.Pages;
 /// most one runs at a time, a newer one cancelling the one still running, as instant.page and Turbo drop the prefetch of
 /// a link the pointer left, and at most <see cref="PerWindow"/> start in each second, timed by the app's
 /// <see cref="TimeProvider"/>. The visitors are one immutable map, published with <see cref="ImmutableInterlocked"/>, of
-/// at most <see cref="MostVisitors"/> entries, those whose second has passed and that run nothing being dropped first.
+/// at most <see cref="MostVisitors"/> entries, those whose second has passed and that run nothing being dropped first, then
+/// the idle one that started first.
 /// </summary>
 public sealed class WarmUpGate
 {
@@ -30,7 +31,7 @@ public sealed class WarmUpGate
         var admitted = false;
         ImmutableInterlocked.Update(ref _visitors, visitors =>
         {
-            visitors = visitors.Count < MostVisitors ? visitors : visitors.RemoveRange(visitors.Where(pair => pair.Value.Running is null && now - pair.Value.Start >= Window).Select(pair => pair.Key));
+            visitors = Room(visitors, visitor, now);
             var known = visitors.GetValueOrDefault(visitor);
             var current = known is null || now - known.Start >= Window ? new Visitor(now, 0, null) : known;
             admitted = current.Started < PerWindow && (known is not null || visitors.Count < MostVisitors);
@@ -45,6 +46,23 @@ public sealed class WarmUpGate
 
         replaced?.Running?.Cancel();
         return new Lease(this, visitor, running);
+    }
+
+    /// <summary>
+    /// The visitors with room for one more: when full, those whose second has passed and that run nothing are dropped, and
+    /// when none has, the idle one that started first, so visitor cookies a client makes up by the thousand cannot keep
+    /// every other visitor out while none of them runs anything.
+    /// </summary>
+    private static ImmutableDictionary<string, Visitor> Room(ImmutableDictionary<string, Visitor> visitors, string visitor, DateTimeOffset now)
+    {
+        if (visitors.Count < MostVisitors || visitors.ContainsKey(visitor))
+        {
+            return visitors;
+        }
+
+        var passed = visitors.RemoveRange(visitors.Where(pair => pair.Value.Running is null && now - pair.Value.Start >= Window).Select(pair => pair.Key));
+        var idle = passed.Where(pair => pair.Value.Running is null).Select(pair => (pair.Key, pair.Value.Start)).ToList();
+        return passed.Count < MostVisitors || idle.Count == 0 ? passed : passed.Remove(idle.MinBy(pair => pair.Start).Key);
     }
 
     private void Leave(string visitor, CancellationTokenSource running) =>

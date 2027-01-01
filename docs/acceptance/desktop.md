@@ -303,7 +303,7 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 - **Given** the remote navigator (DESKTOP-27) on a live page whose `/_data` answer says A read `sales` and B read `other`
 - **When** the server invalidates `sales`
-- **Then** the navigator, subscribed to `/_live?keys=other,sales` (the mounted views' keys, sorted, then its page and views as DESKTOP-107 names them, then the clock its `/_data` answer was read at, DESKTOP-171) on a server that sends keys only, asks `/_data{route}` for A alone (`X-Aioros-View`), A's view model takes the server's data, B's is kept and `LiveRefreshed` is raised; navigating to a page that is not live ends the subscription on the server.
+- **Then** the navigator, subscribed to `/_live?keys=other,sales&seals={other},{sales}` (the mounted views' keys, sorted, each with the seal its `/_data` answer gave it, SSR-1013, then its page and views as DESKTOP-107 names them, then the clock its `/_data` answer was read at, DESKTOP-171) on a server that sends keys only, asks `/_data{route}` for A alone (`X-Aioros-View`), A's view model takes the server's data, B's is kept and `LiveRefreshed` is raised; navigating to a page that is not live ends the subscription on the server.
 
 *Precedent: React Router's `useRevalidator` on a socket message; Turbo 8 refreshes that refetch with the client's own session.*
 
@@ -317,7 +317,7 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 
 - **Given** the installed app showing the live page `/live` from a server that sends data events
 - **When** `sales`, which one of its views reads, is invalidated
-- **Then** the stream was opened as `/_live?keys=other,sales&page=%2Flive&view={key}:sales&view={other key}:other` with the page's contract, that view shows the pushed results, the others stay as they were, and no `/_data` request is made.
+- **Then** the stream was opened as `/_live?keys=other,sales&seals={other},{sales}&page=%2Flive&view={key}:sales&view={other key}:other` with the page's contract, that view shows the pushed results, the others stay as they were, and no `/_data` request is made.
 
 *Precedent: TanStack Query's `setQueryData` from a WebSocket message, before its invalidation refetches.*
 
@@ -570,6 +570,20 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a `RemoteLiveKeys` watch whose `/_live` request answers `503`, then fails with a network error, then opens (`200`, `open` event, a `keys` event), with the random source at `0.5`
 - **When** it is watched
 - **Then** it waits `0.5 s` on the injected `TimeProvider` before the second request and `1 s` before the third (no request is sent before the time is advanced), and once the stream opens again it reports one invalidation of everything (the whole page revalidated through `/_data`, as Turbo 8 refreshes and LiveView remounts on reconnect, instead of replaying events) before the stream's own keys.
+
+### DESKTOP-175: A stream refused for its seals reads the data again and opens with the new ones
+
+- **Given** a `RemoteLiveKeys` watch of a page whose view's `/_data` answer gave `sales` the seal `s0`, with the random source at `0`
+- **When** its `/_live` request answers `409` (the server opens none of its seals, as after it restarted with a new key), and then the app reads the view's data again, whose answer gives `sales` the seal `s1`
+- **Then** the watch reports one invalidation of everything, so the app reads its data again, and does not ask `/_live` again until an answer gave new seals; it then opens `/_live?keys=sales&seals=s1&…` and reports everything once more as a stream opened again (DESKTOP-78), then the stream's keys.
+
+*Precedent: Phoenix LiveView remounts with a new session when its socket's token is refused; the HTML EventSource has no recovery of its own, which is why the app reads its data again first.*
+
+### DESKTOP-176: A remote live page follows the server again after it restarts
+
+- **Given** the installed app showing the live page `/live` from server A, which restarts as server B (a new process: new data versions, new seal key) at the same address
+- **When** A stops, and B then invalidates `sales`
+- **Then** the stream asks B with A's seals and is answered `409`, the app reads `/live`'s data from B, opens the stream with B's seals (`200`), and on `sales` asks B for the view that read it: the page never stays without its live updates.
 
 ### DESKTOP-79: A successful reconnect starts the backoff again
 

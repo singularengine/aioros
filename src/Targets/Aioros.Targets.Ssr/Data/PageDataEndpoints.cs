@@ -113,7 +113,7 @@ public static class PageDataEndpoints
             writer.WriteStartArray("segments");
             writer.WriteEndArray();
             writer.WriteStartObject("views");
-            PageDataJson.View(writer, page.Views[view], result.Outcome, result.Keys);
+            PageDataJson.View(writer, page.Views[view], result.Outcome, result.Keys, Live.KeySeals.For(http, page));
             writer.WriteEndObject();
         });
     }
@@ -172,7 +172,7 @@ public static class PageDataEndpoints
             if (notFound is not null && results is { Outcome.Stops: false } loaded)
             {
                 writer.WriteString("contract", notFound.DataContract);
-                PageDataJson.Segments(writer, notFound, loaded);
+                PageDataJson.Segments(writer, notFound, loaded, null);
             }
         });
     }
@@ -211,8 +211,9 @@ public static class PageDataEndpoints
         return AnswerAsync(http, StatusCodes.Status200OK, writer =>
         {
             writer.WriteString("type", "data");
-            PageDataJson.Segments(writer, page, results);
-            PageDataJson.Views(writer, page, results);
+            var seals = Live.KeySeals.For(http, page);
+            PageDataJson.Segments(writer, page, results, seals);
+            PageDataJson.Views(writer, page, results, seals);
         });
     }
 

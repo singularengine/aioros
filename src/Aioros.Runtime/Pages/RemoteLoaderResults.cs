@@ -16,7 +16,8 @@ namespace Aioros.Runtime.Pages;
 /// loader's data. A view's answer the live stream pushed (<see cref="RemoteLiveKeys.DataEvent"/>) is taken once in place of
 /// its request, as TanStack Query reads what <c>setQueryData</c> put in its cache. While a live stream watches a page, the
 /// last answer of each of its views, read from <c>/_data</c> or from the stream, is held as the base of the stream's text
-/// deltas (<see cref="LiveDeltas"/>), and dropped when the watch ends or the stream opens again.
+/// deltas (<see cref="LiveDeltas"/>), and dropped when the watch ends or the stream opens again. The seal each answer gives
+/// a key its loader read is kept for the live stream, which watches only keys named with their seals.
 /// </summary>
 public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 {
@@ -33,11 +34,18 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 
     private ImmutableDictionary<string, string> _read = ImmutableDictionary.Create<string, string>(StringComparer.Ordinal);
 
+    private ImmutableDictionary<string, string> _seals = ImmutableDictionary.Create<string, string>(StringComparer.Ordinal);
+
+    private TaskCompletionSource _resealed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>The most key seals the app keeps; past it, those of earlier answers are dropped, and read again with the data.</summary>
+    public const int MostSeals = 4096;
+
     /// <summary>Asks <c>/_data</c> for one view instance's results alone, by its key.</summary>
     public const string ViewHeader = "X-Aioros-View";
 
     /// <summary>
-    /// The data clock a live page's <c>/_data</c> answer was read at, <c>{epoch}.{clock}</c> (<c>DataVersions.Stamp</c>),
+    /// The data clock a live page's <c>/_data</c> answer was read at, <c>{epoch}.{clock}.{seal}</c> (<c>DataVersions.Stamp</c>),
     /// which tells the live stream's deltas older than that answer from those it has not seen.
     /// </summary>
     public const string StampHeader = "X-Aioros-Live-At";
@@ -177,6 +185,12 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
     /// </summary>
     internal string? TakeRead(string address) => ImmutableInterlocked.TryRemove(ref _read, address, out var read) ? read : null;
 
+    /// <summary>The seal the last answer that read <paramref name="key"/> gave it, which the live stream names with the key; none when no answer gave one.</summary>
+    internal string? SealOf(string key) => _seals.GetValueOrDefault(key);
+
+    /// <summary>Completes when the next answer gives key seals: the live stream the server refused for its seals then opens again with the new ones.</summary>
+    internal Task Resealed => Volatile.Read(ref _resealed).Task;
+
     private void Note(string address, HttpResponseMessage response)
     {
         if (response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { Length: > 0 } stamp)
@@ -187,8 +201,9 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 
     /// <summary>The data clock a <c>/_data</c> answer names (<see cref="StampHeader"/>); none when it names none or cannot be read.</summary>
     private static LiveStamp? Stamp(HttpResponseMessage response) =>
-        response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { } stamp && stamp.LastIndexOf('.') is var dot and > 0
-        && long.TryParse(stamp.AsSpan(dot + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var clock)
+        response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { } stamp && stamp.IndexOf('.', StringComparison.Ordinal) is var dot and > 0
+        && stamp.AsSpan(dot + 1) is var rest && (rest.IndexOf('.') is var end and >= 0 ? rest[..end] : rest) is var digits
+        && long.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var clock)
             ? new LiveStamp(stamp[..dot], clock)
             : null;
 
@@ -289,7 +304,7 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
     }
 
     /// <summary>The keys each slot's loader read on the server, by slot; empty when none read any.</summary>
-    private static ImmutableArray<ImmutableArray<string>> ReadKeys(PageDefinition page, JsonElement segments, JsonElement views)
+    private ImmutableArray<ImmutableArray<string>> ReadKeys(PageDefinition page, JsonElement segments, JsonElement views)
     {
         var keys = new ImmutableArray<string>[page.ModelCount];
         var any = false;
@@ -372,10 +387,22 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
             Metadata = segment.TryGetProperty("metadata", out var metadata) ? Metadata(metadata) : null,
         };
 
-    private static ImmutableArray<string> Keys(JsonElement answer) =>
-        answer.TryGetProperty("keys", out var keys) && keys.ValueKind == JsonValueKind.Array
-            ? [.. keys.EnumerateArray().Select(static key => key.GetString() ?? string.Empty)]
+    /// <summary>The keys an answer's loader read, keeping the seals the answer gives them in the same order.</summary>
+    private ImmutableArray<string> Keys(JsonElement answer)
+    {
+        ImmutableArray<string> keys = answer.TryGetProperty("keys", out var read) && read.ValueKind == JsonValueKind.Array
+            ? [.. read.EnumerateArray().Select(static key => key.GetString() ?? string.Empty)]
             : [];
+        if (keys.IsEmpty || !answer.TryGetProperty("seals", out var seals) || seals.ValueKind != JsonValueKind.Array || seals.GetArrayLength() != keys.Length)
+        {
+            return keys;
+        }
+
+        var given = keys.Zip(seals.EnumerateArray(), static (key, seal) => KeyValuePair.Create(key, seal.ValueKind == JsonValueKind.String ? seal.GetString() ?? string.Empty : string.Empty)).ToList();
+        ImmutableInterlocked.Update(ref _seals, static (kept, given) => (kept.Count + given.Count > MostSeals ? kept.Clear() : kept).SetItems(given), given);
+        Interlocked.Exchange(ref _resealed, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+        return keys;
+    }
 
     private static PageMetadata Metadata(JsonElement metadata) => new(
         Text(metadata, "description"),

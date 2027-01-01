@@ -511,4 +511,57 @@ public sealed class ViewCommandGeneratorTests
         Assert.Empty(result.WarningsAsErrors());
         Assert.Equal(["TurnCommand"], Assert.Single(result.Pages(out _), page => page.Route == "/desk").ViewCommands);
     }
+
+    private const string Journal = """
+        using CommunityToolkit.Mvvm.ComponentModel;
+        using CommunityToolkit.Mvvm.Input;
+
+        namespace App.Models
+        {
+            public sealed partial class JournalModel : ObservableObject
+            {
+                [ObservableProperty]
+                public partial bool Shown { get; set; }
+
+                public partial string? Saved { get; set; }
+
+                [RelayCommand]
+                private void Record() => Log("pressed");
+
+                [RelayCommand]
+                private void Store() => Saved = "pressed";
+
+                [RelayCommand]
+                private void Note()
+                {
+                    Noted();
+                    Shown = true;
+                }
+
+                private static partial void Log(string text);
+
+                partial void Noted();
+            }
+        }
+        """;
+
+    [Fact]
+    [Trait("AC", "GENERATOR-741")]
+    public void ACommandThatReachesCodeAnotherGeneratorWritesIsNotListed()
+    {
+        var commands = new[] { "Record", "Store", "Note" };
+        var result = new GeneratorHarness()
+            .Library("Avalonia.Base", ToolkitStubs.Avalonia, Libraries.Framework)
+            .Library("CommunityToolkit.Mvvm", ToolkitStubs.Toolkit, Libraries.Framework)
+            .Source(Journal)
+            .Generated(Implementations("JournalModel", "bool Shown"))
+            .Generated("namespace App.Models { partial class JournalModel { private static partial void Log(string text) => System.Console.WriteLine(text); "
+                + "public partial string? Saved { get => field; set { field = value; System.IO.File.WriteAllText(\"saved.txt\", value); } } "
+                + string.Concat(commands.Select(command => $"public CommunityToolkit.Mvvm.Input.RelayCommand {command}Command => new(() => {{ }}); ")) + "} }")
+            .Xaml("Pages/journal/Page.axaml", "<StackPanel>" + string.Concat(commands.Select(command => $"<Button Command=\"{{Binding {command}Command}}\" />")) + "</StackPanel>", "JournalModel")
+            .Run();
+
+        Assert.Empty(result.WarningsAsErrors());
+        Assert.Equal(["NoteCommand"], Assert.Single(result.Pages(out _), page => page.Route == "/journal").ViewCommands);
+    }
 }

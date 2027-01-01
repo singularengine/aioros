@@ -1185,13 +1185,33 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ### SSR-117: The installed apps stream carries only its invalidated keys
 
-- **Given** the installed app's stream `GET /_live?keys=sales,issue%3A7`
+- **Given** the installed app's stream `GET /_live?keys=sales,issue%3A7`, each key named with its seal (SSR-1014)
 - **When** it opens
 - **Then** it answers `text/event-stream` (.NET 10 `TypedResults.ServerSentEvents`) with an `open` event
 - **When** `other`
 - **Then** `sales`, then `issue:7`, then everything are invalidated, then it sends `keys` events carrying `sales`, then `issue%3A7`, then `issue%3A7,sales` (each key escaped as a URI component, sorted, comma separated, as `X-Aioros-Revalidate`), never a key it was not asked for and never data; a request without keys or with more than 256 answers 400.
 
 *Precedent: React Router's `useRevalidator` on a socket message, htmx `hx-trigger="sse:…"`, Turbo 8's refresh signal.*
+
+### SSR-1013: A live page's data answer seals each key for its user
+
+*The installed app's stream watched any key a client named, so a client learned when any key it could guess was invalidated: that another tenant's `issue:1234` changed (delta audit of 2027-01-01, L3). The server seals each key its loaders read for the request's user, as Phoenix Channels authorize a topic in `join/3` and SignalR groups are joined only by the server.*
+
+- **Given** a live page whose page loader reads `sales` and whose view reads `other` and `issue:7`, and a page that is not live whose loader reads `sales`
+- **When** a visitor who is not signed in reads the live page's data (`GET /_data{route}`), and then its view's data alone (`X-Aioros-View`), Ada does the same, and the visitor reads the other page's data
+- **Then** each `keys` array of the live page's answers comes with a `seals` array in the same order, each the key's seal for that user (`DataVersions.Seal`, 64 bits of HMAC-SHA-256 under a key each process draws at random, as 16 lowercase hex digits). The view's answer alone carries the same seals as the whole answer's view, Ada's seal of `sales` differs from the visitor's, and the other page's answer names its keys with no seals.
+
+### SSR-1014: The installed app's stream watches only the keys named with their seals
+
+- **Given** the page of SSR-1013, a server whose live window is 100 ms, and the installed app's stream `GET /_live?keys=sales,other,issue%3A7&seals={sales},,{made up}` opened by a visitor who is not signed in, where `{sales}` is the seal the visitor's data answer gave `sales`, naming the page, its view with the keys it reads (`view={key}:other,issue%3A7`) and an unreadable stamp (`_at=x`)
+- **When** it opens, and then `other`, `issue:7` and `sales` are invalidated in one window
+- **Then** it catches up with `sales` alone, and the window sends `sales` alone, without the view's answer: a key named without its seal, or with a seal the server did not give it, is never watched, and a view is read again only for keys the stream watches.
+
+### SSR-1015: A stream that names no key with its seal is refused
+
+- **Given** the installed app's stream for `sales` opened by a visitor who is not signed in
+- **When** it names no seal, the seal another process's data versions give `sales`, the seal Ada's answer gave it, or a made-up one
+- **Then** each answers `409 Conflict`, and the server's data versions gain no watcher; the installed app then reads its data again (DESKTOP-175).
 
 ### SSR-192: An invalidation during the settle of a refresh is still pushed
 
@@ -1311,9 +1331,17 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** the live page of SSR-468 and a page that is not live, served by `/_data` (`MapPageData`), after `sales` was invalidated twice
 - **When** the installed app asks `/_data/live`, `/_data/live` for the view alone (`X-Aioros-View`) and the other page's data
-- **Then** both answers of the live page carry `X-Aioros-Live-At: {epoch}.2`, the stamp (`DataVersions.Stamp`) noted before their loaders ran, as a delta carries its clock (SSR-997), and the other page's answer carries none.
+- **Then** both answers of the live page carry `X-Aioros-Live-At: {epoch}.2.{seal}`, the stamp (`DataVersions.Stamp`) noted before their loaders ran, as a delta carries its clock (SSR-997), and the other page's answer carries none.
 
 *Precedent: SSR-990's stamp, which a live page's HTML carries for its stream; HTTP's `Last-Modified` names when the representation was read; Kafka's and Mercure's event ids let a reader skip what it has already seen.*
+
+### SSR-1011: The bases every stream keeps are bounded together
+
+*Each stream keeps the last answer of each view it names, up to 256 KiB, so that it can send only what was appended; a client that opens many streams, or many on one HTTP/2 connection, would otherwise grow the server's memory by that much per view and stream (delta audit of 2027-01-01, M1). ASP.NET Core's output cache bounds what it keeps by `SizeLimit`; SignalR bounds each connection's buffers.*
+
+- **Given** the stream of SSR-997 on a server whose live held bytes (`SsrOptions.LiveHeldBytes`, `Aioros:LiveHeldBytes`, 32 MiB by default) fit one answer of the view and not two, and a first stream that keeps the view's answer
+- **When** a second stream opens and the view's text grows by one character, then the first stream ends and the text grows twice more
+- **Then** the first stream sends a `delta`, replacing its base without counting it twice, and the second sends the whole answer in a `data` event, since the budget left it no base; once the first stream ended, its bytes are given back, so the second keeps the next answer and sends the last growth as a `delta`.
 
 ## Upload
 
@@ -1850,6 +1878,14 @@ A press of a button whose command only changes the view (GENERATOR-736) is warme
 - **Given** the server's warm-up gate, timed by a fake `TimeProvider`
 - **When** a visitor starts 9 warm-ups in the same second, another visitor starts one, 4,096 visitors are warming up at once, and the second passes
 - **Then** the first 8 are let run and the ninth is refused (answered `429`, and the click posts as before), the other visitor's runs, no new visitor is let in while 4,096 are kept, the visitor is let in again once the second has passed, and the visitors whose second passed and that run nothing are dropped to make room.
+
+### SSR-1010: Made-up visitors that run nothing keep no visitor out
+
+*The visitor cookie is a random value the browser sends back, not a seal, so a client can make up a new one for every request; a flood of them must not fill the gate and refuse every other visitor's warm-ups while none of them runs anything (delta audit of 2027-01-01, L1).*
+
+- **Given** the server's warm-up gate, timed by a fake `TimeProvider`, where a visitor started 8 warm-ups and 4,095 other visitors each started one that ended, all in the same second
+- **When** the first visitor starts a ninth, a visitor the gate does not keep starts one, and one of the 4,095 starts a second, all in that second
+- **Then** the ninth is refused as before, and the new visitor's and the second one run: while the gate is full and no kept visitor's second has passed, the idle visitor that started first is dropped to make room, and a kept visitor's own count is never reset that way.
 
 ## Delayed change script
 
@@ -3253,6 +3289,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 - **Then** the stream sent `s` answers its `open` event and then, before any other invalidation, a `keys` event carrying `sales` alone; the stream of another epoch or an unreadable stamp sends `other,sales`, every key it watches; the stream with the later stamp and the stream with none send nothing until a watched key is invalidated again.
 
 *Precedent: SSR-602 and SSR-990 for a browser's stream: Phoenix LiveView renders again when its socket connects after the static render, and falls back to the full state for a session it does not know.*
+
+### SSR-1012: A stamp the server did not write catches up with every key
+
+*The stream's keys are any the client names, so a catch-up from a clock the client chooses would tell it whether, and by halving the clock when, a key it cannot read (another tenant's `issue:{id}`) was invalidated since the process started (delta audit of 2027-01-01, L2). A stamp carries a seal of its epoch and clock, 64 bits of HMAC-SHA-256 under a key each process draws at random, as ASP.NET Core's antiforgery and Data Protection refuse a token they did not issue.*
+
+- **Given** the stream and the stamp `s` of SSR-1005, with `sales` invalidated after `s` was read
+- **When** it opens with `s`, with `s` without its seal, with `s`'s seal changed, and with an earlier clock of the same epoch carrying `s`'s seal
+- **Then** the stream sent `s` sends `sales` alone, as in SSR-1005, and each of the others sends `other,sales`, every key it watches, as for a stamp it cannot read, so a stamp the client made up tells it nothing about any key.
 
 ### SSR-992: A page reopens a live stream the server refused, after a growing random wait
 

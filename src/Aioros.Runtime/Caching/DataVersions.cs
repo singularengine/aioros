@@ -42,11 +42,16 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
     /// </summary>
     public string Epoch { get; } = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
 
+    private readonly byte[] _seal = RandomNumberGenerator.GetBytes(32);
+
     /// <summary>
     /// The stamp of a read that starts now, for whatever carries it outside the process (a page that sends it back when
-    /// its stream opens): the <see cref="Epoch"/> and the <see cref="Clock"/>, separated by a dot.
+    /// its stream opens): the <see cref="Epoch"/>, the <see cref="Clock"/> and their seal, 64 bits of HMAC-SHA-256 under a
+    /// key the process draws at random, separated by dots, so a stamp this process did not write is never read as one.
     /// </summary>
-    public string Stamp => Epoch + "." + Clock.ToString(CultureInfo.InvariantCulture);
+    public string Stamp => Sealed(Epoch + "." + Clock.ToString(CultureInfo.InvariantCulture));
+
+    private string Sealed(string stamp) => stamp + "." + Convert.ToHexStringLower(HMACSHA256.HashData(_seal, System.Text.Encoding.ASCII.GetBytes(stamp)).AsSpan(0, 8));
 
     /// <summary>Marks every read of <paramref name="key"/> stamped before now stale.</summary>
     public void Invalidate(string key)
@@ -175,11 +180,31 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
 
     /// <summary>
     /// Whether a read stamped <paramref name="stamp"/> (a <see cref="Stamp"/>) that read <paramref name="keys"/> is still
-    /// current: never when the stamp names another epoch, since its clock counted elsewhere, nor when it cannot be read.
+    /// current: never when the stamp names another epoch, since its clock counted elsewhere, nor when it cannot be read or
+    /// its seal is not this process's.
     /// </summary>
     public bool Current(string? stamp, ImmutableArray<string> keys) =>
-        stamp is not null && stamp.IndexOf('.', StringComparison.Ordinal) is var dot and > 0 && stamp.AsSpan(0, dot).SequenceEqual(Epoch)
-        && long.TryParse(stamp.AsSpan(dot + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var clock) && Current(clock, keys);
+        stamp is not null && stamp.LastIndexOf('.') is var last and > 0 && stamp.IndexOf('.', StringComparison.Ordinal) is var dot and > 0 && dot < last
+        && stamp.AsSpan(0, dot).SequenceEqual(Epoch)
+        && long.TryParse(stamp.AsSpan(dot + 1, last - dot - 1), NumberStyles.None, CultureInfo.InvariantCulture, out var clock)
+        && CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(Sealed(stamp[..last])), System.Text.Encoding.ASCII.GetBytes(stamp))
+        && Current(clock, keys);
+
+    /// <summary>
+    /// The seal of <paramref name="key"/> for <paramref name="user"/>: 64 bits of HMAC-SHA-256 under this process's key, as
+    /// lowercase hex, which a data answer gives with each key its loaders read so the installed app's live stream may watch
+    /// it (<see cref="Opens"/>), as Phoenix Channels authorize a topic on join and SignalR groups are joined by the server.
+    /// </summary>
+    public string Seal(string user, string key)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(key);
+        return Convert.ToHexStringLower(HMACSHA256.HashData(_seal, System.Text.Encoding.UTF8.GetBytes("key\n" + user + "\n" + key)).AsSpan(0, 8));
+    }
+
+    /// <summary>Whether <paramref name="seal"/> is this process's <see cref="Seal"/> of <paramref name="key"/> for <paramref name="user"/>, compared in fixed time.</summary>
+    public bool Opens(string user, string key, string? seal) =>
+        seal is { Length: 16 } && CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(Seal(user, key)), System.Text.Encoding.ASCII.GetBytes(seal));
 
     private void Refused(string page, string? key)
     {

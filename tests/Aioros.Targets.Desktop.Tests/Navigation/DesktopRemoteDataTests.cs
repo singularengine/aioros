@@ -160,7 +160,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
         Assert.Equal(["page 1 on server", "a 2 on server", "b 1 on server", "c 1 on server"], labels);
         Assert.True(kept);
-        Assert.Equal(["/_data/live c1", LiveAddress(read), "/_data/live c1 " + Keyed + ":0.2"], sent);
+        Assert.Equal(["/_data/live c1", LiveAddress(versions, read), "/_data/live c1 " + Keyed + ":0.2"], sent);
         Assert.Equal(0, versions.Watchers);
     }
 
@@ -194,7 +194,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
         Assert.Equal(["page 1 on server", "a 2 on server", "b 1 on server", "c 1 on server"], labels);
         Assert.True(kept);
-        Assert.Equal(["/_data/live c1", LiveAddress(read)], sent);
+        Assert.Equal(["/_data/live c1", LiveAddress(versions, read)], sent);
     }
 
     [Fact(Timeout = 60_000)]
@@ -247,8 +247,81 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         public void Append(string part) => Volatile.Write(ref _text, _text + part);
     }
 
-    private static string LiveAddress(string read) =>
-        "/_live?keys=other,sales&page=%2Flive&view=" + Uri.EscapeDataString(Keyed + ":0.2") + ":sales&view=" + Uri.EscapeDataString(Keyed + ":0.3") + ":other&_at=" + Uri.EscapeDataString(read) + " c1";
+    private static string LiveAddress(Aioros.Runtime.Caching.DataVersions versions, string? read) =>
+        "/_live?keys=other,sales&seals=" + versions.Seal("visitor", "other") + "," + versions.Seal("visitor", "sales") + "&page=%2Flive&view=" + Uri.EscapeDataString(Keyed + ":0.2") + ":sales&view="
+        + Uri.EscapeDataString(Keyed + ":0.3") + ":other" + (read is null ? string.Empty : "&_at=" + Uri.EscapeDataString(read)) + " c1";
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-176")]
+    public async Task ARemoteLivePageFollowsTheServerAgainAfterItRestartsAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        await using var a = await ServerAsync();
+        await using var b = await ServerAsync();
+        var (before, after) = (a.Services.GetRequiredService<Aioros.Runtime.Caching.DataVersions>(), b.Services.GetRequiredService<Aioros.Runtime.Caching.DataVersions>());
+        var read = before.Stamp;
+        var restart = new Restart(a.GetTestServer().CreateHandler());
+        var http = new HttpClient(restart) { BaseAddress = a.GetTestServer().BaseAddress };
+        await using var services = Navigation(new ServiceCollection()
+            .AddSingleton<ILoaderResults>(new RemoteLoaderResults(http))
+            .AddSingleton(http)
+            .AddSingleton(new LiveReconnection(TimeProvider.System, static () => 0)));
+        await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: Pages(new Counts()));
+            await navigator.NavigateAsync("/live");
+            await restart.UntilAsync("A 200 /_live", bound);
+            restart.Switch(b.GetTestServer().CreateHandler());
+            await a.StopAsync(bound);
+            await restart.UntilAsync("B 200 /_live", bound);
+            after.Invalidate("sales");
+            await restart.UntilAsync("B 200 /_data/live c1 " + Keyed + ":0.2", bound);
+            await navigator.NavigateAsync("/about");
+            window.Close();
+            return true;
+        });
+
+        var streams = restart.Seen.Where(static line => line.Contains(" /_live?", StringComparison.Ordinal)).ToList();
+        var reread = restart.Seen.IndexOf("B 200 /_data/live c1");
+        Assert.Equal(["A 200 " + LiveAddress(before, read), "B 409 " + LiveAddress(before, null), "B 200 " + LiveAddress(after, null)], streams);
+        Assert.InRange(reread, restart.Seen.IndexOf(streams[1]) + 1, restart.Seen.IndexOf(streams[2]) - 1);
+    }
+
+    private sealed record Target(string Name, HttpMessageInvoker Server);
+
+    private sealed class Restart(HttpMessageHandler first) : HttpMessageHandler
+    {
+        private readonly System.Threading.Channels.Channel<string> _lines = System.Threading.Channels.Channel.CreateUnbounded<string>();
+
+        private Target _current = new("A", new HttpMessageInvoker(first));
+
+        public List<string> Seen { get; } = [];
+
+        public void Switch(HttpMessageHandler next) => Volatile.Write(ref _current, new Target("B", new HttpMessageInvoker(next)));
+
+        public async Task UntilAsync(string prefix, CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                var line = await _lines.Reader.ReadAsync(cancellationToken);
+                Seen.Add(line);
+                if (line.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return;
+                }
+            }
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var target = Volatile.Read(ref _current);
+            var response = await target.Server.SendAsync(request, cancellationToken);
+            _lines.Writer.TryWrite(target.Name + " " + (int)response.StatusCode + " " + request.RequestUri!.PathAndQuery
+                + (request.Headers.TryGetValues("X-Aioros-Contract", out var contract) ? " " + string.Join(",", contract) : string.Empty)
+                + (request.Headers.TryGetValues(RemoteLoaderResults.ViewHeader, out var view) ? " " + view.Single() : string.Empty));
+            return response;
+        }
+    }
 
     [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-85")]

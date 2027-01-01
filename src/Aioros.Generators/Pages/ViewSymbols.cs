@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -31,10 +32,26 @@ internal static class ViewSymbols
 
     public static bool Plain(IMethodSymbol method) => method.ReturnsVoid && !method.IsAsync && method.Parameters.All(parameter => parameter.RefKind == RefKind.None);
 
-    /// <summary>An accessor without a body of its own: an auto property's, or a partial property's another generator implements.</summary>
+    /// <summary>
+    /// An accessor without a body of its own: an auto property's, or a partial property's CommunityToolkit implements
+    /// (<c>[ObservableProperty]</c>); a partial property another generator implements runs code the proof cannot read.
+    /// </summary>
     public static bool Accessor(IMethodSymbol method) =>
         method.MethodKind is MethodKind.PropertyGet or MethodKind.PropertySet
-        && !method.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is AccessorDeclarationSyntax { Body: not null } or AccessorDeclarationSyntax { ExpressionBody: not null } or ArrowExpressionClauseSyntax);
+        && !method.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is AccessorDeclarationSyntax { Body: not null } or AccessorDeclarationSyntax { ExpressionBody: not null } or ArrowExpressionClauseSyntax)
+        && (method.AssociatedSymbol is not IPropertySymbol { IsPartialDefinition: true, PartialImplementationPart: null } partial
+            || partial.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == ObservableProperty));
+
+    /// <summary>
+    /// Whether a partial method the app declares without an implementation may have none, so the compiler drops its calls:
+    /// one with no access modifier, returning nothing and without <c>out</c> parameters (C# 3's partial methods). Any other
+    /// must be implemented, so one the proof sees no implementation of is another generator's, whose code it cannot read.
+    /// </summary>
+    public static bool Unimplemented(IMethodSymbol method) =>
+        method.IsPartialDefinition && method.PartialImplementationPart is null && method.ReturnsVoid && !method.IsVirtual && !method.IsOverride && !method.IsExtern
+        && method.Parameters.All(parameter => parameter.RefKind != RefKind.Out)
+        && method.DeclaringSyntaxReferences.All(reference => reference.GetSyntax() is MethodDeclarationSyntax declaration
+            && !declaration.Modifiers.Any(modifier => modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.PrivateKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword));
 
     /// <summary>The <c>[RelayCommand]</c> method CommunityToolkit turns into this command property: <c>Save</c> or <c>SaveAsync</c> for <c>SaveCommand</c>.</summary>
     public static IMethodSymbol? Generated(ITypeSymbol type, string name) =>

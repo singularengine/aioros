@@ -832,8 +832,8 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each image's box and the colors of its bitmap are where the desktop draws them, within 2 px.
 
-### MEDIA-294: A bound image source keeps one plan for every bitmap's size
+### MEDIA-294: A bound image source or frame keeps one plan for every size
 
-- **Given** a uniform image 100 px wide whose source is bound to a model's bitmap, and a covering image that may only shrink whose source is bound
-- **When** the pages are compiled and rendered for a 40 by 20 px bitmap and for a 2 by 2 px one
-- **Then** the first page's plan is kept and writes the source's size in the slot's style (`--iw:40;--ih:20` and `--iw:2;--ih:2`) under the same classes; the second page's plan is not kept and says that `an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box`, and the engine writes it for each bitmap.
+- **Given** a uniform image 100 px wide whose source is bound to a model's bitmap, and a covering image that may only shrink whose source is bound, and a covering image in a border whose width and height are bound to the model
+- **When** the pages are compiled and rendered for a 40 by 20 px bitmap and for a 2 by 2 px one, and the framed one for both borders
+- **Then** the first page's plan is kept and writes the source's size in the slot's style (`--iw:40;--ih:20` and `--iw:2;--ih:2`) under the same classes; the framed image's plan is kept for an 80 px and a 120 px border under the same classes; the covering page's plan is not kept and says that `an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box`, and the engine writes it for each bitmap.

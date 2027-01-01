@@ -44,6 +44,8 @@ public sealed class AssetPicture
 {
     public string Texture { get; set; } = "halves";
 
+    public double Side { get; set; } = 80;
+
     public Bitmap Picture => new(AssetLoader.Open(new Uri($"avares://Aioros.Avalonia.Tests/Assets/{Texture}.png")));
 }
 

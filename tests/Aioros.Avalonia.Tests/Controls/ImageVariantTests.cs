@@ -188,16 +188,18 @@ public sealed class ImageVariantTests(EngineFixture fixture)
 
     [Fact]
     [Trait("AC", "MEDIA-294")]
-    public async Task ABoundImageSourceKeepsOnePlanForEveryBitmapsSizeAsync()
+    public async Task ABoundImageSourceOrFrameKeepsOnePlanForEverySizeAsync()
     {
         var page = await fixture.PlansLikeAvaloniaAsync("""<Image Source="{Binding Picture}" Width="100" HorizontalAlignment="Left" />""", new AssetPicture(), new AssetPicture { Texture = "dot" });
         var halves = EngineFixture.Body(page, new AssetPicture());
         var dot = EngineFixture.Body(page, new AssetPicture { Texture = "dot" });
+        var framed = await fixture.PlansLikeAvaloniaAsync("""<StackPanel Orientation="Horizontal"><Border Width="{Binding Side}" Height="{Binding Side}"><Image Source="avares://Aioros.Avalonia.Tests/Assets/halves.png" Stretch="UniformToFill" /></Border></StackPanel>""", new AssetPicture(), new AssetPicture { Side = 120 });
         var covering = await fixture.CompileAsync("""<Image Source="{Binding Picture}" Stretch="UniformToFill" StretchDirection="DownOnly" Width="100" Height="50" />""", new AssetPicture());
 
         Assert.Contains("--iw:40;--ih:20", halves, StringComparison.Ordinal);
         Assert.Contains("--iw:2;--ih:2", dot, StringComparison.Ordinal);
         Assert.Equal(Classes(halves), Classes(dot));
+        Assert.Equal(Classes(EngineFixture.Body(framed, new AssetPicture())), Classes(EngineFixture.Body(framed, new AssetPicture { Side = 120 })));
         Assert.False(covering.Reusable);
         Assert.Contains("an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box", covering.Failure, StringComparison.Ordinal);
         Assert.Contains("@container (width > 40px) or (height > 20px)", covering.Css, StringComparison.Ordinal);

@@ -1,3 +1,4 @@
+using Aioros.Avalonia.Plans;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -38,7 +39,7 @@ internal static class MeasureRoom
     /// <summary>
     /// The length of the first ancestor that bounds the axis with a length or a maximum of its own, or of a grid's fixed
     /// tracks, where Avalonia measures the control with room: the most room it can be given, which a parent the browser
-    /// sizes by its content is clamped to as Avalonia's is; NaN where the room comes from the window or none is given.
+    /// sizes by its content is clamped to as Avalonia's is; NaN where the room comes from the window, from the model or none is given.
     /// </summary>
     public static double Bound(Control control, bool horizontal)
     {
@@ -60,7 +61,8 @@ internal static class MeasureRoom
     }
 
     private static double Length(Layoutable sized, bool horizontal) =>
-        (horizontal ? sized.Width : sized.Height) is var length && double.IsNaN(length) ? (horizontal ? sized.MaxWidth : sized.MaxHeight) : length;
+        LocalBindings.IsBound(sized, horizontal ? Layoutable.WidthProperty : Layoutable.HeightProperty) || LocalBindings.IsBound(sized, horizontal ? Layoutable.MaxWidthProperty : Layoutable.MaxHeightProperty) ? double.NaN
+        : (horizontal ? sized.Width : sized.Height) is var length && double.IsNaN(length) ? (horizontal ? sized.MaxWidth : sized.MaxHeight) : length;
 
     private static double Fixed(Visual parent, Visual child, bool horizontal) =>
         parent is Grid grid && child is Control cell

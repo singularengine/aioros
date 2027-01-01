@@ -35,7 +35,7 @@ public sealed class LinkKeyScriptTests
         var requests = new List<string>();
         page.Request += (_, request) =>
         {
-            if (request.ResourceType is "fetch" or "document")
+            if (request.ResourceType is "fetch" or "document" && !new Uri(request.Url).AbsolutePath.StartsWith("/_aioros/", StringComparison.Ordinal))
             {
                 requests.Add(new Uri(request.Url).AbsolutePath);
             }

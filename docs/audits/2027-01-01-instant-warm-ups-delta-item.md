@@ -1,6 +1,6 @@
 # Next delta security audit: warm-ups run the app's code on a hover
 
-Date: 2027-01-01. Status: open, an item of the next delta audit before a release (the full audit of 2026-10-28 is the baseline).
+Date: 2027-01-01. Status: closed by the [delta audit before 0.1.0-preview.19](2027-01-01-security-delta-preview19.md) (L1, I1, I2).
 
 ## What changed
 

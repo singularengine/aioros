@@ -26,9 +26,9 @@ namespace Aioros.Targets.Ssr.Live;
 /// from it only by appended text, the stream sends the appended parts (<see cref="RemoteLiveKeys.DeltaEvent"/>, with the
 /// server's epoch, the data clock noted before the view's loader ran, and the tags of both answers) instead, which fits the limit where the whole answer may not, as Phoenix
 /// LiveView sends only what changed since the render it sent that connection. A new stream keeps nothing, so its first
-/// answer of each view is whole. The stream that owns it is its only reader and writer.
+/// answer of each view is whole, and the bases every stream keeps are bounded together (<see cref="HeldAnswers"/>). The stream that owns it is its only reader and writer.
 /// </summary>
-internal sealed class LiveData
+internal sealed class LiveData : IDisposable
 {
     private static readonly JsonWriterOptions Options = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -42,12 +42,14 @@ internal sealed class LiveData
 
     private readonly DataVersions _versions;
 
-    private readonly Dictionary<int, (JsonElement Answer, string Tag)> _read = [];
+    private readonly HeldAnswers _held;
+
+    private readonly Dictionary<int, (JsonElement Answer, string Tag, int Bytes)> _read = [];
 
     private ImmutableArray<(int View, ImmutableArray<string> Keys)> _views;
 
-    private LiveData(HttpContext http, PageDefinition page, PageRequest request, ImmutableArray<(int View, ImmutableArray<string> Keys)> views, int limit, DataVersions versions) =>
-        (_http, _page, _request, _views, _limit, _versions) = (http, page, request, views, limit, versions);
+    private LiveData(HttpContext http, PageDefinition page, PageRequest request, ImmutableArray<(int View, ImmutableArray<string> Keys)> views, int limit, (DataVersions Versions, HeldAnswers Held) shared) =>
+        (_http, _page, _request, _views, _limit, _versions, _held) = (http, page, request, views, limit, shared.Versions, shared.Held);
 
     /// <summary>The raw values of <paramref name="name"/> in a query, still escaped.</summary>
     public static IEnumerable<string> Parameters(string? query, string name) =>
@@ -56,7 +58,7 @@ internal sealed class LiveData
             .Select(part => part[(name.Length + 1)..]);
 
     /// <summary>The views a stream names; none when the limit is zero, or the page, its contract or every view is unknown.</summary>
-    public static LiveData? For(HttpContext http, LivePages pages, string? query, int limit, DataVersions versions)
+    public static LiveData? For(HttpContext http, LivePages pages, string? query, int limit, (DataVersions Versions, HeldAnswers Held) shared)
     {
         if (limit == 0 || Parameters(query, "page").FirstOrDefault() is not { Length: > 0 } named)
         {
@@ -76,7 +78,7 @@ internal sealed class LiveData
         var views = Parameters(query, "view").Select(view => Named(page, view)).Where(static view => view.View >= 0)
             .GroupBy(static view => view.View, static (view, named) => (view, named.SelectMany(static each => each.Keys).Distinct(StringComparer.Ordinal).ToImmutableArray()))
             .ToImmutableArray();
-        return views.IsEmpty ? null : new LiveData(http, page, Request(http, path, values.All, split < 0 ? string.Empty : target[split..]), views, limit, versions);
+        return views.IsEmpty ? null : new LiveData(http, page, Request(http, path, values.All, split < 0 ? string.Empty : target[split..]), views, limit, shared);
     }
 
     /// <summary>The data or delta events of the views <paramref name="invalidation"/> reaches, each read again.</summary>
@@ -122,9 +124,9 @@ internal sealed class LiveData
 
         var (answer, tag) = Read(buffer, _page.Views[view].Key);
         var before = _read.Remove(view, out var read) ? read : default;
-        if (buffer.WrittenCount <= LiveDeltas.MaxHeldBytes)
+        if (_held.Swap(before.Bytes, buffer.WrittenCount <= LiveDeltas.MaxHeldBytes ? buffer.WrittenCount : 0))
         {
-            _read[view] = (answer, tag);
+            _read[view] = (answer, tag, buffer.WrittenCount);
         }
 
         if (before.Tag is not null && LiveDeltas.Diff(before.Answer, answer) is { } edits && Delta(view, clock, before.Tag, tag, edits) is { } delta)
@@ -133,6 +135,13 @@ internal sealed class LiveData
         }
 
         return buffer.WrittenCount <= _limit ? new SseItem<string>(Encoding.UTF8.GetString(buffer.WrittenSpan), RemoteLiveKeys.DataEvent) : null;
+    }
+
+    /// <summary>Gives back to the budget the bases the stream kept, as it ends.</summary>
+    public void Dispose()
+    {
+        _held.Swap(_read.Values.Sum(static read => (long)read.Bytes), 0);
+        _read.Clear();
     }
 
     private static (JsonElement Answer, string Tag) Read(ArrayBufferWriter<byte> buffer, string key)

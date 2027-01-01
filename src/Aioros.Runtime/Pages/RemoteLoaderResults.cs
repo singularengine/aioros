@@ -37,7 +37,7 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
     public const string ViewHeader = "X-Aioros-View";
 
     /// <summary>
-    /// The data clock a live page's <c>/_data</c> answer was read at, <c>{epoch}.{clock}</c> (<c>DataVersions.Stamp</c>),
+    /// The data clock a live page's <c>/_data</c> answer was read at, <c>{epoch}.{clock}.{seal}</c> (<c>DataVersions.Stamp</c>),
     /// which tells the live stream's deltas older than that answer from those it has not seen.
     /// </summary>
     public const string StampHeader = "X-Aioros-Live-At";
@@ -187,8 +187,9 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 
     /// <summary>The data clock a <c>/_data</c> answer names (<see cref="StampHeader"/>); none when it names none or cannot be read.</summary>
     private static LiveStamp? Stamp(HttpResponseMessage response) =>
-        response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { } stamp && stamp.LastIndexOf('.') is var dot and > 0
-        && long.TryParse(stamp.AsSpan(dot + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var clock)
+        response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { } stamp && stamp.IndexOf('.', StringComparison.Ordinal) is var dot and > 0
+        && stamp.AsSpan(dot + 1) is var rest && (rest.IndexOf('.') is var end and >= 0 ? rest[..end] : rest) is var digits
+        && long.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var clock)
             ? new LiveStamp(stamp[..dot], clock)
             : null;
 

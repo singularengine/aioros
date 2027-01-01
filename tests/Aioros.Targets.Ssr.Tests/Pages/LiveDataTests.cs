@@ -302,8 +302,50 @@ public sealed class LiveDataTests
         var view = await StampAsync("/_data/live", Sales);
         var other = await StampAsync("/_data/still");
 
-        Assert.Equal((versions.Epoch + ".2", versions.Epoch + ".2"), (page, view));
+        Assert.Equal((versions.Epoch + ".2.", versions.Epoch + ".2."), (page?[..^16], view?[..^16]));
+        Assert.Equal(page, view);
         Assert.Null(other);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-1011")]
+    public async Task TheBasesEveryStreamKeepsAreBoundedTogetherAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var round = new Rounds();
+        var bus = new Aioros.Runtime.Events.EventBus();
+        var budget = System.Text.Encoding.UTF8.GetByteCount("{\"views\":{\"" + Sales + "\":" + Answer(Rounds.Text(3), 1) + "}}");
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero, LiveHeldBytes = budget }, Growing(round), bus: bus);
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        await using var seen = bus.SubscribeAsync<LivePageClosed>(token).GetAsyncEnumerator(token);
+        var first = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+        var kept = await ReadAsync(versions, first, 1);
+        await using var second = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+        round.Next();
+        versions.Invalidate("sales");
+        kept.AddRange(await UntilKeysAsync(first));
+        var left = await UntilKeysAsync(second);
+        await first.DisposeAsync();
+        Assert.True(await seen.MoveNextAsync());
+        round.Next();
+        left.AddRange(await ReadAsync(versions, second, 1));
+        round.Next();
+        left.AddRange(await ReadAsync(versions, second, 1));
+
+        Assert.Equal(["data", "keys", "delta", "keys"], kept.Select(static item => item.Type));
+        Assert.Equal(["data", "keys", "data", "keys", "delta", "keys"], left.Select(static item => item.Type));
+    }
+
+    private static async Task<List<(string Type, string Data)>> UntilKeysAsync(Events events)
+    {
+        var sent = new List<(string Type, string Data)>();
+        do
+        {
+            sent.Add(await events.NextAsync());
+        }
+        while (sent[^1].Type is not ("keys" or null));
+
+        return sent;
     }
 
     private static async Task<List<(string Type, string Data)>> ReadAsync(DataVersions versions, Events events, int invalidations)
@@ -355,7 +397,11 @@ public sealed class LiveDataTests
         writer.WriteEndObject();
     }
 
-    private static PageDefinition Growing(Texts texts) =>
+    private static PageDefinition Growing(Texts texts) => Growing(texts.Next);
+
+    private static PageDefinition Growing(Rounds rounds) => Growing(rounds.Current);
+
+    private static PageDefinition Growing(Func<(string Text, int Count)> next) =>
         new PageDefinition("/live", "Pages/live/Page.axaml", static _ => null, [], Live: true)
         {
             DataContract = Contract,
@@ -367,7 +413,7 @@ public sealed class LiveDataTests
                         (services, _, _) =>
                         {
                             services.GetRequiredService<IDataKeys>().Read("sales");
-                            return ValueTask.FromResult(new LoaderOutcome(texts.Next()));
+                            return ValueTask.FromResult(new LoaderOutcome(next()));
                         },
                         static (_, _) => null)
                     {
@@ -383,6 +429,17 @@ public sealed class LiveDataTests
         private int _next;
 
         public (string Text, int Count) Next() => texts[Math.Min(Interlocked.Increment(ref _next) - 1, texts.Length - 1)];
+    }
+
+    private sealed class Rounds
+    {
+        private int _round;
+
+        public static string Text(int round) => "Hello" + new string('!', round);
+
+        public (string Text, int Count) Current() => (Text(Volatile.Read(ref _round)), 1);
+
+        public void Next() => Interlocked.Increment(ref _round);
     }
 
     private static PageDefinition Live(ConcurrentQueue<string> runs)

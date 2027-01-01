@@ -129,11 +129,30 @@ public sealed class InstantWarmUpTests
 
         Assert.Equal([.. Enumerable.Repeat(true, WarmUpGate.PerWindow), false], admitted);
         Assert.True(another);
-        Assert.Equal(WarmUpGate.MostVisitors - 2, crowd.Count(lease => lease is not null));
+        Assert.Equal(WarmUpGate.MostVisitors, crowd.Count(lease => lease is not null));
         Assert.False(crowded);
         Assert.False(early);
         Assert.True(later);
         Assert.True(room);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-1010")]
+    public void MadeUpVisitorsThatRunNothingKeepNoVisitorOut()
+    {
+        var gate = new WarmUpGate();
+        var time = new FakeTimeProvider();
+
+        var bounded = Enumerable.Range(0, WarmUpGate.PerWindow).Count(_ => Admitted(gate, "browser:a", time));
+        var made = Enumerable.Range(1, WarmUpGate.MostVisitors - 1).Count(index => Admitted(gate, "browser:m" + index, time));
+        var ninth = Admitted(gate, "browser:a", time);
+        var newcomer = Admitted(gate, "browser:late", time);
+        var returning = Admitted(gate, "browser:m1", time);
+
+        Assert.Equal((WarmUpGate.PerWindow, WarmUpGate.MostVisitors - 1), (bounded, made));
+        Assert.False(ninth);
+        Assert.True(newcomer);
+        Assert.True(returning);
     }
 
     private static bool Admitted(WarmUpGate gate, string visitor, TimeProvider time)

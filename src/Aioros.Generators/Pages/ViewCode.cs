@@ -75,7 +75,7 @@ internal sealed class ViewCode
 
         if (Body(original) is not { } body)
         {
-            return original.IsPartialDefinition;
+            return Unimplemented(original);
         }
 
         var key = original.ToDisplayString() + "|" + owned + "|" + string.Join(",", arguments.OrderBy(pair => pair.Key).Select(pair => pair.Value.Owned + (pair.Value.Given is null ? string.Empty : "d")));

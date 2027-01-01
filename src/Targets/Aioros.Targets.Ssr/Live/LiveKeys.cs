@@ -39,11 +39,12 @@ public static class LiveKeys
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         var known = LivePages.Of(pages ?? []);
-        endpoints.MapGet(Path, (HttpContext http) => Stream(http, known));
+        var held = new HeldAnswers(endpoints.ServiceProvider.GetService<SsrOptions>()?.LiveHeldBytes ?? SsrOptions.DefaultLiveHeldBytes);
+        endpoints.MapGet(Path, (HttpContext http) => Stream(http, known, held));
         return endpoints;
     }
 
-    private static IResult Stream(HttpContext http, LivePages pages)
+    private static IResult Stream(HttpContext http, LivePages pages, HeldAnswers held)
     {
         var query = http.Request.QueryString.Value;
         var keys = LiveData.Parameters(query, "keys").FirstOrDefault() is { Length: > 0 } named ? RemoteLiveKeys.Parse(named) : [];
@@ -54,7 +55,7 @@ public static class LiveKeys
 
         var options = http.RequestServices.GetService<SsrOptions>();
         var window = new LiveWindow(options?.LiveWindow ?? TimeSpan.Zero, http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
-        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes, versions);
+        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes, (versions, held));
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
         var presence = Presence(http, pages, query);
         var read = LiveData.Parameters(query, RemoteLiveKeys.ReadQuery).FirstOrDefault() is { } sent ? Uri.UnescapeDataString(sent) : null;
@@ -98,6 +99,7 @@ public static class LiveKeys
     private static async IAsyncEnumerable<SseItem<string>> EventsAsync(Watched watched, LiveData? data, LiveWindow window, Heartbeat heartbeat, CancellationToken aborted, CancellationToken stopping, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         using var _ = heartbeat;
+        using var owned = data;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, stopping, cancellationToken);
         var (versions, keys, read) = watched;
         await using var invalidations = versions.WatchAsync(stop.Token).GetAsyncEnumerator(CancellationToken.None);

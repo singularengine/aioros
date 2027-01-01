@@ -192,6 +192,42 @@ public sealed class LiveKeyTests
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-1012")]
+    public async Task AStampTheServerDidNotWriteCatchesUpWithEveryKeyAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<DataVersions>();
+        await using var app = builder.Build();
+        app.MapLiveKeys();
+        await app.StartAsync(token);
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        using var client = app.GetTestClient();
+        versions.Invalidate("warm");
+        var read = versions.Stamp;
+        versions.Invalidate("sales");
+        var seal = read[(read.LastIndexOf('.') + 1)..];
+
+        async Task<string> CaughtAsync(string at)
+        {
+            using var response = await client.GetAsync(new Uri("/_live?keys=sales,other&_at=" + Uri.EscapeDataString(at), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+            await using var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
+            await events.MoveNextAsync();
+            await events.MoveNextAsync();
+            return events.Current.Data;
+        }
+
+        var sent = await CaughtAsync(read);
+        var unsealed = await CaughtAsync(read[..read.LastIndexOf('.')]);
+        var changed = await CaughtAsync(read[..^1] + (read[^1] == '0' ? '1' : '0'));
+        var earlier = await CaughtAsync(versions.Epoch + ".0." + seal);
+
+        Assert.Equal("sales", sent);
+        Assert.Equal(["other,sales", "other,sales", "other,sales"], [unsealed, changed, earlier]);
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "SSR-192")]
     public async Task AnInvalidationDuringTheSettleOfARefreshIsStillPushedAsync()
     {
@@ -377,7 +413,7 @@ public sealed class LiveKeyTests
         await site.Handler.GetAsync(answer, page);
         answer.Response.Body.Position = 0;
         var html = await new StreamReader(answer.Response.Body).ReadToEndAsync(token);
-        var at = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"aioros-live-at\" content=\"([0-9a-f]{16}\\.\\d+)\">").Groups[1].Value;
+        var at = System.Text.RegularExpressions.Regex.Match(html, "<meta name=\"aioros-live-at\" content=\"([0-9a-f]{16}\\.\\d+\\.[0-9a-f]{16})\">").Groups[1].Value;
         versions.Invalidate("sales");
         var now = versions.Stamp;
         (Task Live, SignalStream Stream) Open(string clock, CancellationTokenSource abort)
@@ -405,7 +441,7 @@ public sealed class LiveKeyTests
         await second.CancelAsync();
         await current.Live;
 
-        Assert.Equal(versions.Epoch + ".0", at);
+        Assert.Equal(versions.Epoch + ".0.", at[..^16]);
         Assert.Equal("data: <p>run 2</p>\n\n", caught);
         Assert.Equal("data: <p>run 4</p>\n\n", later);
     }

@@ -403,19 +403,19 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
         var html = EngineFixture.Body(page);
         var menu = Regex.Match(html, "role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu (k[0-9a-f]+)\"").Groups[1].Value;
         Assert.Contains("min-width:128px;background:#ffffff;border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-style:solid;border-radius:8px 8px 8px 8px;padding:4px 4px 4px 4px;box-shadow:0px 4px 6px -1px rgba(0,0,0,0.102);", Rule(page, menu), StringComparison.Ordinal);
-        var label = Regex.Match(html, "<div role=\"none\" class=\"mi (?:s[0-9a-f]+ )?(k[0-9a-f]+)\"><span class=\"mh\">My Account</span></div>");
+        var label = Regex.Match(html, "<div role=\"none\" class=\"mi (?:s[0-9a-f]+ )?(k[0-9a-f]+)\"><span class=\"mh olt\">My Account</span></div>");
         Assert.True(label.Success, html);
         Assert.Contains("font-weight:500;", Rule(page, label.Groups[1].Value), StringComparison.Ordinal);
-        var profile = Regex.Match(html, "role=\"menuitem\" tabindex=\"-1\" class=\"mi (s[0-9a-f]+) (k[0-9a-f]+)\"><span class=\"mh\">Profile</span><kbd class=\"kg\" style=\"([^\"]+)\">Ctrl\\+P</kbd>");
+        var profile = Regex.Match(html, "role=\"menuitem\" tabindex=\"-1\" class=\"mi (s[0-9a-f]+) (k[0-9a-f]+)\"><span class=\"mh olt\">Profile</span><kbd class=\"kg\" style=\"([^\"]+)\">Ctrl\\+P</kbd>");
         Assert.True(profile.Success, html);
         Assert.Contains(":not(:disabled):focus{background:#f5f5f5!important;}", page.Css, StringComparison.Ordinal);
         Assert.Matches("border-radius:4px 4px 4px 4px;.*padding:0 8px 0 8px;min-height:32px;", Rule(page, profile.Groups[2].Value));
         Assert.Contains("font-size:12px;color:#737373;letter-spacing:1.2px;", profile.Groups[3].Value, StringComparison.Ordinal);
-        var inset = Regex.Match(html, "class=\"mi s[0-9a-f]+ (k[0-9a-f]+)\"><span class=\"mh\">Inset</span>").Groups[1].Value;
+        var inset = Regex.Match(html, "class=\"mi s[0-9a-f]+ (k[0-9a-f]+)\"><span class=\"mh olt\">Inset</span>").Groups[1].Value;
         Assert.Contains("padding:0 16px 0 32px;", Rule(page, inset), StringComparison.Ordinal);
-        var delete = Regex.Match(html, "class=\"mi s[0-9a-f]+ (k[0-9a-f]+)\"><span class=\"mh\">Delete</span>").Groups[1].Value;
+        var delete = Regex.Match(html, "class=\"mi s[0-9a-f]+ (k[0-9a-f]+)\"><span class=\"mh olt\">Delete</span>").Groups[1].Value;
         Assert.Contains("color:#e7000b;", Rule(page, delete), StringComparison.Ordinal);
-        Assert.Matches("role=\"menuitemradio\" aria-checked=\"true\" tabindex=\"-1\" class=\"mi [^\"]+\"><svg aria-hidden=\"true\" style=\"position:absolute;[^\"]*\"[^>]*>.*?<path [^>]*fill=\"#0a0a0a\"[^>]*/>.*?</svg><span class=\"mh\">Top</span>", html);
+        Assert.Matches("role=\"menuitemradio\" aria-checked=\"true\" tabindex=\"-1\" class=\"mi [^\"]+\"><svg aria-hidden=\"true\" style=\"position:absolute;[^\"]*\"[^>]*>.*?<path [^>]*fill=\"#0a0a0a\"[^>]*/>.*?</svg><span class=\"mh olt\">Top</span>", html);
     }
 
     [Fact]
@@ -575,8 +575,8 @@ public sealed partial class OverlayThemeTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m1\"><div class=\"[^\"]+\"></div><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"pass\" class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/copy\"><span class=\"mh\">Copy</span></a></div></span>", html);
-        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m2\"><div class=\"[^\"]+\"></div><div popover id=\"m2\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/paste\"><span class=\"mh\">Paste</span></a></div></span>", html);
+        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m1\"><div class=\"[^\"]+\"></div><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"pass\" class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/copy\"><span class=\"mh olt\">Copy</span></a></div></span>", html);
+        Assert.Matches("<span class=\"ctx\" data-aioros-overlay data-aioros-context=\"m2\"><div class=\"[^\"]+\"></div><div popover id=\"m2\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+ cm\"[^>]*><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/paste\"><span class=\"mh olt\">Paste</span></a></div></span>", html);
         Assert.Equal(2, Regex.Count(html, "class=\"ctx\""));
         Assert.Contains("[popover].cm{position:fixed;inset:auto;left:var(--aioros-x,0);top:var(--aioros-y,0);margin:0}", await CssAsync(), StringComparison.Ordinal);
     }

@@ -105,7 +105,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
         Assert.Matches(">input\\{appearance:none;[^}]*width:16px;height:16px;[^}]*border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-radius:8px 8px 8px 8px;[^}]*background-image:none;", rules);
         Assert.Matches(":has\\(>input:checked\\)>input\\{background-image:url\\(\"data:image/svg\\+xml,[^\"]*fill='%23171717'", rules);
         Assert.Matches("gap:12px;", rules);
-        Assert.Matches("<input type=\"radio\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"0\" checked>Default</label>", html);
+        Assert.Matches("<input type=\"radio\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"0\" checked><span class=\"olt\">Default</span></label>", html);
     }
 
     [Fact]
@@ -348,7 +348,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
             """);
 
         var html = ControlHarness.OrdinalBody(page);
-        Assert.Matches("<label class=\"[^\"]*mk[0-9a-f]+[^\"]*\"><input type=\"radio\" name=\"f[0-9]+\"(?: data-aioros-local=\"\")? value=\"0\">Plain</label>", html);
+        Assert.Matches("<label class=\"[^\"]*mk[0-9a-f]+[^\"]*\"><input type=\"radio\" name=\"f[0-9]+\"(?: data-aioros-local=\"\")? value=\"0\"><span class=\"olt\">Plain</span></label>", html);
         var rules = CardRules(page, html, 0);
         Assert.True(page.Reusable, page.Failure);
         Assert.Matches("\\{[^}]*border-color:#e5e5e5;[^}]*border-radius:18px 18px 18px 18px;[^}]*padding:12px 16px 12px 16px;", rules);
@@ -359,7 +359,7 @@ public sealed class ToggleThemeTests(EngineFixture fixture)
         Assert.Matches("<label [^>]*>(?:(?!</label>).)*<input type=\"radio\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"0\" checked style=\"[^\"]*width:16px;height:16px;[^\"]*\">(?:(?!</label>).)*Tool calls(?:(?!</label>).)*Show what ran\\.(?:(?!</label>).)*>A<(?:(?!</label>).)*</label>", html);
         Assert.Matches("<input type=\"radio\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"1\" style=\"[^\"]*\">(?:(?!</label>).)*Approvals", html);
         Assert.Matches("\\{[^}]*background(-color)?:#f0f0f0;[^}]*border-color:#171717;", CardRules(page, html, 2));
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"2\">Fluent</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f0\"(?: data-aioros-local=\"\")? value=\"2\"><span class=\"olt\">Fluent</span></label>", html);
     }
 
     [Fact]

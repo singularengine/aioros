@@ -186,14 +186,14 @@ public sealed partial class DataTableTests(EngineFixture fixture)
 
         var page = await fixture.PlansLikeAvaloniaAsync(body, shown, hiding);
         var html = EngineFixture.Body(page, shown);
-        var status = Regex.Match(html, "value=\"([0-9]+)\\|\" role=\"menuitemcheckbox\" aria-checked=\"true\"[^>]*>(?:<svg.*?</svg>)?<span class=\"mh\">Status</span>");
+        var status = Regex.Match(html, "value=\"([0-9]+)\\|\" role=\"menuitemcheckbox\" aria-checked=\"true\"[^>]*>(?:<svg.*?</svg>)?<span class=\"mh olt\">Status</span>");
         Assert.True(status.Success, html);
         var posted = await fixture.PostAsync(body, shown, ("_btn", status.Groups[1].Value + "|"));
         var answer = EngineFixture.Body(posted.Page!, shown);
 
         Assert.Contains(">Status</th>", html, StringComparison.Ordinal);
         Assert.DoesNotContain(">Email</th>", EngineFixture.Body(page, hiding), StringComparison.Ordinal);
-        Assert.Matches("role=\"menuitemcheckbox\" aria-checked=\"false\"[^>]*>(?:<svg.*?</svg>)?<span class=\"mh\">Email</span>", EngineFixture.Body(page, hiding));
+        Assert.Matches("role=\"menuitemcheckbox\" aria-checked=\"false\"[^>]*>(?:<svg.*?</svg>)?<span class=\"mh olt\">Email</span>", EngineFixture.Body(page, hiding));
         Assert.False(shown.Source.Columns[1].IsVisible);
         Assert.DoesNotContain(">Status</th>", answer, StringComparison.Ordinal);
         Assert.Contains(">Email</th>", answer, StringComparison.Ordinal);

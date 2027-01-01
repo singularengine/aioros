@@ -111,7 +111,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
 
         Assert.Matches("<button type=\"button\" popovertarget=\"nav\" class=\"[^\"]+\">Menu</button>", html);
         Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\">Account</button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
-        Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/profile\"><span class=\"mh\">Profile</span></a>", html);
+        Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/profile\"><span class=\"mh olt\">Profile</span></a>", html);
         Assert.Contains("name=\"f0\"", html, StringComparison.Ordinal);
     }
 
@@ -239,9 +239,9 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(Body, choices, ("f1", "2"));
 
         var html = ControlHarness.OrdinalBody(page, new Choices());
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"0\" data-change>Small</label>", html);
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"1\" data-change checked>Medium</label>", html);
-        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"2\" data-change>Large</label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"0\" data-change><span class=\"olt\">Small</span></label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"1\" data-change checked><span class=\"olt\">Medium</span></label>", html);
+        Assert.Matches("<label class=\"[^\"]+\"><input type=\"radio\" name=\"f1\" value=\"2\" data-change><span class=\"olt\">Large</span></label>", html);
         Assert.True(page.Reusable);
         Assert.Equal((false, false, true), (choices.Small, choices.Medium, choices.Large));
     }
@@ -305,7 +305,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var html = await fixture.OrdinalHtmlAsync(Body, choices);
         await fixture.PostInOrderAsync(Body, choices, ("f0", "1"));
 
-        Assert.Matches("name=\"f0\" value=\"0\" data-change[^>]*>Small</label>.*name=\"f1\" value=\"0\" data-change checked[^>]*>Red</label>.*name=\"f0\" value=\"1\" data-change[^>]*>Large</label>.*name=\"f1\" value=\"1\" data-change[^>]*>Blue</label>", html);
+        Assert.Matches("name=\"f0\" value=\"0\" data-change[^>]*><span class=\"olt\">Small</span></label>.*name=\"f1\" value=\"0\" data-change checked[^>]*><span class=\"olt\">Red</span></label>.*name=\"f0\" value=\"1\" data-change[^>]*><span class=\"olt\">Large</span></label>.*name=\"f1\" value=\"1\" data-change[^>]*><span class=\"olt\">Blue</span></label>", html);
         Assert.Equal((false, true), (choices.Small, choices.Large));
         Assert.Equal((true, false), (choices.Red, choices.Blue));
     }
@@ -349,7 +349,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             """);
 
         Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\"><span class=\"ddt\">Sort</span><svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
-        Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"\\?sort=name\"><span class=\"mh\">By name</span></a>", html);
+        Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"\\?sort=name\"><span class=\"mh olt\">By name</span></a>", html);
         Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*><span class=\"ddt\">Info</span><svg.*?</button><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
         Assert.Contains("name=\"f0\"", html, StringComparison.Ordinal);
     }
@@ -649,7 +649,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             Assert.Equal(expected, EngineFixture.Body(saved, ticket));
         }
 
-        Assert.Matches("value=\"1\" checked[^>]*>High<", EngineFixture.Body(saved, high));
+        Assert.Matches("value=\"1\" checked[^>]*><span class=\"olt\">High<", EngineFixture.Body(saved, high));
     }
 
     [Fact]
@@ -757,7 +757,7 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         var html = EngineFixture.Body(page, [null]);
 
         Assert.True(page.Reusable, page.Failure);
-        Assert.Matches("<input type=\"radio\"[^>]* data-aioros-key=\"KeyB\" aria-keyshortcuts=\"B\"[^>]*>Bee", html);
+        Assert.Matches("<input type=\"radio\"[^>]* data-aioros-key=\"KeyB\" aria-keyshortcuts=\"B\"[^>]*><span class=\"olt\">Bee", html);
         Assert.Matches("<input type=\"radio\"[^>]* data-aioros-key=\"KeyC\" aria-keyshortcuts=\"C\"[^>]*>", html);
         Assert.Matches("<input type=\"checkbox\"[^>]* data-aioros-key=\"ctrl\\+KeyD\" aria-keyshortcuts=\"Control\\+D\"[^>]*>Dee", html);
         Assert.Matches("<input type=\"checkbox\"(?![^>]*data-aioros-key)[^>]*>Plain", html);

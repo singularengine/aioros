@@ -73,9 +73,9 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </Menu>
             """);
 
-        Assert.Matches("^<menu role=\"menubar\" data-aioros-overlay id=\"aioros-through1\" class=\"mb[^\"]*\"><li role=\"none\"><button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"mbi [^\"]+\" popovertarget=\"m1\" style=\"anchor-name:--m1\">File</button>"
-            + "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" data-aioros-through=\"aioros-through1\" class=\"menu k[0-9a-f]+\" style=\"position-anchor:--m1;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\"><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/docs\"><span class=\"mh\">Docs</span></a></div></li>"
-            + "<li role=\"none\"><a role=\"menuitem\" class=\"mbi [^\"]+\" href=\"/help\"><span class=\"mh\">Help</span></a></li></menu>$", html);
+        Assert.Matches("^<menu role=\"menubar\" data-aioros-overlay id=\"aioros-through1\" class=\"mb[^\"]*\"><li role=\"none\"><button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" class=\"mbi [^\"]+\" popovertarget=\"m1\" style=\"anchor-name:--m1\"><span class=\"olt\">File</span></button>"
+            + "<div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" data-aioros-through=\"aioros-through1\" class=\"menu k[0-9a-f]+\" style=\"position-anchor:--m1;position-area:bottom span-right;position-try-fallbacks:flip-inline,flip-block,flip-block flip-inline;\"><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/docs\"><span class=\"mh olt\">Docs</span></a></div></li>"
+            + "<li role=\"none\"><a role=\"menuitem\" class=\"mbi [^\"]+\" href=\"/help\"><span class=\"mh olt\">Help</span></a></li></menu>$", html);
     }
 
     [Fact]
@@ -97,8 +97,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var html = await fixture.HtmlAsync(Body, editor);
         var outcome = await fixture.PostAsync(Body, editor, ("_btn", "0|notes"));
 
-        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|notes\" role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\"><span class=\"mh\">Open</span></button>", html);
-        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"1\\|\" role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" disabled><span class=\"mh\">Delete</span></button>", html);
+        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|notes\" role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\"><span class=\"mh olt\">Open</span></button>", html);
+        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"1\\|\" role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" disabled><span class=\"mh olt\">Delete</span></button>", html);
         Assert.Equal(PostStatus.Rendered, outcome.Status);
         Assert.Equal("notes", editor.Opened);
     }
@@ -181,8 +181,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </Button>
             """);
 
-        Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/settings\"><span class=\"mic\" style=\"[^\"]*flex:0 0 16px;[^\"]*\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" width=\"16\" height=\"16\"[^>]*>.*?</svg></span><span class=\"mh\">Settings</span><kbd class=\"kg\" style=\"[^\"]*\">Ctrl\\+,</kbd></a><hr class=\"k[0-9a-f]+\">", html);
-        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|\" role=\"menuitemcheckbox\" aria-checked=\"true\" tabindex=\"-1\" class=\"mi [^\"]+\"><svg aria-hidden=\"true\" style=\"position:absolute;[^\"]*\"[^>]*><g [^>]*><path d=\"[^\"]+\" fill=\"#000000\"[^>]*/></g></svg><span class=\"mh\">Word_wrap</span></button><hr class=\"k[0-9a-f]+\"></div>", html);
+        Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/settings\"><span class=\"mic\" style=\"[^\"]*flex:0 0 16px;[^\"]*\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" width=\"16\" height=\"16\"[^>]*>.*?</svg></span><span class=\"mh olt\">Settings</span><kbd class=\"kg\" style=\"[^\"]*\">Ctrl\\+,</kbd></a><hr class=\"k[0-9a-f]+\">", html);
+        Assert.Matches("<button type=\"submit\" name=\"_btn\" value=\"0\\|\" role=\"menuitemcheckbox\" aria-checked=\"true\" tabindex=\"-1\" class=\"mi [^\"]+\"><svg aria-hidden=\"true\" style=\"position:absolute;[^\"]*\"[^>]*><g [^>]*><path d=\"[^\"]+\" fill=\"#000000\"[^>]*/></g></svg><span class=\"mh olt\">Word_wrap</span></button><hr class=\"k[0-9a-f]+\"></div>", html);
     }
 
     [Fact]
@@ -199,8 +199,8 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             </Menu>
             """);
 
-        Assert.Matches("<button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" tabindex=\"-1\" class=\"mi [^\"]+\" popovertarget=\"m2\" style=\"anchor-name:--m2\"><span class=\"mh\">Find</span><svg aria-hidden=\"true\" style=\"flex-shrink:0;margin-left:12px\"[^>]*>.*?</svg></button>"
-            + "<div popover id=\"m2\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+\" style=\"position-anchor:--m2;position-area:right span-bottom;margin-left:-4px;position-try-fallbacks:flip-block,flip-inline,flip-inline flip-block;\"><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/next\"><span class=\"mh\">Next</span></a></div></div>", html);
+        Assert.Matches("<button type=\"button\" role=\"menuitem\" aria-haspopup=\"menu\" tabindex=\"-1\" class=\"mi [^\"]+\" popovertarget=\"m2\" style=\"anchor-name:--m2\"><span class=\"mh olt\">Find</span><svg aria-hidden=\"true\" style=\"flex-shrink:0;margin-left:12px\"[^>]*>.*?</svg></button>"
+            + "<div popover id=\"m2\" role=\"menu\" data-aioros-overlay class=\"menu k[0-9a-f]+\" style=\"position-anchor:--m2;position-area:right span-bottom;margin-left:-4px;position-try-fallbacks:flip-block,flip-inline,flip-inline flip-block;\"><a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"/next\"><span class=\"mh olt\">Next</span></a></div></div>", html);
     }
 
     [Fact]
@@ -1247,7 +1247,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
             """;
         var editor = new Editor();
         var html = await fixture.HtmlAsync(Body, editor);
-        var items = System.Text.RegularExpressions.Regex.Matches(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">([^<]+)</span>");
+        var items = System.Text.RegularExpressions.Regex.Matches(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh olt\">([^<]+)</span>");
 
         await fixture.PostAsync(Body, editor, ("_btn", items[^1].Groups[1].Value));
 
@@ -1264,12 +1264,12 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var model = new Handling();
         var page = Hosting.PageServer.Page("/menued", "Menued", _ => model);
         var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", model), model);
-        var clear = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">Clear</span>");
+        var clear = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh olt\">Clear</span>");
 
         await fixture.PostInOrderAsync(page, model, ("_btn", clear.Groups[1].Value));
 
         Assert.True(clear.Success, html);
-        Assert.Matches("<div role=\"menuitem\" tabindex=\"-1\" class=\"[^\"]+\"><span class=\"mh\">Plain</span></div>", html);
+        Assert.Matches("<div role=\"menuitem\" tabindex=\"-1\" class=\"[^\"]+\"><span class=\"mh olt\">Plain</span></div>", html);
         Assert.Equal(["cleared"], model.Log);
     }
 
@@ -1280,7 +1280,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var page = Hosting.PageServer.Page("/menued", "Menued", _ => new Handling());
         var compiled = await fixture.RenderAsync(page, "light", new Handling());
         var html = EngineFixture.Body(compiled, new Handling());
-        string Pressed(string header) => System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem(?:checkbox)?\"[^>]*>(?:<[^>]+>)*?<span class=\"mh\">" + header + "</span>").Groups[1].Value;
+        string Pressed(string header) => System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem(?:checkbox)?\"[^>]*>(?:<[^>]+>)*?<span class=\"mh olt\">" + header + "</span>").Groups[1].Value;
         var (archived, pinned) = (new Handling(), new Handling());
 
         await fixture.PostInOrderAsync(page, archived, ("_btn", Pressed("Archive")));
@@ -1304,7 +1304,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var model = new Handling();
         var page = Hosting.PageServer.Page("/menued", "Menued", _ => model);
         var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", model), model);
-        var glance = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">Glance</span>");
+        var glance = System.Text.RegularExpressions.Regex.Match(html, "<button type=\"submit\" name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh olt\">Glance</span>");
 
         var outcome = await fixture.PostInOrderAsync(page, model, ("_btn", glance.Groups[1].Value));
 

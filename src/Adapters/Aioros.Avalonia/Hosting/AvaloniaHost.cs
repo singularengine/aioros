@@ -169,7 +169,7 @@ public sealed class AvaloniaHost : IAsyncDisposable
             AppBuilder.Configure(() => (Application)Activator.CreateInstance(applicationType)!)
                 .UseSkia()
                 .UseHarfBuzz()
-                .WithInterFont()
+                .WithInterFallback()
                 .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false, Fps = 1 })
                 .SetupWithoutStarting();
         }

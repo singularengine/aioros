@@ -837,3 +837,19 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a desktop window showing a page whose `TabControl` content template holds a `HyperlinkButton` with `NavigateUri="/about"`
 - **When** the user clicks the link
 - **Then** the window navigates to `/about`.
+
+## Hosts without fonts
+
+### DESKTOP-165: A desktop app on a host with no font opens in Inter
+
+*Precedent: Avalonia throws "Default font family name can't be null or empty." when the platform offers no default family and no installed one (`FontManager.GetDefaultFontFamilyName`, Avalonia 12.2.1), which a desktop on Linux without fonts reaches as the server does (measured: Skia's fontconfig font manager with no font folder fails Avalonia's setup the same way).*
+
+- **Given** a published app run as a desktop window (`--desktop`, headless, capturing its window), with fontconfig given a configuration with no font folder
+- **When** it opens its page
+- **Then** it saves the window's frame and exits `0`, where its setup failed before the window opened.
+
+### DESKTOP-166: The desktop keeps the platform's default family
+
+- **Given** the engine started for the desktop on a host with fonts
+- **When** Avalonia's default family is read
+- **Then** it is the platform's own (Skia's default typeface, DejaVu Sans on the suite's machines), not Inter: only a host that offers no family falls back to Inter, so a native window keeps looking native.

@@ -3218,3 +3218,22 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Then** its plan is reusable and writes what the engine writes, its null value not planned, since the control keeps its outgoing content in its other presenter while a null value comes in.
 - **When** a `ContentControl` with a typed template in a `Viewbox`, its drawing reaching into the grid row below, is planned with a value
 - **Then** its plan is reusable and writes what the engine writes, the row below lifted over the drawing as Avalonia's render lifts it (found in the lab's Prism).
+
+## Default font family
+
+### ENGINE-1001: The web engine keeps the host's default family
+
+*Precedent: a control is correct when it matches Avalonia's own render (principles), and a native window on the same host takes the platform's default family (Skia's `SKTypeface.Default`, fontconfig's default on Linux), which Avalonia uses for `$Default` and for a family the host lacks (`FontManager.TryResolveGlyphTypeface`, Avalonia 12.2.1). Measured on the lab's Parcel, whose `Cascadia Mono, Consolas, Menlo, monospace` reference line has none of its families on the lab's host: with Inter as the web engine's default on every host, everything below that line sat 1 px lower than the desktop render of the same host (the title at y 93 and the first card's text at 296, desktop and main 92 and 295). Only a host with no family falls back to Inter (PRODUCTION-45).*
+
+- **Given** the engine started for the web on a host with fonts (DejaVu Sans the platform's default on the suite's machines)
+- **When** a text names `$Default`, or a family the host lacks (`Segoe UI`, absent on Linux), and another names `DejaVu Sans`
+- **Then** Avalonia's default family is the platform's own, not Inter, and the first two are laid out in it, as a native window on the same host lays them out, the third in its own face.
+
+### ENGINE-1002: Inter is the fallback wherever Avalonia would find no default family
+
+*Precedent: Avalonia falls back from the platform's default family to the first installed one and throws only when neither has a name (`FontManager.GetDefaultFontFamilyName`, Avalonia 12.2.1). Measured in `aspnet:11.0` with `SkiaSharp.NativeAssets.Linux.NoDependencies` and no font: Skia's font manager without fontconfig lists one family with an empty name (its empty typeface), so a check for no family at all missed Moontide's case, and its pages answered 500.*
+
+- **Given** the platform's default family and its installed families
+- **When** the engines decide whether to fall back to Inter
+- **Then** they fall back when the default has no name and there is no family (fontconfig with no font), or the first family has no name (Skia without fontconfig on a host with no font), and keep the platform's choice when the default has a name or the first family does (`DejaVu Serif` among others on a host without fontconfig).
+

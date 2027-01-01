@@ -14,7 +14,9 @@ namespace Aioros.Runtime.Pages;
 /// The installed app's loader results: one <c>GET /_data{route}?{query}</c> to the server per navigation or revalidation,
 /// as Remix's single fetch and SvelteKit's <c>__data.json</c>, read back with the code the generator emitted for each
 /// loader's data. A view's answer the live stream pushed (<see cref="RemoteLiveKeys.DataEvent"/>) is taken once in place of
-/// its request, as TanStack Query reads what <c>setQueryData</c> put in its cache.
+/// its request, as TanStack Query reads what <c>setQueryData</c> put in its cache. While a live stream watches a page, the
+/// last answer of each of its views, read from <c>/_data</c> or from the stream, is held as the base of the stream's text
+/// deltas (<see cref="LiveDeltas"/>), and dropped when the watch ends or the stream opens again.
 /// </summary>
 public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 {
@@ -25,8 +27,18 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 
     private ImmutableDictionary<(string Address, string View), JsonElement> _pushed = ImmutableDictionary<(string Address, string View), JsonElement>.Empty;
 
+    private ImmutableDictionary<(string Address, string View), HeldAnswer> _held = ImmutableDictionary<(string Address, string View), HeldAnswer>.Empty;
+
+    private ImmutableDictionary<string, int> _watched = ImmutableDictionary.Create<string, int>(StringComparer.Ordinal);
+
     /// <summary>Asks <c>/_data</c> for one view instance's results alone, by its key.</summary>
     public const string ViewHeader = "X-Aioros-View";
+
+    /// <summary>
+    /// The data clock a live page's <c>/_data</c> answer was read at, <c>{epoch}.{clock}</c> (<c>DataVersions.Stamp</c>),
+    /// which tells the live stream's deltas older than that answer from those it has not seen.
+    /// </summary>
+    public const string StampHeader = "X-Aioros-Live-At";
 
     public HttpClient Http { get; } = http;
 
@@ -42,7 +54,7 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         switch (response.StatusCode)
         {
             case HttpStatusCode.OK:
-                keys = await ReadAsync(response, page, outcomes, cancellationToken);
+                keys = await ReadAsync(response, page, outcomes, Address(request), Stamp(response), cancellationToken);
                 break;
             case HttpStatusCode.NotFound:
                 outcomes[^1] = await NotFoundAsync(response, cancellationToken);
@@ -76,8 +88,92 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
     }
 
     /// <summary>Keeps a view's answer the live stream pushed for the page at <paramref name="address"/>, until it is taken or forgotten.</summary>
-    internal void Push(string address, string view, JsonElement answer) =>
+    internal void Push(string address, string view, JsonElement answer)
+    {
+        Offer(address, view, answer);
+        Hold(address, view, new HeldAnswer(answer, null, null));
+    }
+
+    /// <summary>
+    /// Applies a text delta of the live stream, read at <paramref name="delta"/>'s clock, to the view's answer held for the
+    /// page at <paramref name="address"/>, and pushes the answer it makes, when the held answer's tag is its base and the
+    /// answer made has the tag it names. The held answer is pushed as it is when it already has that tag, or when it was
+    /// read at the same epoch and a clock at least as late, so it is at least as new (a <c>/_data</c> answer fetched while
+    /// older deltas were on their way). Otherwise the held answer is dropped and nothing pushed, so the invalidation that
+    /// follows asks <c>/_data</c>.
+    /// </summary>
+    internal bool Apply(string address, string view, DeltaBase delta, JsonElement edits)
+    {
+        if (!_held.TryGetValue((address, view), out var held))
+        {
+            return false;
+        }
+
+        var tag = held.Tag ?? LiveDeltas.Tag(held.Answer);
+        if (tag == delta.To || (tag != delta.From && held.Stamp is { } stamp && stamp.Epoch == delta.Epoch && delta.Clock is { } clock && stamp.Clock >= clock))
+        {
+            Offer(address, view, held.Answer);
+            return true;
+        }
+
+        if (tag != delta.From || LiveDeltas.Apply(held.Answer, edits) is not { } made || LiveDeltas.Tag(made) != delta.To)
+        {
+            Drop(address, view);
+            return false;
+        }
+
+        Offer(address, view, made);
+        Hold(address, view, new HeldAnswer(made, delta.To, delta.Clock is { } at ? new LiveStamp(delta.Epoch, at) : null));
+        return true;
+    }
+
+    private void Offer(string address, string view, JsonElement answer) =>
         ImmutableInterlocked.AddOrUpdate(ref _pushed, (address, view), answer, (_, _) => answer);
+
+    /// <summary>Holds the views' answers of the page at <paramref name="address"/> as delta bases while a live stream watches it.</summary>
+    internal void Watch(string address) =>
+        ImmutableInterlocked.AddOrUpdate(ref _watched, address, 1, static (_, count) => count + 1);
+
+    /// <summary>Ends a watch of <paramref name="address"/>; once none is left, its held answers are dropped.</summary>
+    internal void Unwatch(string address)
+    {
+        ImmutableInterlocked.Update(ref _watched, static (watched, address) =>
+            watched.TryGetValue(address, out var count) && count > 1 ? watched.SetItem(address, count - 1) : watched.Remove(address), address);
+        if (!_watched.ContainsKey(address))
+        {
+            Drop(address);
+        }
+    }
+
+    /// <summary>Drops every answer held for the page at <paramref name="address"/>, as after a gap in its stream.</summary>
+    internal void Drop(string address) =>
+        ImmutableInterlocked.Update(ref _held, static (held, address) => held.RemoveRange(held.Keys.Where(key => key.Address == address)), address);
+
+    /// <summary>Drops the answer held for one view of the page at <paramref name="address"/>.</summary>
+    internal void Drop(string address, string view) => ImmutableInterlocked.TryRemove(ref _held, (address, view), out _);
+
+    private void Hold(string address, string view, HeldAnswer held)
+    {
+        if (!_watched.ContainsKey(address))
+        {
+            return;
+        }
+
+        if (System.Runtime.InteropServices.JsonMarshal.GetRawUtf8Value(held.Answer).Length > LiveDeltas.MaxHeldBytes)
+        {
+            Drop(address, view);
+            return;
+        }
+
+        ImmutableInterlocked.AddOrUpdate(ref _held, (address, view), held, (_, _) => held);
+    }
+
+    /// <summary>The data clock a <c>/_data</c> answer names (<see cref="StampHeader"/>); none when it names none or cannot be read.</summary>
+    private static LiveStamp? Stamp(HttpResponseMessage response) =>
+        response.Headers.TryGetValues(StampHeader, out var values) && values.FirstOrDefault() is { } stamp && stamp.LastIndexOf('.') is var dot and > 0
+        && long.TryParse(stamp.AsSpan(dot + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var clock)
+            ? new LiveStamp(stamp[..dot], clock)
+            : null;
 
     /// <summary>The answer the live stream pushed for the view, taken once; none when it pushed none.</summary>
     private ViewResult? Pushed(PageDefinition page, PageRequest request, int view)
@@ -110,9 +206,17 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
                 await using (var stream = await response.Content.ReadAsStreamAsync(cancellationToken))
                 {
                     using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-                    return document.RootElement.TryGetProperty("views", out var views) && views.TryGetProperty(instance.Key, out var answer) && instance.View.Loader is { } loader
-                        ? new ViewResult(View(answer, loader), Keys(answer))
-                        : new ViewResult(new LoaderOutcome(ViewState.Hidden), []);
+                    if (document.RootElement.TryGetProperty("views", out var views) && views.TryGetProperty(instance.Key, out var answer) && instance.View.Loader is { } loader)
+                    {
+                        if (named == instance.Key)
+                        {
+                            Hold(Address(request), instance.Key, new HeldAnswer(answer.Clone(), null, Stamp(response)));
+                        }
+
+                        return new ViewResult(View(answer, loader), Keys(answer));
+                    }
+
+                    return new ViewResult(new LoaderOutcome(ViewState.Hidden), []);
                 }
 
             case HttpStatusCode.UpgradeRequired:
@@ -142,7 +246,7 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         return address.ToString();
     }
 
-    private static async Task<ImmutableArray<ImmutableArray<string>>> ReadAsync(HttpResponseMessage response, PageDefinition page, LoaderOutcome[] outcomes, CancellationToken cancellationToken)
+    private async Task<ImmutableArray<ImmutableArray<string>>> ReadAsync(HttpResponseMessage response, PageDefinition page, LoaderOutcome[] outcomes, string address, LiveStamp? stamp, CancellationToken cancellationToken)
     {
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
@@ -154,6 +258,14 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
         }
 
         var views = root.TryGetProperty("views", out var found) ? found : default;
+        if (views.ValueKind == JsonValueKind.Object && _watched.ContainsKey(address))
+        {
+            foreach (var view in views.EnumerateObject())
+            {
+                Hold(address, view.Name, new HeldAnswer(view.Value.Clone(), null, stamp));
+            }
+        }
+
         Read(page, root.GetProperty("segments"), views).CopyTo(outcomes);
         return ReadKeys(page, root.GetProperty("segments"), views);
     }
@@ -256,6 +368,15 @@ public sealed class RemoteLoaderResults(HttpClient http) : ILoaderResults
 
     private static string? Text(JsonElement element, string name) => element.TryGetProperty(name, out var value) ? value.GetString() : null;
 }
+
+/// <summary>A view's answer held as the base of the live stream's text deltas, with its tag once it is known and the data clock it was read at.</summary>
+internal sealed record HeldAnswer(JsonElement Answer, string? Tag, LiveStamp? Stamp);
+
+/// <summary>A data clock of the server's data versions: its epoch and its count.</summary>
+internal sealed record LiveStamp(string Epoch, long Clock);
+
+/// <summary>What a delta names of the answers it joins: the epoch and clock it was read at, the tag of its base and of the answer it makes.</summary>
+internal sealed record DeltaBase(string Epoch, long? Clock, string From, string To);
 
 /// <summary>
 /// The not-found page's loader results that the server sent with a <c>404</c>, loaded for the path that was not found, so

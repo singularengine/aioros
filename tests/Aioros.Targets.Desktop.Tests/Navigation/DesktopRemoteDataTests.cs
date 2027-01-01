@@ -195,6 +195,56 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         Assert.Equal(["/_data/live c1", LiveAddress], sent);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-163")]
+    public async Task ALiveViewWhoseTextStreamsShowsEachPartWithoutRefetchingAsync()
+    {
+        var bound = TestContext.Current.CancellationToken;
+        var reply = new Reply(new string('r', 200));
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var server = await ServerAsync(ended, pushes: true, reply: reply);
+        var requests = new ConcurrentQueue<string>();
+        var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var services = Client(server, requests, opened);
+        var versions = server.Services.GetRequiredService<Aioros.Runtime.Caching.DataVersions>();
+        var (labels, kept) = await fixture.OnUiAsync(async () =>
+        {
+            var (window, navigator) = DesktopFixture.Open(services: services, pages: Pages(new Counts(), reply));
+            await navigator.NavigateAsync("/chat");
+            var model = DesktopViewCommandTests.Context(window, 1);
+            await opened.Task.WaitAsync(bound);
+            var shown = new List<string>();
+            var same = true;
+            for (var time = 0; time < 4; time++)
+            {
+                reply.Append(" and more");
+                var refreshed = DesktopLiveTests.NextRefreshAsync(navigator, bound);
+                versions.Invalidate("reply");
+                await refreshed;
+                shown.Add(DesktopViewCommandTests.Context(window, 1).Label);
+                same &= ReferenceEquals(model, DesktopViewCommandTests.Context(window, 1));
+            }
+
+            await navigator.NavigateAsync("/about");
+            await ended.Task.WaitAsync(bound);
+            window.Close();
+            return (shown, same);
+        });
+
+        Assert.Equal([.. Enumerable.Range(1, 4).Select(static time => new string('r', 200) + string.Concat(Enumerable.Repeat(" and more", time)))], labels);
+        Assert.True(kept);
+        Assert.Equal(["/_data/chat c1", "/_data/chat c1 " + Keyed + ":0.2"], requests.Where(static request => request.StartsWith("/_data", StringComparison.Ordinal)));
+    }
+
+    private sealed class Reply(string text)
+    {
+        private string _text = text;
+
+        public string Text => Volatile.Read(ref _text);
+
+        public void Append(string part) => Volatile.Write(ref _text, _text + part);
+    }
+
     private static readonly string LiveAddress =
         "/_live?keys=other,sales&page=%2Flive&view=" + Uri.EscapeDataString(Keyed + ":0.2") + ":sales&view=" + Uri.EscapeDataString(Keyed + ":0.3") + ":other c1";
 
@@ -359,7 +409,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
         Assert.Equal(["Shell", "machine 1 on in process"], local);
     }
 
-    private static PageDefinition[] Pages(Counts counts)
+    private static PageDefinition[] Pages(Counts counts, Reply? reply = null)
     {
         static PageDefinition Page(string route, string source, LoaderDefinition? loader) =>
             new(route, source, static _ => null, [new LayoutDefinition("Pages/Layout.axaml", static _ => null)]) { Loader = loader, DataContract = Contract };
@@ -430,6 +480,16 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
                     new ViewInstance(Keyed + ":0.4", 1, new ViewDefinition("Views/Saver.axaml", Unreachable) { Type = static () => typeof(Views.Saver), Loader = Reading(counts, "c", null) }),
                 ],
             },
+            Page("/chat", Keyed, Counted(counts, "page")) with
+            {
+                Live = true,
+                Views =
+                [
+                    new ViewInstance(Keyed + ":0.2", 1, new ViewDefinition("Views/Saver.axaml", Unreachable) { Type = static () => typeof(Views.Saver), Loader = Replying(reply) }),
+                    new ViewInstance(Keyed + ":0.3", 1, new ViewDefinition("Views/Saver.axaml", Unreachable) { Type = static () => typeof(Views.Saver), Loader = Counted(counts, "b") }),
+                    new ViewInstance(Keyed + ":0.4", 1, new ViewDefinition("Views/Saver.axaml", Unreachable) { Type = static () => typeof(Views.Saver), Loader = Counted(counts, "c") }),
+                ],
+            },
             Page("/clicks", "Pages/clicks/Page.axaml", Counted(counts, "page")) with
             {
                 Views =
@@ -491,6 +551,20 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
             Receive = static (model, data) => ((Saving)model).Receive((ItemData)data!),
         };
 
+    private static LoaderDefinition Replying(Reply? reply) =>
+        Codec(
+            (services, _) =>
+            {
+                services.GetRequiredService<IDataKeys>().Read("reply");
+                return new LoaderOutcome(new ItemData(reply?.Text ?? string.Empty));
+            },
+            static (_, data) => new Saving((ItemData)data!, null),
+            static data => ((ItemData)data).Label,
+            static text => new ItemData(text)) with
+        {
+            Receive = static (model, data) => ((Saving)model).Receive((ItemData)data!),
+        };
+
     private static LoaderDefinition Machine(Counts counts) => Counted(counts, "machine") with { Local = true };
 
     private static PageDefinition NotFound(string contract) =>
@@ -518,11 +592,16 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
 
     private static string Origin(IServiceProvider services) => services.GetService<Side>()?.Name ?? "client";
 
-    private static async Task<WebApplication> ServerAsync(TaskCompletionSource? liveEnded = null, bool pushes = false, Counts? counts = null)
+    private static async Task<WebApplication> ServerAsync(TaskCompletionSource? liveEnded = null, bool pushes = false, Counts? counts = null, Reply? reply = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Services.AddSingleton(new Side("server")).AddSingleton(new object()).AddSingleton<Aioros.Runtime.Caching.DataVersions>();
+        if (reply is not null)
+        {
+            builder.Services.AddSingleton(new Aioros.Targets.Ssr.Hosting.SsrOptions { LiveHeartbeat = TimeSpan.Zero, LiveDataBytes = 200 });
+        }
+
         builder.Services.AddScoped<PageNavigator>().AddScoped<INavigator>(static services => services.GetRequiredService<PageNavigator>());
         var app = builder.Build();
         app.Use(async (http, next) =>
@@ -533,7 +612,7 @@ public sealed class DesktopRemoteDataTests(DesktopFixture fixture)
                 liveEnded?.TrySetResult();
             }
         });
-        var pages = Pages(counts ?? new Counts());
+        var pages = Pages(counts ?? new Counts(), reply);
         app.MapPageData(pages, NotFound(NotFoundContract));
         app.MapLiveKeys(pushes ? pages : []);
         app.MapServerFunctions([Keys]);

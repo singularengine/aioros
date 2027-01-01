@@ -17,7 +17,9 @@ namespace Aioros.Targets.Ssr.Data;
 /// <summary>
 /// <c>GET /_data{route}</c>: the loader results of a page and its layouts in one request, for the installed app, as
 /// Remix's single fetch (<c>.data</c>) and SvelteKit's <c>__data.json</c>. The loaders run as for the page, under the
-/// same access rules, answered as status codes rather than sign-in redirects.
+/// same access rules, answered as status codes rather than sign-in redirects. A live page's answer names the data clock
+/// noted before its loaders ran (<see cref="RemoteLoaderResults.StampHeader"/>), so the installed app tells the live
+/// stream's deltas older than the answer from the newer ones.
 /// </summary>
 public static class PageDataEndpoints
 {
@@ -58,6 +60,11 @@ public static class PageDataEndpoints
         {
             http.Response.StatusCode = refused;
             return;
+        }
+
+        if (page.Live && http.RequestServices.GetService<Aioros.Runtime.Caching.DataVersions>() is { } versions)
+        {
+            http.Response.Headers[RemoteLoaderResults.StampHeader] = versions.Stamp;
         }
 
         if (http.Request.Headers[RemoteLoaderResults.ViewHeader] is { Count: > 0 } named)

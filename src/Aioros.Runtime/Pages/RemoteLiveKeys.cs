@@ -20,7 +20,11 @@ namespace Aioros.Runtime.Pages;
 /// <see cref="SignInRequiredException"/>; <c>204</c> and any other refusal end it quietly, as the HTML EventSource does.
 /// A watch of a page's views names them, so the server may send a small view's new answer with its invalidation
 /// (<see cref="DataEvent"/>); the answer waits in <paramref name="results"/> for that invalidation's refresh alone, and is
-/// forgotten once it is handled, as TanStack Query takes <c>setQueryData</c> from a socket before it revalidates.
+/// forgotten once it is handled, as TanStack Query takes <c>setQueryData</c> from a socket before it revalidates. When a
+/// view's text only grew, the server sends the appended part alone (<see cref="DeltaEvent"/>), which the app applies to
+/// the answer it holds when the delta names the epoch the stream opened with and the tag of that answer, and the answer
+/// it makes has the tag the delta names; any other delta is dropped with the answer it named, so the invalidation after it
+/// asks <c>/_data</c>. A stream that opens again drops the answers held before it.
 /// </summary>
 public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnection = null, RemoteLoaderResults? results = null) : ILiveKeys
 {
@@ -39,8 +43,14 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
     /// <summary>The event that carries a view's new answer, in <c>/_data</c>'s shape, before the keys that invalidated it.</summary>
     public const string DataEvent = "data";
 
-    /// <summary>The event the stream opens with, once the server watches.</summary>
+    /// <summary>The event the stream opens with, once the server watches; its data is the server's epoch (<c>DataVersions.Epoch</c>).</summary>
     public const string OpenEvent = "open";
+
+    /// <summary>
+    /// The event that carries a view's text appended since the answer the stream read before, before the keys that
+    /// invalidated it: <c>{"epoch","clock","view","base","at","edits":[{"p","o","t"}]}</c> (<see cref="LiveDeltas"/>).
+    /// </summary>
+    public const string DeltaEvent = "delta";
 
     private static readonly Invalidation Everything = new(ImmutableHashSet<string>.Empty, true);
 
@@ -86,6 +96,32 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
     }
 
     private async IAsyncEnumerable<Invalidation> ReadAsync(string watched, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (target is null)
+        {
+            await foreach (var invalidation in StreamsAsync(watched, null, cancellationToken).ConfigureAwait(false))
+            {
+                yield return invalidation;
+            }
+
+            yield break;
+        }
+
+        results!.Watch(target.Address);
+        try
+        {
+            await foreach (var invalidation in StreamsAsync(watched, target, cancellationToken).ConfigureAwait(false))
+            {
+                yield return invalidation;
+            }
+        }
+        finally
+        {
+            results.Unwatch(target.Address);
+        }
+    }
+
+    private async IAsyncEnumerable<Invalidation> StreamsAsync(string watched, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var address = new Uri(watched, UriKind.Relative);
         var (attempt, retry, reopening) = (0, (TimeSpan?)null, false);
@@ -137,11 +173,20 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         await using var stream = await StreamAsync(response, cancellationToken).ConfigureAwait(false);
         var parser = SseParser.Create(stream);
         await using var events = parser.EnumerateAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
+        string? epoch = null;
         while (await NextAsync(events).ConfigureAwait(false))
         {
-            if (events.Current.EventType == OpenEvent && reopening)
+            if (events.Current.EventType == OpenEvent)
             {
-                yield return Everything;
+                epoch = events.Current.Data;
+                if (Reopened(target, reopening))
+                {
+                    yield return Everything;
+                }
+            }
+            else if (events.Current.EventType == DeltaEvent && target is not null)
+            {
+                Apply(target, epoch, events.Current.Data);
             }
             else if (events.Current.EventType == KeysEvent)
             {
@@ -176,6 +221,46 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         {
         }
     }
+
+    /// <summary>Whether the stream opened again after a gap, dropping the answers held for its page before it.</summary>
+    private bool Reopened(LiveTarget? target, bool reopening)
+    {
+        if (reopening && target is not null)
+        {
+            results!.Drop(target.Address);
+        }
+
+        return reopening;
+    }
+
+    private void Apply(LiveTarget target, string? epoch, string data)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(data);
+            var delta = document.RootElement;
+            if (delta.ValueKind != JsonValueKind.Object || Text(delta, "view") is not { } view)
+            {
+                return;
+            }
+
+            if (epoch is not { Length: > 0 } || Text(delta, "epoch") != epoch || Text(delta, "base") is not { } from || Text(delta, "at") is not { } to
+                || !delta.TryGetProperty("edits", out var edits))
+            {
+                results!.Drop(target.Address, view);
+                return;
+            }
+
+            var clock = delta.TryGetProperty("clock", out var read) && read.ValueKind == JsonValueKind.Number && read.TryGetInt64(out var count) ? count : (long?)null;
+            results!.Apply(target.Address, view, new DeltaBase(epoch, clock, from, to), edits);
+        }
+        catch (JsonException)
+        {
+        }
+    }
+
+    private static string? Text(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private void Forget(LiveTarget? target)
     {

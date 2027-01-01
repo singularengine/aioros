@@ -20,7 +20,8 @@ namespace Aioros.Targets.Ssr.Live;
 /// (React Router's <c>useRevalidator</c> on a socket message, Turbo 8's refresh signal, htmx <c>hx-trigger="sse:…"</c>).
 /// Within <see cref="SsrOptions.LiveWindow"/> it gathers invalidations into one event, as Ably conflates a channel's
 /// messages. A stream that names its page and views (<see cref="LiveData"/>) also gets a small view's new answer before
-/// the keys, so the app does not refetch it. A stream that has sent nothing for <see cref="SsrOptions.LiveHeartbeat"/>
+/// the keys, so the app does not refetch it, or, when only its text grew, the appended part alone. The stream opens with
+/// the server's epoch (<see cref="DataVersions.Epoch"/>), which each delta names. A stream that has sent nothing for <see cref="SsrOptions.LiveHeartbeat"/>
 /// sends a <see cref="RemoteLiveKeys.PingEvent"/>, which the app ignores. A stream that names a live page announces it on
 /// the app's event bus with its user while it is open (<see cref="LivePageOpened"/>), as a browser's stream does.
 /// </summary>
@@ -49,7 +50,7 @@ public static class LiveKeys
 
         var options = http.RequestServices.GetService<SsrOptions>();
         var window = new LiveWindow(options?.LiveWindow ?? TimeSpan.Zero, http.RequestServices.GetService<TimeProvider>() ?? TimeProvider.System);
-        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes);
+        var data = LiveData.For(http, pages, query, options?.LiveDataBytes ?? SsrOptions.DefaultLiveDataBytes, versions);
         var stopping = http.RequestServices.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None;
         var presence = Presence(http, pages, query);
         var events = EventsAsync(versions, keys, data, window, Heartbeat.For(http), http.RequestAborted, stopping);
@@ -94,7 +95,7 @@ public static class LiveKeys
         using var _ = heartbeat;
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(aborted, stopping, cancellationToken);
         await using var invalidations = versions.WatchAsync(stop.Token).GetAsyncEnumerator(CancellationToken.None);
-        yield return new SseItem<string>(string.Empty, RemoteLiveKeys.OpenEvent);
+        yield return new SseItem<string>(versions.Epoch, RemoteLiveKeys.OpenEvent);
         await foreach (var invalidation in GatheredAsync(invalidations, window, heartbeat, stop.Token).ConfigureAwait(false))
         {
             if (invalidation is null)

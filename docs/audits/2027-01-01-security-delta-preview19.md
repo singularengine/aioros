@@ -25,7 +25,7 @@ Method:
 | I5 | Plan compiles (#338) | Info | Compiles and their waits are keyed by route template, theme key and culture, all bounded | checked |
 | I6 | Writers | Info | No new place writes a view-model string unencoded | checked |
 | I7 | Client delta parsing (#340) | Info | JSON Pointers, offsets and tags from the server are bounds-checked | checked |
-| I8 | Dependencies | Info | `eng/check-dependencies.py` | see below |
+| I8 | Dependencies | Info | `eng/check-dependencies.py`: no advisory, SDK and runtime current | checked |
 | I9 | View-only proof (#333) | Info | What else the proof could miss | checked |
 | I10 | Warm-up requests (#333) | Info | Cross-site posts, forged buttons, another visitor's connection, loaders on a hover | checked |
 
@@ -109,7 +109,7 @@ Every value a plan writes goes through `HtmlOutput.WriteText`, which escapes `&<
 
 ### I8: dependency advisories
 
-See the verification below.
+`python3 -I eng/check-dependencies.py` after a restore of the solution, as CI's advisories job runs it: "SDK 11.0.101, runtime 10.0.16 carry the latest security release of their .NET channel; no package has a known advisory". The delta adds no package.
 
 ### I9: the rest of the view-only proof
 
@@ -121,4 +121,9 @@ A warm-up is a post: `PageHandler.AnswerPostAsync` checks cross-origin protectio
 
 ## Verification
 
-Full suite and checks on worker-2 in throwaway containers labelled `agent-workers.owner=pc-work-audit`, removed at the end. The counts and the CI run are recorded in the pull request.
+All of it ran on worker-2, in throwaway containers built from CI's image, which were removed at the end:
+- The full suite (`dotnet test --solution Aioros.slnx`, no `CONFIGURATION` set) on the fixed tree: 2,801 tests, 2,798 passed, 1 skipped, 2 failed. Both failures were Chromium's "Unable to capture screenshot" on a loaded worker (LAYOUT-114 and ENGINE-961), and both passed when run again.
+- An earlier run, before the GENERATOR-741 fix: 2,800 tests, 2 failed. One was the same screenshot failure (MEDIA-280). The other was SSR-1006, which counted the plan template's fetch that follows a navigation. Its test now counts only page navigations, and it passes.
+- The new criteria SSR-1010, SSR-1011, SSR-1012 and GENERATOR-741 each fail with their guard broken on purpose, and pass with it in place.
+- `bench/compat/run.sh gallery --check` (80 variants) and `controlcatalog --check` (32 variants) both exit 0.
+- `eng/check-dependencies.py` is clean (I8).

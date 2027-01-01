@@ -1223,6 +1223,14 @@ Given a page's or layout's view model that reads `WeakReferenceMessenger.Default
 
 *Precedent: found in Neon, whose `TextBlock.headline` sets its own gradient `Foreground` in the page and was reported because its base `TextBlock` style sets `Foreground`; GENERATOR-445's measure on Avalonia 12.1.2 shows the animation plays when the element sets the gradient itself, its local value outranking every style's, and the lab's desktop run showed the window open with the page's error, not a window that never opens.*
 
+### GENERATOR-740: A gradient resource every animated element sets is not reported
+
+- **Given** an app whose `App.axaml` defines a solid `FaintBrush` and gradient `ShimmerBrush` and `MixedBrush`, whose other resource dictionary defines a solid `MixedBrush`, whose styles file has a base style `TextBlock` setting a solid `Foreground` and styles `TextBlock.shimmer`, `TextBlock.glint`, `TextBlock.sheen` and `TextBlock.gleam` animating `Foreground` between gradients, and whose page has two `shimmer` texts setting `Foreground="{StaticResource ShimmerBrush}"` (one with a second class), two `glint` texts, one setting `ShimmerBrush` and one `FaintBrush`, a `sheen` text setting `MixedBrush` and a `gleam` text binding its `Foreground`
+- **When** the page registry is generated
+- **Then** `TextBlock.glint`, `TextBlock.sheen` and `TextBlock.gleam` are `warning AIOROS068`, as one of their texts may start the animation from a solid brush, and `TextBlock.shimmer` is not reported.
+
+*Precedent: found in the lab's CpanelProof, whose shimmering texts each set `Foreground="{StaticResource ShimmerBrush}"`, a `LinearGradientBrush` in `App.axaml`, and were reported because the base `TextBlock` style sets `Foreground`; its desktop run plays the shimmer without the `InvalidCastException` GENERATOR-445 measured. Avalonia's XAML compiler assigns a `{StaticResource}` the resource's value itself, a local value as the property element of GENERATOR-447 is, so the animation starts from the gradient. A key one dictionary defines as a gradient and another as a solid brush depends on which dictionary the lookup reaches first, and a binding or a `{DynamicResource}` is only known when it runs, so those stay reported.*
+
 ## Events on the web
 
 ### GENERATOR-442: A handler of an input event the web does not send is reported

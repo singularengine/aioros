@@ -1641,3 +1641,19 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** a right-to-left data grid with one frozen column, a right-to-left hue slider at 180, and a right-to-left border whose tool tip's template draws an arrow beside its bubble
 - **When** the page is rendered
 - **Then** the frozen column's cells and header stick at the grid's right (`position:sticky;right:0px`), the slider's gradient runs to the left with its thumb placed from its right edge, and the arrow is placed from the bubble's right edge, where a left-to-right page writes `left` and `to right` as before.
+
+### LAYOUT-302: A stack panel's negative spacing overlaps its children as Avalonia does
+
+*Precedent: `StackPanel.ArrangeOverride` places each visible child after the one before it plus `Spacing`, and `MeasureOverride` adds the spacing between visible children (Avalonia 12.2.1 `src/Avalonia.Controls/StackPanel.cs:276-293`, `:322-337`), with no lower bound, so a spacing of -6 draws each child 6 px over the one before and makes the stack 6 px shorter per child; Avalonia mirrors a right-to-left stack, as LAYOUT-295 measured. CSS `gap` takes no negative length (CSS Box Alignment 3 §8.1, `<length-percentage [0,∞]>`), so the browser dropped the declaration and laid the children apart; the logical margins of CSS Logical Properties 1 §4.4 follow the flow as Avalonia's mirror does. Found in the lab's CpanelProof, whose team avatars overlap by `Spacing="-6"` on the desktop and stood apart on the web.*
+
+- **Given** a horizontal stack with a spacing of -6 holding three 40 by 30 px borders, the second with a margin of 4 on its left and a hidden one before it; the same stack vertical; the horizontal one in a right-to-left flow; a reversed horizontal stack; a list whose items panel is a horizontal stack with a spacing of -6; and a list box whose items panel is the same stack
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each child is where the desktop draws it: the first at the stack's start, each next one 6 px over the one before it (the margined one 4 px further), in the right-to-left case from the right, in the reversed one from the end; each stack is as long as Avalonia measures it, 6 px shorter per child after the first; and the lists' items overlap the same way.
+
+### LAYOUT-303: A stack panel's spacing bound from the model is written by the engine as the model gives it
+
+- **Given** a horizontal stack whose `Spacing` is bound to the model, holding two borders
+- **When** the page is compiled for a spacing of -6 and rendered for -6 and for 8
+- **Then** the plan is not kept and says that `StackPanel.Spacing is bound, and the plan does not follow it`, and the engine writes, for -6, the stack's overlap class with its `margin-inline-start:-6px` rule and no `gap`, and for 8, `gap:8px` and no overlap class.
+
+*Precedent: the plan already refuses a binding it has no slot for and names it (`PlannedVisibility.CheckPlannable`), as Next.js names the dynamic API that opts a route out of static rendering; a bound spacing is answered by the engine, which writes the model's value at each render.*

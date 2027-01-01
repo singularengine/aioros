@@ -421,3 +421,11 @@ Avalonia animations, transitions and pointer states written as CSS (`src/Adapter
 - **Given** a right-to-left canvas whose style animates a border's `Canvas.Left` from 20 to 300 over 126 seconds without end, and a right-to-left canvas whose border at `Canvas.Left="20"` eases it with a 300 ms `DoubleTransition`; and the same animation in a left-to-right canvas
 - **When** the pages are rendered, and the first compared with Avalonia's render at the animation's start
 - **Then** the animated border is at x 330 on both targets, its key frames are `0%{right:20px;}100%{right:300px;}`, the eased border's transition is `right 300ms`, and the left-to-right key frames are `0%{left:20px;}100%{left:300px;}`.
+
+### MOTION-117: A stagger by place holds beside styles that count other lists' children
+
+*Precedent: Avalonia matches a position selector against the element its step names (`SelectorText.Position`), so `ListBox.toggle-group > ListBoxItem:nth-last-child(1)` in Aioros.Cosmo's theme never reaches an `ItemsControl`'s containers; MOTION-49 learns a list's places one by one unless a style counts from the end, and it read every position selector in scope, so in an app with the Cosmo theme each list fell back to its first, middle, last and only bodies and a four-card stagger gave the third card the second's delay. Found in the lab's CpanelProof, whose chat strip lost `/`'s plan until every card shared one delay. The places are now read from the styles whose positional step matches the list's containers, as the browser's `:nth-child` applies only to the element it is written on.*
+
+- **Given** a list of four keyed chats in a four-column uniform grid, whose containers four `ItemsControl.strip > ContentPresenter:nth-child(1)`..`(4)` styles fade and lift in after 360, 420, 480 and 540 ms, under a panel whose styles hold `ListBox.toggle-group > ListBoxItem:nth-last-child(1)` and `Expander:nth-last-child(1)`, as Cosmo's theme does
+- **When** the page is compiled for four chats and rendered for four and for six
+- **Then** the plan is reusable and writes what the engine writes: each of the first four cards is animated after its own delay, in order, and the fifth and sixth are not animated.

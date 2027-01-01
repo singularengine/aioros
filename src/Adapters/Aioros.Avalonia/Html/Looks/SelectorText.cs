@@ -24,6 +24,24 @@ internal static partial class SelectorText
     public static bool Matches(string selector, Control control, bool bound) =>
         selector.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(alternative => MatchesSteps(Steps(alternative), control, bound));
 
+    /// <summary>
+    /// The positions (<c>:nth-child</c>, <c>:nth-last-child</c>) the selector names a list container's place by: those of
+    /// the steps that, with the steps before them and without their positions, match the container at rest or for some
+    /// value of the classes the model binds; a position on another element (another list's items, an element inside the
+    /// item) names none.
+    /// </summary>
+    public static IEnumerable<(bool FromEnd, string Argument)> Places(string selector, Control container) =>
+        selector.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).SelectMany(alternative =>
+        {
+            var steps = Steps(alternative);
+            return steps.Select((step, index) => (Step: step, Index: index))
+                .Where(entry => Simple().Match(entry.Step.Simple) is { Success: true } match && match.Groups["position"].Success
+                    && MatchesSteps([.. steps.Take(entry.Index), (Unplaced().Replace(entry.Step.Simple, string.Empty), entry.Step.Child)], container, bound: true))
+                .SelectMany(entry => Simple().Match(entry.Step.Simple) is var match
+                    ? match.Groups["position"].Captures.Select((capture, index) => (capture.Value == "nth-last-child", match.Groups["argument"].Captures[index].Value))
+                    : []);
+        });
+
     private static List<(string Simple, bool Child)> Steps(string selector)
     {
         var steps = new List<(string Simple, bool Child)>();
@@ -134,6 +152,9 @@ internal static partial class SelectorText
             yield return type.Name;
         }
     }
+
+    [GeneratedRegex(@":nth-(?:last-)?child\([^)]+\)")]
+    private static partial Regex Unplaced();
 
     [GeneratedRegex(@">|[^\s>]+")]
     private static partial Regex Tokens();

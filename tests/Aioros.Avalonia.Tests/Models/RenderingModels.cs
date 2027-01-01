@@ -168,6 +168,31 @@ public sealed class Sequence(params bool[] steps)
     public ImmutableArray<Beat> Steps { get; } = [.. steps.Select(static on => new Beat(on))];
 }
 
+/// <summary>Avatars stacked along a row, overlapping by the spacing the model gives, as CpanelProof's team stack.</summary>
+public sealed class Huddle(double spacing)
+{
+    public static Huddle Overlapping { get; } = new(-6);
+
+    public static Huddle Apart { get; } = new(8);
+
+    public double Spacing { get; } = spacing;
+
+    public ImmutableArray<Beat> Steps { get; } = [new(true), new(false), new(true)];
+}
+
+/// <summary>A chat a strip of cards shows, kept by its id, as CpanelProof's working chats.</summary>
+public sealed record StripChat(string Id, string Title);
+
+/// <summary>A strip of four chat cards, each staggered in by its place.</summary>
+public sealed class ChatStrip(params string[] titles)
+{
+    public static ChatStrip Four { get; } = new("Docs", "Demos", "Forge", "Pulse");
+
+    public static ChatStrip Six { get; } = new("Docs", "Demos", "Forge", "Pulse", "Reef", "Tally");
+
+    public System.Collections.ObjectModel.ObservableCollection<StripChat> Chats { get; } = [.. titles.Select(static title => new StripChat(title.ToLowerInvariant(), title))];
+}
+
 /// <summary>Pipelines shown as tabs whose chosen one is bound two way, and which records every tab its view writes back.</summary>
 public sealed class ChosenTab(string? tab)
 {

@@ -15,7 +15,8 @@ namespace Aioros.Generators.Pages;
 /// foreground the control inherits before any style's gradient applies. The rule holds for a style setter of the same
 /// property in the same file or either of them in the app's styles (a file whose root is <c>Application</c> or
 /// <c>Styles</c>), when one's type is the other's or derives from it as their selectors take it; a gradient the element
-/// sets itself is a local value the animation starts from: a style whose elements all set it are not reported.
+/// sets itself, inline or as a <c>{StaticResource}</c> of a gradient brush, is a local value the animation starts from: a
+/// style whose elements all set it are not reported.
 /// </summary>
 internal static class GradientAnimations
 {
@@ -80,10 +81,28 @@ internal static class GradientAnimations
             return false;
         }
 
-        var reached = roots.SelectMany(root => root.DescendantsAndSelf())
+        var elements = roots.SelectMany(root => root.DescendantsAndSelf()).ToList();
+        var reached = elements
             .Where(element => element.Name.LocalName == type && element.Attribute("Classes")?.Value.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries) is { } names && classes.All(names.Contains))
             .ToList();
-        return reached.Count > 0 && reached.All(element => element.Elements().Any(child => child.Name.LocalName == type + "." + property && Gradient(child)));
+        return reached.Count > 0 && reached.All(element => element.Elements().Any(child => child.Name.LocalName == type + "." + property && Gradient(child))
+            || (element.Attribute(property)?.Value is { } value && GradientResource(elements, value)));
+    }
+
+    /// <summary>
+    /// Whether an attribute's value is a <c>{StaticResource Key}</c> every resource of that key in the app's XAML is a
+    /// gradient brush of: the XAML compiler assigns the resource's brush itself, a local value as the property element's.
+    /// </summary>
+    private static bool GradientResource(IEnumerable<XElement> elements, string value)
+    {
+        var parts = value.Trim().Trim('{', '}').Split([' '], StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2 || parts[0] != "StaticResource")
+        {
+            return false;
+        }
+
+        var keyed = elements.Where(element => element.Attributes().Any(attribute => attribute.Name.LocalName == "Key" && attribute.Value == parts[1])).ToList();
+        return keyed.Count > 0 && keyed.All(element => element.Name.LocalName.EndsWith("GradientBrush", StringComparison.Ordinal));
     }
 
     private static bool Gradient(XElement setter) =>

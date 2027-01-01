@@ -40,22 +40,63 @@ internal static class MediaWriters
             return;
         }
 
-        var style = context.Box(image, parent);
-        style.Append((double.IsNaN(image.Width), double.IsNaN(image.Height)) switch
+        if (bound && ImageFits.Sized(image))
         {
-            (false, true) => "height:auto;",
-            (true, false) when Spans(image, parent) => image.Margin.Left + image.Margin.Right > 0 ? $"width:calc(100% - {CssValues.Px(image.Margin.Left + image.Margin.Right)});" : "width:100%;",
-            (true, false) => "width:auto;",
-            (true, true) when Covers(image, parent) => "width:100%;height:100%;",
-            (true, true) => "max-width:100%;height:auto;",
-            _ => string.Empty,
-        });
-        style.Append(Fit(image.Stretch));
+            context.Plan.Fail("an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box");
+        }
+
+        var mark = context.Plan.Mark;
+        context.Plan.Mark = null;
+        var outer = BoundStyles.Outer(BoundStyles.Slots(image), outer: true);
+        var slot = BoundStyles.Strip(context.OuterBox(image, parent), outer).Append(ImageSlots.Of(image, parent));
+        context.Plan.Literal($"<span class=\"{CssValues.Join(context.Sheet.Class(BoxStyles.Centered(slot, context.Sheet), slot), context.Sheet.PassThrough(image.IsHitTestVisible))}\" style=\"");
+        var size = WriteSize(context, image, drawn);
+        if (outer.Count > 0)
+        {
+            context.Plan.Literal(";");
+            BoundStyles.Write(context, image, outer);
+        }
+
+        context.Plan.Literal("\">");
+        context.Wrapped.Add(image);
+        context.Plan.Mark = mark;
+        var style = context.Box(image, parent);
+        style.Append(ImageFits.Fitted(image));
         style.Append(Sampling(image));
         WriteSource(context, image, drawn);
+        context.Root(image, Unshrunk(context, image, size), style, attributes: false);
+        context.Wrapped.Remove(image);
+        context.Plan.Literal("></span>");
+    }
 
-        context.Root(image, null, style, attributes: false);
-        context.Plan.Literal(">");
+    /// <summary>The source's size as the slot's <c>--iw</c> and <c>--ih</c>: a drawn or constant source's numbers, a bound one's from its bitmap's slot.</summary>
+    private static Size? WriteSize(HtmlContext context, Image image, (string Source, Size Size)? drawn)
+    {
+        var known = drawn?.Size ?? (context.Plan.Planning && context.Plan.ReadsModel(image, Image.SourceProperty) ? null : (image.Source as Bitmap)?.Size);
+        if (known is { } size)
+        {
+            context.Plan.Literal($"--iw:{CssValues.Num(size.Width)};--ih:{CssValues.Num(size.Height)}");
+            return size;
+        }
+
+        context.Plan.Literal("--iw:");
+        context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageWidth);
+        context.Plan.Literal(";--ih:");
+        context.Plan.Value(image, Image.SourceProperty, ValueFormat.ImageHeight);
+        return null;
+    }
+
+    /// <summary>The class that shows a shrinking cover's source at its own size in a slot larger than it (<see cref="ImageFits.Unshrunk"/>).</summary>
+    private static string? Unshrunk(HtmlContext context, Image image, Size? size)
+    {
+        if (!ImageFits.Sized(image) || size is not { } known)
+        {
+            return null;
+        }
+
+        var name = "iu" + CssValues.Hash(CssValues.Num(known.Width) + "x" + CssValues.Num(known.Height));
+        context.Sheet.AddRule(name, ImageFits.Unshrunk(name, known.Width, known.Height));
+        return name;
     }
 
     /// <summary>
@@ -125,25 +166,6 @@ internal static class MediaWriters
         context.Root(image, null, style, attributes: false);
         context.Plan.Literal(">");
     }
-
-    /// <summary>
-    /// Whether Avalonia arranges the image over its whole box: stretched both ways to fill it (<c>Fill</c> or
-    /// <c>UniformToFill</c>) outside a stack, which would measure it with no room along its direction.
-    /// </summary>
-    /// <summary>
-    /// Whether an image with a height and no width is as wide as its slot, as Avalonia's <c>Stretch.CalculateSize</c>
-    /// sizes it from the room it is given: <c>Fill</c> scales each axis to its room and <c>UniformToFill</c> by the larger
-    /// scale, clipped to the room, so both take the slot's whole width when it has one (not in a row, a wrap or a canvas,
-    /// which give no width), whatever their alignment (MEDIA-47); <c>Uniform</c> keeps the bitmap's ratio.
-    /// </summary>
-    private static bool Spans(Image image, ParentKind parent) =>
-        image.Stretch is Stretch.Fill or Stretch.UniformToFill && parent is not (ParentKind.Row or ParentKind.Wrap or ParentKind.Canvas);
-
-    private static bool Covers(Image image, ParentKind parent) =>
-        image.Stretch is Stretch.Fill or Stretch.UniformToFill
-        && parent is not (ParentKind.Column or ParentKind.Row or ParentKind.Wrap)
-        && image.HorizontalAlignment == global::Avalonia.Layout.HorizontalAlignment.Stretch
-        && image.VerticalAlignment == global::Avalonia.Layout.VerticalAlignment.Stretch;
 
     private static string Fit(Stretch stretch) => stretch switch
     {

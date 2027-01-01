@@ -62,7 +62,7 @@ internal static class DataGridLooks
 
         var padding = cell.Padding + (column is DataGridTextColumn ? content.Margin : default);
         var font = content is TextBlock text && column is DataGridTextColumn
-            ? $"font-size:{CssValues.Px(text.FontSize)};font-weight:{(int)text.FontWeight};color:{CssValues.Brush(text.Foreground) ?? "inherit"};"
+            ? $"font-size:{CssValues.Px(text.FontSize)};font-weight:{(int)text.FontWeight};color:{CssValues.Brush(text.Foreground) ?? "inherit"};{(text.TextTrimming == TextTrimming.None ? "text-overflow:clip;" : string.Empty)}"
             : string.Empty;
         return $"|>td:nth-child({place}){{{CssValues.Padding(padding)}{font}}}";
     }

@@ -101,4 +101,14 @@ internal static class SelfAlignment
         VerticalAlignment.Bottom => "flex-end",
         _ => null,
     };
+
+    /// <summary>
+    /// The place of a stretched only child its <c>MaxHeight</c> holds below its slot: centered, as <c>ArrangeCore</c>
+    /// centers a stretched control in its slot, where a growing flex item stays at the top (LAYOUT-306).
+    /// </summary>
+    public static string Held(Control control, bool scrolled) =>
+        double.IsInfinity(control.MaxHeight) || LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) ? string.Empty
+        : control.Margin.Top == 0 && control.Margin.Bottom == 0 ? "margin-top:auto;margin-bottom:auto;"
+        : scrolled ? BoxStyles.CenteredMark
+        : string.Empty;
 }

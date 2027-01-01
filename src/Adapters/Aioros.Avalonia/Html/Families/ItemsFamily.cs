@@ -12,7 +12,7 @@ internal static class ItemsFamily
     [
         new ControlWriter<ComboBox>(InputWriters.WriteSelect) { Rooted = true },
         new ControlWriter<TableView>(CollectionWriters.WriteTableView),
-        new ControlWriter<DataGrid>(DataGridWriters.WriteDataGrid),
+        new ControlWriter<DataGrid>(DataGridWriters.WriteDataGrid) { Rooted = true },
         new ControlWriter<ListBox>(ListWriters.WriteListBox),
         new ControlWriter<TabStrip>(ListWriters.WriteTabStrip),
         new ControlWriter<TabControl>(ListWriters.WriteTabControl),

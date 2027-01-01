@@ -183,7 +183,11 @@ internal sealed class WebRender : IAsyncDisposable
                 return;
             }
 
-            await route.FulfillAsync(new() { Status = 404 });
+            var parts = path.Split('/', 5);
+            var image = parts.Length == 5 && path.StartsWith("/_aioros/images/", StringComparison.Ordinal)
+                ? await global::Aioros.Avalonia.Hosting.AvaloniaResourceFiles.ReadImageAsync(parts[3], Uri.UnescapeDataString(parts[4].Split('/', 2)[0]), Uri.UnescapeDataString(parts[4].Split('/', 2)[1]), new Uri(route.Request.Url).Query, CancellationToken.None)
+                : null;
+            await (image is { } served ? route.FulfillAsync(new() { BodyBytes = served.Bytes, ContentType = served.ContentType }) : route.FulfillAsync(new() { Status = 404 }));
         });
         await tab.GotoAsync(Origin + "/", new() { WaitUntil = WaitUntilState.Load });
         await tab.EvaluateAsync("paths => Promise.all(paths.map(p => import(p).catch(() => 0))).then(() => document.fonts.ready).then(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))", requested.Where(static path => path != Scripts.Path).ToArray());

@@ -40,7 +40,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** an `Image` of an `avares://` asset with `AutomationProperties.Name`, a width and `Stretch="UniformToFill"`
 - **When** it is rendered
-- **Then** it is an `<img>` whose source is the address the app serves the asset's file at, `/_aioros/images/{the first eight bytes of the file's SHA-256 in hexadecimal}/{assembly}/{path}` (SSR-533), whose `alt` is the name, whose `width` and `height` are the bitmap size, and whose style has the width, `height:auto` and `object-fit:cover`; the page holds no data URI
+- **Then** it is an `<img>` whose source is the address the app serves the asset's file at, `/_aioros/images/{the first eight bytes of the file's SHA-256 in hexadecimal}/{assembly}/{path}` (SSR-533), whose `alt` is the name, whose `width` and `height` are the bitmap size, in a size container that has the width and the bitmap's size in its style (`--iw:2;--ih:2`) and that it covers (`width:100cqw;height:100cqh`, `object-fit:cover`, MEDIA-292); the page holds no data URI
 - **Given** images of a 40×20 JPEG, GIF, WebP and BMP asset
 - **Then** each is shown from its own file's address, with width 40 and height 20.
 
@@ -184,7 +184,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** an `Image` without a width or a height, stretched both ways in a panel over a cell, with `Stretch="UniformToFill"` (shadcn/ui's `absolute inset-0 h-full w-full object-cover`, Aioros.Cosmo's `login-04` and `signup-04` image column) and one with `Stretch="Fill"`, and one with `Stretch="UniformToFill"` in a vertical `StackPanel`
 - **When** the page is rendered
-- **Then** the first two fill their box as Avalonia arranges them (`width:100%;height:100%` with `object-fit:cover` and `object-fit:fill`), while the one in the stack, which Avalonia measures with no height, keeps `max-width:100%;height:auto`.
+- **Then** the first two fill their box as Avalonia arranges them, each bitmap as large as its slot (`width:100cqw;height:100cqh` with `object-fit:cover` and `object-fit:fill`) in a slot the panel stretches, while the one in the stack, which Avalonia measures with no height, is in a slot of its bitmap's ratio (`aspect-ratio:var(--iw)/var(--ih)`) that covers (MEDIA-292).
 
 ### MEDIA-24: An icon takes the size its parent gives icons
 
@@ -304,7 +304,7 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 
 - **Given** a 300×200 panel holding a 40×20 asset's `Image` with `Stretch="Fill"`, `Height="80"` and `VerticalAlignment="Bottom"` (Skies' mountain ridges), one with `Stretch="UniformToFill"` and `Height="60"` at the top, a 300 px column holding one with `Stretch="Fill"`, `Height="30"` and a margin of 10 on each side, and a row holding one with `Stretch="Fill"` and `Height="30"`, over a white page
 - **When** the page is rendered and laid out in Chromium
-- **Then** the images in the panel and the column are as wide as their slot (`width:100%`, `width:calc(100% - 20px)` with the margin), the one in the row keeps the bitmap's ratio (`width:auto`), a `Uniform` image keeps `width:auto`, and the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
+- **Then** the images in the panel and the column are as wide as their slot, the one with the margin 20 px narrower, the `Uniform` one fitted to its height in the middle of its slot, and the one in the row keeps the bitmap's ratio, the only slot sized by it (`aspect-ratio:var(--iw)/var(--ih)`, MEDIA-292); the web's pixels are the desktop render's: at most 3% of the sampled pixels differ.
 
 ## Effects and masks
 
@@ -813,3 +813,27 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** a transitioning content control with a short text in a grid cell at 1600 px set locally, and on a canvas at 1600 px under a container query, each from the matrix's cases
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** the control and its text are where the desktop draws them, the text 14 px high in its line.
+
+## Conformance, images
+
+### MEDIA-292: An image takes the room Avalonia measures and arranges it in
+
+*Precedent: `Image.MeasureOverride` desires its source fitted by `Stretch.CalculateSize` to the room it is measured with, and `Image.ArrangeOverride` fits the source again to the room it is arranged in, which `Layoutable.ArrangeCore` gives as the image's slot, or what it desired where it is aligned, clamped by its own limits, and centers in the slot where it stretches (Avalonia 12.2.1 `src/Avalonia.Controls/Image.cs:125-153`, `src/Avalonia.Base/Layout/Layoutable.cs:544-740`). The web wrote the bitmap at its own size beside `object-fit`, so a uniform image never grew to its room, and its own `Width` and `MinWidth` boxed the bitmap rather than the slot it is fitted in. The image is now a size container carrying its box (CSS Containment 3 container units), its room on an axis Avalonia measures without room the source's size or ratio (CSS Sizing 4 `aspect-ratio`, CSS Containment 2 `contain-intrinsic-size`), and the bitmap a fitted box aligned in it.*
+
+- **Given** the matrix's image, a 40 by 20 px bitmap, in a grid cell at 1600 px; with `Width=150`, `MinWidth=260` and `MinHeight=70` centered; with every size and limit in a stack at 390 px; in a grid cell sized by its content under `MaxWidth=90` and `MaxHeight=24`; on a canvas; in a vertical and a horizontal stack; in a wrap panel; docked; in a scroll viewer with `MaxHeight=24`; in a viewbox; in a stack under a maximum width
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each image's box and the colors it draws are where the desktop has them, within 2 px: a stretched one grown to its slot at its source's ratio, one aligned or in a panel sized by its content at its desired size, one with a minimum larger than its width boxed at the minimum and the bitmap fitted inside it.
+
+### MEDIA-293: Every stretch and stretch direction fits the bitmap as Avalonia does
+
+*Precedent: `MediaExtensions.CalculateScaling` scales the source to the room only for `Uniform`, `UniformToFill` and `Fill` with room on an axis, the least of the two scales for `Uniform`, the largest for `UniformToFill`, each axis's own for `Fill`, the scale of the axis with room for the other, and clamps it to at least 1 for `UpOnly` and at most 1 for `DownOnly`; `None` keeps the source's size (`src/Avalonia.Base/Media/MediaExtensions.cs:19-118`); `Image.Render` draws the scaled source centered in the image's bounds and clipped to them (`Image.cs:96-118`). The bitmap's pixels follow `object-fit` (`contain`, `cover`, `fill`, `none`, `scale-down`), with `object-view-box` cutting a source that may only grow to its box where it is larger (CSS Images 5), padding holding a filled one that may only shrink at its size, and a container query showing a covering one that may only shrink at its own size in a larger slot.*
+
+- **Given** an image of each `Stretch` (`None`, `Fill`, `Uniform`, `UniformToFill`) with each `StretchDirection` (`Both`, `DownOnly`, `UpOnly`), each in a grid cell at 1600 px, in a border at 390 px aligned to its top left, in a grid cell sized by its content under `MaxWidth=90` and `MaxHeight=24`, and 30 by 10 px in a grid cell
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each image's box and the colors of its bitmap are where the desktop draws them, within 2 px.
+
+### MEDIA-294: A bound image source or frame keeps one plan for every size
+
+- **Given** a uniform image 100 px wide whose source is bound to a model's bitmap, and a covering image that may only shrink whose source is bound, and a covering image in a border whose width and height are bound to the model
+- **When** the pages are compiled and rendered for a 40 by 20 px bitmap and for a 2 by 2 px one, and the framed one for both borders
+- **Then** the first page's plan is kept and writes the source's size in the slot's style (`--iw:40;--ih:20` and `--iw:2;--ih:2`) under the same classes; the framed image's plan is kept for an 80 px and a 120 px border under the same classes; the covering page's plan is not kept and says that `an Image that covers its box only while it shrinks (Stretch UniformToFill, StretchDirection DownOnly) is bound to a bitmap, whose size decides how it fills its box`, and the engine writes it for each bitmap.

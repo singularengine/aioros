@@ -316,6 +316,14 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"Border","parent":"<Panel FlowDirection=\"RightToLeft\"><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel></Panel>","width":390,"height":300,"xaml":"<Border {a} FlowDirection=\"LeftToRight\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
             """{"control":"Border","parent":"<Panel FlowDirection=\"RightToLeft\"><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel></Panel>","width":390,"height":300,"xaml":"<Border {a} FlowDirection=\"LeftToRight\" Margin=\"12,0,0,0\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-306")]
+    public Task AStretchedOnlyChildItsMaximumHeightHoldsBelowItsSlotIsCenteredInItAsync() =>
+        HoldsAsync(
+            """{"control":"Image","parent":"scroll","width":390,"sets":["MaxHeight=24"]}""",
+            """{"control":"Image","parent":"scroll","width":390,"sets":["MaxHeight=24","Margin=10,4"]}""",
+            """{"control":"Border","parent":"scroll","width":390,"sets":["MaxHeight=24"]}""");
+
     private Task HoldsAsync(params string[] cases) => HoldsAsync([], cases);
 
     private async Task HoldsAsync(ImmutableArray<Limit> limits, string[] cases)

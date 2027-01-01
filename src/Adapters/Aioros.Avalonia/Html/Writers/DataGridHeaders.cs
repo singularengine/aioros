@@ -26,7 +26,7 @@ internal static class DataGridHeaders
 {
     public static void Write(HtmlContext context, DataGrid grid, List<DataGridColumn> columns, List<DataGridColumnHeader?> headers, List<DataGridSorting?> sorts)
     {
-        var filler = DataGridWriters.Filled(grid, columns);
+        var filler = DataGridTracks.Filled(grid, columns);
         var indented = DataGridParts.Indent(grid) > 0;
         var paths = columns.ConvertAll(SortPath);
         context.Plan.Literal("<thead><tr>");
@@ -42,15 +42,9 @@ internal static class DataGridHeaders
             {
                 context.Write(content, ParentKind.Single);
             }
-            else if (Roomless(columns[index], headers[index]))
-            {
-                context.Plan.Literal("<span style=\"color:transparent\">");
-                context.Plan.Text(PlanValues.Format(header));
-                context.Plan.Literal("</span>");
-            }
             else
             {
-                context.Plan.Text(PlanValues.Format(header));
+                WriteText(context, header, Roomless(columns[index], headers[index]));
             }
 
             context.Plan.Literal("</th>");
@@ -60,6 +54,14 @@ internal static class DataGridHeaders
     }
 
     private const string SortAttribute = "data-aioros-sort";
+
+    /// <summary>A text header, in a span the header's content box clips, as the template's presenter clips it beside the glyph's room.</summary>
+    private static void WriteText(HtmlContext context, object? header, bool roomless)
+    {
+        context.Plan.Literal(roomless ? "<span style=\"color:transparent\">" : "<span>");
+        context.Plan.Text(PlanValues.Format(header));
+        context.Plan.Literal("</span>");
+    }
 
     /// <summary>
     /// The text a header's content presenter shows its string header in, which the app's <c>TextBlock</c> styles reach

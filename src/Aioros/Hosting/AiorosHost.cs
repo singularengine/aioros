@@ -269,6 +269,12 @@ public static partial class AiorosHost
 
     private sealed class PlanWarmup(AiorosApp app, IServiceProvider services, PageHandler handler, Microsoft.Extensions.Logging.ILogger<PlanWarmup> log) : BackgroundService
     {
+        public override Task StartAsync(CancellationToken cancellationToken)
+        {
+            Warmup.Announce(PlanExport.Pages(app), handler);
+            return base.StartAsync(cancellationToken);
+        }
+
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;

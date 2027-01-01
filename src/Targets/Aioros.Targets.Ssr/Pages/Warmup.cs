@@ -88,6 +88,20 @@ public static class Warmup
         Finished(log, compiled, outcomes.Count, (long)elapsed.TotalMilliseconds, null);
     }
 
+    /// <summary>
+    /// Notes, before the server takes requests, the routes the warm-up of <paramref name="pages"/> reports, as their
+    /// templates, those with parameters included, whatever URL the warm-up finds for them later. A request that compiles one
+    /// of them first leaves its report to the warm-up, since the server starts before the warm-up's first compile
+    /// (<c>BackgroundService</c> runs it on the pool); the warm-up reports what the request found for a page it does not
+    /// compile itself.
+    /// </summary>
+    public static void Announce(IEnumerable<PageDefinition> pages, PageHandler handler)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        ArgumentNullException.ThrowIfNull(handler);
+        handler.Plans.Warming(pages.Select(static page => page.Route));
+    }
+
     /// <summary>The pages the web renders, to precompile and warm: the app's pages but the native-only ones, then the special pages it has.</summary>
     public static ImmutableArray<PageDefinition> Planned(IEnumerable<PageDefinition> pages, params PageDefinition?[] special) =>
         [.. pages.Where(static page => !page.NativeOnly), .. special.OfType<PageDefinition>()];
@@ -114,6 +128,7 @@ public static class Warmup
         ArgumentNullException.ThrowIfNull(pages);
         ArgumentNullException.ThrowIfNull(handler);
         var list = pages.ToList();
+        Announce(list, handler);
         var samples = await WarmupRequests.SamplesAsync(list, services, cancellationToken);
         var outcomes = new List<WarmupOutcome>(list.Select(static page => new WarmupOutcome(page.Route, [], null)));
         var requests = new List<(PageDefinition Page, PageRequest Request, int Outcome)>();
@@ -143,6 +158,14 @@ public static class Warmup
         if (Hosting.LocalizedRequests.Supported(services) is [var first, ..])
         {
             PageCultures.Use(first.Culture, first.UICulture);
+        }
+
+        for (var at = 0; at < outcomes.Count; at++)
+        {
+            if (!outcomes[at].Unplanned && handler.Plans.Release(outcomes[at].Route) is { } unkept)
+            {
+                outcomes[at] = Reported(outcomes[at], unkept);
+            }
         }
 
         if (posts && await PostOnceAsync(requests, outcomes, services, handler, cancellationToken) is var (index, status))
@@ -313,6 +336,18 @@ public static class Warmup
     }
 
     internal const string Unwritten = "its plan cannot write a request of it: ";
+
+    /// <summary>The outcome of a page the warm-up did not compile itself, unplanned as the request that compiled it first found it.</summary>
+    private static WarmupOutcome Reported(WarmupOutcome outcome, UnkeptPlan unkept) =>
+        outcome with
+        {
+            Reason = NotReusable + (string.IsNullOrWhiteSpace(unkept.Failure) ? "no reason was recorded" : unkept.Failure),
+            Unplanned = true,
+            Deferred = false,
+            Skipped = false,
+            At = unkept.At,
+            Failures = unkept.Failures,
+        };
 
     /// <summary>
     /// What stops the page's plan writing a request's models, written as a request writes them, on a thread of the pool

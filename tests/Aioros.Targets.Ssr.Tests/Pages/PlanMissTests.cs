@@ -239,6 +239,99 @@ public sealed class PlanMissTests
         Assert.True(OperatingSystem.IsWindows() || mode == (UnixFileMode.UserRead | UnixFileMode.UserWrite), $"The log was created {mode}.");
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-994")]
+    public async Task ARequestThatMeetsItsPagesCompileInFlightSharesItAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var site = Unkept();
+        var page = Site.Page(() => new Model());
+        var hold = site.Engine.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var listener = Listen(services.GetRequiredService<IMeterFactory>(), (_, tags) =>
+        {
+            if ((string?)tags[PlanMisses.ReasonTag] == PlanMisses.NotPrecompiled)
+            {
+                reached.TrySetResult();
+            }
+        });
+
+        var warming = Warmup.RunAsync([page], new ServiceCollection().BuildServiceProvider(), site.Handler, cancellationToken);
+        await site.Engine.Holding.Task.WaitAsync(cancellationToken);
+        site.Engine.Holding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var request = site.Handler.GetAsync(With(Site.Http(), services), page);
+        await reached.Task.WaitAsync(cancellationToken);
+        var compiledAgain = site.Engine.Holding.Task.IsCompleted;
+        hold.SetResult();
+        await request.WaitAsync(cancellationToken);
+        var outcome = Assert.Single(await warming.WaitAsync(cancellationToken));
+
+        Assert.False(compiledAgain);
+        Assert.Equal((2, 1), (site.Engine.Renders.Count, site.Engine.Answers));
+        Assert.Equal((true, "not reusable: " + Failure, At), (outcome.Unplanned, outcome.Reason, outcome.At));
+        Assert.DoesNotContain(logs.Entries, static entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level >= LogLevel.Warning);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-995")]
+    public async Task ARequestThatCompilesItsPageBeforeTheWarmupLeavesTheReportToTheWarmupAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var site = Unkept();
+        var page = Site.Page(() => new Model());
+        var hold = site.Engine.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Warmup.Announce([page], site.Handler);
+
+        var request = site.Handler.GetAsync(With(Site.Http(), services), page);
+        await site.Engine.Holding.Task.WaitAsync(cancellationToken);
+        var warming = Warmup.RunAsync([page], new ServiceCollection().BuildServiceProvider(), site.Handler, cancellationToken);
+        hold.SetResult();
+        await request.WaitAsync(cancellationToken);
+        var outcome = Assert.Single(await warming.WaitAsync(cancellationToken));
+
+        Assert.Equal((2, 1), (site.Engine.Renders.Count, site.Engine.Answers));
+        Assert.Equal((true, "not reusable: " + Failure, At), (outcome.Unplanned, outcome.Reason, outcome.At));
+        Assert.DoesNotContain(logs.Entries, static entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level >= LogLevel.Warning);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-996")]
+    public async Task ARequestForARouteWithParametersLeavesItsReportToTheWarmupThatFindsNoUrlForItAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var logs = new RecordedLogs();
+        var services = new ServiceCollection().AddLogging(logging => logging.AddProvider(logs)).AddAiorosPages(new SsrOptions()).BuildServiceProvider();
+        var site = Unkept();
+        var book = new PageDefinition("/book/{id}", "Pages/book/[id]/Page.axaml", _ => new Model(), []);
+        var tags = new PageDefinition("/tags/{tag}", "Pages/tags/[tag]/Page.axaml", _ => new Model(), []);
+        Warmup.Announce([book, tags], site.Handler);
+
+        var first = With(Site.Http(), services);
+        first.Request.Path = "/book/1";
+        await site.Handler.GetAsync(first, book);
+        var before = logs.Entries.Count(static entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level >= LogLevel.Warning);
+        var outcomes = await Warmup.RunAsync([book, tags], new ServiceCollection().BuildServiceProvider(), site.Handler, cancellationToken);
+        var later = With(Site.Http(), services);
+        later.Request.Path = "/tags/1";
+        await site.Handler.GetAsync(later, tags);
+
+        Assert.Equal(0, before);
+        Assert.Equal((true, false, "not reusable: " + Failure, At), (outcomes[0].Unplanned, outcomes[0].Deferred, outcomes[0].Reason, outcomes[0].At));
+        Assert.Equal((false, true), (outcomes[1].Unplanned, outcomes[1].Deferred));
+        var warning = Assert.Single(logs.Entries, static entry => entry.Category == "Aioros.Pages.PlanMisses" && entry.Level >= LogLevel.Warning);
+        Assert.Equal("Pages/lab/Page.axaml(12,6): /tags/{tag} cannot keep a plan, so the engine renders every request of it: " + Failure, warning.Message);
+    }
+
+    private const string Failure = "the plan's style sheet lacks \".k1{}\"";
+
+    private static SourcePosition At { get; } = new("Pages/lab/Page.axaml", 12, 6);
+
+    private static Site Unkept() => new() { Engine = { Reusable = false, Failure = Failure, FailureAt = At } };
+
     private static DefaultHttpContext Get()
     {
         var http = Site.Http();

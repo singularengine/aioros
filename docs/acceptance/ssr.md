@@ -1269,6 +1269,52 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 *Precedent: Phoenix LiveView keys a connection's subscriptions by topic, so subscribing twice delivers once; ASP.NET Core's query limits bound the stream's request, not the work each name asks for.*
 
+### SSR-997: A view whose text grew gets only the appended part
+
+- **Given** the stream of SSR-468, whose `open` event carries the server's epoch (`DataVersions.Epoch`), on a view whose data is `{"text":"Hello","count":1}`, then `{"text":"Hello, world","count":1}`, then the same again
+- **When** `sales` is invalidated three times
+- **Then** the first invalidation sends the `data` event of SSR-468; the second a `delta` event `{"epoch":"{epoch}","clock":2,"view":"{key}","base":"{tag of the first answer}","at":"{tag of the second}","edits":[{"p":"/data/text","o":5,"t":", world"}]}`, where `clock` is the data clock (`DataVersions.Clock`) noted before the view's loader ran, a tag is `LiveDeltas.Tag` of the view's answer and `p` a JSON Pointer; the third, whose answer did not change, a `delta` with no edits; each is followed by its `keys` event.
+
+*Precedent: the Vercel AI SDK's `text-delta` parts, OpenAI's `response.output_text.delta` and Anthropic's `content_block_delta` carry only the new text, tied to the part it extends; RFC 3229 names the instance a delta applies to by its entity tag; Phoenix LiveView sends a connection only the dynamics that changed since its last render.*
+
+### SSR-998: A change that is not an append sends the full value
+
+- **Given** the stream of SSR-997 on a view whose data goes `{"text":"Hello","count":1}`, `{"text":"Hello!","count":1}`, `{"text":"Hello!","count":2}`, then `{"text":"Help","count":2}`
+- **When** `sales` is invalidated four times
+- **Then** the stream sends a `data` event, a `delta` appending `!` at 5, then a `data` event for the changed number and one for the text that no longer starts with the one before, each with the view's whole answer as SSR-468.
+
+*Precedent: RFC 3229's server answers the full instance when it cannot express the change as a delta against the base; a JSON Patch (RFC 6902) `replace` carries the whole new value.*
+
+### SSR-999: A delta starts at a whole character
+
+- **Given** the stream of SSR-997 on a view whose text goes `cafe`, `café` with a combining accent (`e` and U+0301), `café 👍`, `café 👍🏽` (the thumb and a skin tone modifier), `café 👍🏽 ` and the high half of a surrogate pair, then `café 👍🏽 👋`
+- **When** `sales` is invalidated after each
+- **Then** the deltas are `{"o":3,"t":"é"}` (the `e` sent again with its accent), `{"o":5,"t":" 👍"}`, `{"o":6,"t":"👍🏽"}` (the thumb sent again with its modifier) and `{"o":10,"t":" �"}`, since a half pair is written as U+FFFD; the text that completes the pair no longer starts with the one before, so it goes as a full `data` event. A delta's text is always whole grapheme clusters, never half a pair.
+
+*Precedent: Unicode's extended grapheme clusters (UAX #29), which .NET's `StringInfo` follows; System.Text.Json writes a lone surrogate as U+FFFD; editors and terminals that stream model output cut on grapheme boundaries so a combining mark or a modifier is not drawn alone.*
+
+### SSR-1000: A new stream starts from a full value
+
+- **Given** a stream of SSR-997 that sent the view's `data` event and then closed, and another server (another epoch) that never streamed it
+- **When** a new stream for the same page and view opens on each, the view's text has grown, and `sales` is invalidated
+- **Then** each new stream sends a full `data` event for the view, never a `delta`, since a stream diffs only against the answers it sent itself, and its `open` event carries its own server's epoch.
+
+*Precedent: Phoenix LiveView renders a socket that joins again in full, its diffs counting from that render; SignalR's streams end with their connection and start over.*
+
+### SSR-1001: A view over the limit still streams its appends
+
+- **Given** the stream of SSR-997 with a live data limit of 200 bytes, on a view whose text is 200 characters long and grows by 20 characters at each invalidation
+- **When** `sales` is invalidated three times, then a fourth after 300 characters were appended at once
+- **Then** the first invalidation sends only its `keys` event (SSR-469), so the app refetches the view, and the next two a `delta` each, whose base is the answer the stream read before, since each delta fits the limit; the fourth, whose delta is larger than the limit, sends only its `keys` event.
+
+### SSR-1002: A live page's data answer names the data clock it was read at
+
+- **Given** the live page of SSR-468 and a page that is not live, served by `/_data` (`MapPageData`), after `sales` was invalidated twice
+- **When** the installed app asks `/_data/live`, `/_data/live` for the view alone (`X-Aioros-View`) and the other page's data
+- **Then** both answers of the live page carry `X-Aioros-Live-At: {epoch}.2`, the stamp (`DataVersions.Stamp`) noted before their loaders ran, as a delta carries its clock (SSR-997), and the other page's answer carries none.
+
+*Precedent: SSR-990's stamp, which a live page's HTML carries for its stream; HTTP's `Last-Modified` names when the representation was read; Kafka's and Mercure's event ids let a reader skip what it has already seen.*
+
 ## Upload
 
 ### SSR-139: Pages with uploads post as multipart

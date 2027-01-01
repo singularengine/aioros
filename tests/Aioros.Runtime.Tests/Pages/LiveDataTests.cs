@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Aioros.Pages;
 using Aioros.Runtime.Pages;
 
@@ -51,6 +52,192 @@ public sealed class LiveDataTests
         await invalidations.MoveNextAsync();
 
         Assert.Equal(["/_live?keys=sales&page=%2Fboard%3Ftab%3D2"], server.Requests);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-160")]
+    public async Task ADeltaAppliesToTheViewsAnswerTheAppHoldsAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (held, there, friend) = ("Hi 👍", "Hi 👍🏽 there", "Hi 👍🏽 there, friend");
+        var server = new Script(
+            [Open("e1") + Keys + Delta("e1", Tag(held), Tag(there), 3, "👍🏽 there") + Keys + Delta("e1", Tag(there), Tag(friend), there.Length, ", friend") + Keys],
+            held);
+        var (results, invalidations) = Watch(server, token);
+        var page = Board();
+        var request = PageRequest.For("/board");
+
+        var reads = new List<object?>();
+        for (var time = 0; time < 3; time++)
+        {
+            await invalidations.MoveNextAsync();
+            reads.Add((await results.LoadViewAsync(page, request, 0, token)).Outcome.Data);
+        }
+
+        await invalidations.DisposeAsync();
+        Assert.Equal([held, there, friend], reads);
+        Assert.Equal(1, server.Fetches);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-161")]
+    public async Task ADeltaWhoseBaseOrResultDoesNotMatchFallsBackToTheDataEndpointAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (held, grown) = ("Hi 👍", "Hi 👍 there");
+        var server = new Script(
+            [Open("e1") + Keys
+                + Delta("e1", Tag("Hi"), Tag(grown), held.Length, " there") + Keys
+                + Delta("e1", Tag(held), Tag("Hi 👍 elsewhere"), held.Length, " there") + Keys
+                + Delta("e1", Tag(held), Tag(grown), held.Length + 9, " there") + Keys],
+            held);
+        var (results, invalidations) = Watch(server, token);
+        var page = Board();
+        var request = PageRequest.For("/board");
+
+        var reads = new List<object?>();
+        for (var time = 0; time < 4; time++)
+        {
+            await invalidations.MoveNextAsync();
+            reads.Add((await results.LoadViewAsync(page, request, 0, token)).Outcome.Data);
+        }
+
+        await invalidations.DisposeAsync();
+        Assert.Equal([held, held, held, held], reads);
+        Assert.Equal(4, server.Fetches);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-162")]
+    public async Task ADeltaFromAnotherEpochOrAfterAReconnectFallsBackToTheDataEndpointAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (held, grown) = ("Hi 👍", "Hi 👍 there");
+        var server = new Script(
+            [
+                Open("e1") + Keys + Delta("e2", Tag(held), Tag(grown), held.Length, " there") + Keys,
+                Open("e1") + Delta("e1", Tag(held), Tag(grown), held.Length, " there") + Keys,
+            ],
+            held);
+        var (results, invalidations) = Watch(server, token);
+        var page = Board();
+        var request = PageRequest.For("/board");
+
+        await invalidations.MoveNextAsync();
+        await results.LoadViewAsync(page, request, 0, token);
+        await invalidations.MoveNextAsync();
+        var otherEpoch = (await results.LoadViewAsync(page, request, 0, token)).Outcome.Data;
+        await invalidations.MoveNextAsync();
+        var reopened = invalidations.Current.All;
+        await invalidations.MoveNextAsync();
+        var afterGap = (await results.LoadViewAsync(page, request, 0, token)).Outcome.Data;
+
+        await invalidations.DisposeAsync();
+        Assert.Equal((held, true, held), (otherEpoch, reopened, afterGap));
+        Assert.Equal(3, server.Fetches);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-164")]
+    public async Task ADeltaOlderThanTheAnswerTheAppFetchedLeavesThatAnswerShownAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var held = "Hi 👍 there";
+        var server = new Script(
+            [Open("e1") + Keys
+                + Delta("e1", Tag("Hi 👍"), Tag("Hi 👍 the"), 5, " the", clock: 4) + Keys
+                + Delta("e1", Tag("Hi 👍 th"), Tag("Hi 👍 there!"), 5, " there!", clock: 6) + Keys
+                + Delta("e1", Tag("Hi 👍"), Tag("Hi 👍 the"), 5, " the", clock: 4) + Keys],
+            held,
+            ["e1.5", "e0.9"]);
+        var (results, invalidations) = Watch(server, token);
+        var page = Board();
+        var request = PageRequest.For("/board");
+
+        var reads = new List<(object? Data, int Fetches)>();
+        for (var time = 0; time < 4; time++)
+        {
+            await invalidations.MoveNextAsync();
+            var data = (await results.LoadViewAsync(page, request, 0, token)).Outcome.Data;
+            reads.Add((data, server.Fetches));
+        }
+
+        await invalidations.DisposeAsync();
+        Assert.Equal([(held, 1), (held, 1), (held, 2), (held, 3)], reads);
+    }
+
+    private const string Keys = "event: keys\ndata: sales\n\n";
+
+    private static string Open(string epoch) => "event: open\ndata: " + epoch + "\n\n";
+
+    private static string Answer(string text) => "{\"data\":" + JsonSerializer.Serialize(text) + ",\"keys\":[\"sales\"]}";
+
+    private static string Tag(string text) => LiveDeltas.Tag(JsonElement.Parse(Answer(text)));
+
+    private static string Delta(string epoch, string from, string to, int offset, string text, long? clock = null)
+    {
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("epoch", epoch);
+            if (clock is { } read)
+            {
+                writer.WriteNumber("clock", read);
+            }
+
+            writer.WriteString("view", Sales);
+            writer.WriteString("base", from);
+            writer.WriteString("at", to);
+            writer.WriteStartArray("edits");
+            writer.WriteStartObject();
+            writer.WriteString("p", "/data");
+            writer.WriteNumber("o", offset);
+            writer.WriteString("t", text);
+            writer.WriteEndObject();
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        return "event: delta\ndata: " + Encoding.UTF8.GetString(buffer.WrittenSpan) + "\n\n";
+    }
+
+    private static (RemoteLoaderResults Results, IAsyncEnumerator<Aioros.Runtime.Caching.Invalidation> Invalidations) Watch(Script server, CancellationToken token)
+    {
+        var http = new HttpClient(server) { BaseAddress = new Uri("https://app.example.test/") };
+        var results = new RemoteLoaderResults(http);
+        var reconnection = new LiveReconnection(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(), static () => 0);
+        var live = (ILiveKeys)new RemoteLiveKeys(http, reconnection, results);
+        return (results, live.WatchAsync(Board(), PageRequest.For("/board"), [[], ["sales"]], token).GetAsyncEnumerator(token));
+    }
+
+    private sealed class Script(string[] streams, string fetched, string[]? stamps = null) : HttpMessageHandler
+    {
+        private int _streams;
+
+        private int _fetches;
+
+        public int Fetches => Volatile.Read(ref _fetches);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == RemoteLiveKeys.Path)
+            {
+                var index = Interlocked.Increment(ref _streams) - 1;
+                return Task.FromResult(index < streams.Length
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(streams[index], Encoding.UTF8, "text/event-stream") }
+                    : new HttpResponseMessage(HttpStatusCode.NoContent));
+            }
+
+            var fetch = Interlocked.Increment(ref _fetches) - 1;
+            var answer = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"type\":\"data\",\"segments\":[],\"views\":{\"" + Sales + "\":" + Answer(fetched) + "}}", Encoding.UTF8, "application/json") };
+            if (stamps is { Length: > 0 })
+            {
+                answer.Headers.Add(RemoteLoaderResults.StampHeader, stamps[Math.Min(fetch, stamps.Length - 1)]);
+            }
+
+            return Task.FromResult(answer);
+        }
     }
 
     private static PageDefinition Board() =>

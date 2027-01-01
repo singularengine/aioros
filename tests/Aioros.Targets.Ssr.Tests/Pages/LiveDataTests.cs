@@ -4,6 +4,7 @@ using System.Security.Claims;
 using Aioros.Functions;
 using Aioros.Pages;
 using Aioros.Runtime.Caching;
+using Aioros.Targets.Ssr.Data;
 using Aioros.Targets.Ssr.Hosting;
 using Aioros.Targets.Ssr.Live;
 using Microsoft.AspNetCore.Builder;
@@ -165,6 +166,225 @@ public sealed class LiveDataTests
         Assert.Same(open.User, close.User);
     }
 
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-997")]
+    public async Task AViewWhoseTextGrewGetsOnlyTheAppendedPartAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var texts = new Texts(("Hello", 1), ("Hello, world", 1), ("Hello, world", 1));
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Growing(texts));
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        await using var events = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+
+        var sent = await ReadAsync(versions, events, 3);
+
+        Assert.Equal(versions.Epoch, events.Opened);
+        Assert.Equal(["data", "keys", "delta", "keys", "delta", "keys"], sent.Select(static item => item.Type));
+        Assert.Equal(
+            "{\"epoch\":\"" + versions.Epoch + "\",\"clock\":2,\"view\":\"" + Sales + "\",\"base\":\"" + Tag("Hello", 1) + "\",\"at\":\"" + Tag("Hello, world", 1) + "\",\"edits\":[{\"p\":\"/data/text\",\"o\":5,\"t\":\", world\"}]}",
+            sent[2].Data);
+        Assert.Equal("{\"epoch\":\"" + versions.Epoch + "\",\"clock\":3,\"view\":\"" + Sales + "\",\"base\":\"" + Tag("Hello, world", 1) + "\",\"at\":\"" + Tag("Hello, world", 1) + "\",\"edits\":[]}", sent[4].Data);
+        Assert.Equal(Answer("Hello", 1), Assert.Single(View(sent[0].Data)));
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-998")]
+    public async Task AChangeThatIsNotAnAppendSendsTheFullValueAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var texts = new Texts(("Hello", 1), ("Hello!", 1), ("Hello!", 2), ("Help", 2));
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Growing(texts));
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        await using var events = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+
+        var sent = (await ReadAsync(versions, events, 4)).Where(static item => item.Type != "keys").ToList();
+
+        Assert.Equal(["data", "delta", "data", "data"], sent.Select(static item => item.Type));
+        Assert.Equal("[{\"p\":\"/data/text\",\"o\":5,\"t\":\"!\"}]", Edits(sent[1].Data));
+        Assert.Equal([Answer("Hello!", 2), Answer("Help", 2)], [.. View(sent[2].Data), .. View(sent[3].Data)]);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-999")]
+    public async Task ADeltaStartsAtAWholeCharacterAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var texts = new Texts(("cafe", 1), ("cafe\u0301", 1), ("cafe\u0301 👍", 1), ("cafe\u0301 👍🏽", 1), ("cafe\u0301 👍🏽 \uD83D", 1), ("cafe\u0301 👍🏽 👋", 1));
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Growing(texts));
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        await using var events = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+
+        var sent = (await ReadAsync(versions, events, 6)).Where(static item => item.Type != "keys").ToList();
+
+        Assert.Equal(["data", "delta", "delta", "delta", "delta", "data"], sent.Select(static item => item.Type));
+        Assert.Equal(
+            [(3, "e\u0301"), (5, " 👍"), (6, "👍🏽"), (10, " \uFFFD")],
+            sent.Skip(1).Take(4).Select(static item => Assert.Single(Parsed(item.Data).GetProperty("edits").EnumerateArray().Select(static edit => (edit.GetProperty("o").GetInt32(), edit.GetProperty("t").GetString()!)))));
+        Assert.Equal(Answer("cafe\u0301 👍🏽 👋", 1), Assert.Single(View(sent[5].Data)));
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-1000")]
+    public async Task ANewStreamStartsFromAFullValueAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var texts = new Texts(("Hello", 1), ("Hello, world", 1));
+        var others = new Texts(("Hello, world", 1));
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Growing(texts));
+        await using var restarted = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, Growing(others));
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        var fresh = restarted.Services.GetRequiredService<DataVersions>();
+
+        var first = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+        var before = await ReadAsync(versions, first, 1);
+        await first.DisposeAsync();
+        await using var again = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+        var after = await ReadAsync(versions, again, 1);
+        await using var elsewhere = await OpenAsync(restarted, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+        var other = await ReadAsync(fresh, elsewhere, 1);
+
+        Assert.Equal(["data", "keys"], before.Select(static item => item.Type));
+        Assert.Equal(["data", "keys"], after.Select(static item => item.Type));
+        Assert.Equal(["data", "keys"], other.Select(static item => item.Type));
+        Assert.Equal(Answer("Hello, world", 1), Assert.Single(View(after[0].Data)));
+        Assert.Equal((versions.Epoch, fresh.Epoch), (again.Opened, elsewhere.Opened));
+        Assert.NotEqual(versions.Epoch, fresh.Epoch);
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-1001")]
+    public async Task AViewOverTheLimitStillStreamsItsAppendsAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var start = new string('a', 200);
+        var chunk = new string('b', 20);
+        var texts = new Texts((start, 1), (start + chunk, 1), (start + chunk + chunk, 1), (start + chunk + chunk + new string('c', 300), 1));
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero, LiveDataBytes = 200 }, Growing(texts));
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        await using var events = await OpenAsync(app, "/_live?keys=sales&page=%2Flive" + SalesView, token, Contract);
+
+        var sent = await ReadAsync(versions, events, 4);
+
+        Assert.Equal(["keys", "delta", "keys", "delta", "keys", "keys"], sent.Select(static item => item.Type));
+        Assert.Equal([Tag(start, 1), Tag(start + chunk, 1)], [Parsed(sent[1].Data).GetProperty("base").GetString(), Parsed(sent[3].Data).GetProperty("base").GetString()]);
+        Assert.Equal("[{\"p\":\"/data/text\",\"o\":220,\"t\":\"" + chunk + "\"}]", Edits(sent[3].Data));
+        Assert.All(sent, static item => Assert.True(System.Text.Encoding.UTF8.GetByteCount(item.Data) <= 200));
+    }
+
+    [Fact(Timeout = 60_000)]
+    [Trait("AC", "SSR-1002")]
+    public async Task ALivePagesDataAnswerNamesTheDataClockItWasReadAtAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var live = Live(new ConcurrentQueue<string>());
+        var still = new PageDefinition("/still", "Pages/still/Page.axaml", static _ => null, []) { DataContract = Contract };
+        await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero }, live, data: [live, still]);
+        var versions = app.Services.GetRequiredService<DataVersions>();
+        versions.Invalidate("sales");
+        versions.Invalidate("sales");
+        using var client = app.GetTestClient();
+
+        async Task<string?> StampAsync(string address, string? view = null)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(address, UriKind.Relative));
+            request.Headers.Add("X-Aioros-Contract", Contract);
+            if (view is not null)
+            {
+                request.Headers.Add(Aioros.Runtime.Pages.RemoteLoaderResults.ViewHeader, view);
+            }
+
+            using var response = await client.SendAsync(request, token);
+            Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+            return response.Headers.TryGetValues(Aioros.Runtime.Pages.RemoteLoaderResults.StampHeader, out var values) ? string.Join(",", values) : null;
+        }
+
+        var page = await StampAsync("/_data/live");
+        var view = await StampAsync("/_data/live", Sales);
+        var other = await StampAsync("/_data/still");
+
+        Assert.Equal((versions.Epoch + ".2", versions.Epoch + ".2"), (page, view));
+        Assert.Null(other);
+    }
+
+    private static async Task<List<(string Type, string Data)>> ReadAsync(DataVersions versions, Events events, int invalidations)
+    {
+        var sent = new List<(string Type, string Data)>();
+        for (var time = 0; time < invalidations; time++)
+        {
+            versions.Invalidate("sales");
+            do
+            {
+                sent.Add(await events.NextAsync());
+            }
+            while (sent[^1].Type is not ("keys" or null));
+        }
+
+        return sent;
+    }
+
+    private static System.Text.Json.JsonElement Parsed(string data) => System.Text.Json.JsonElement.Parse(data);
+
+    private static string Edits(string data) => Parsed(data).GetProperty("edits").GetRawText();
+
+    private static IEnumerable<string> View(string data) => Parsed(data).GetProperty("views").EnumerateObject().Select(static view => view.Value.GetRawText());
+
+    private static string Answer(string text, int count)
+    {
+        var buffer = new System.Buffers.ArrayBufferWriter<byte>();
+        using (var writer = new System.Text.Json.Utf8JsonWriter(buffer, new System.Text.Json.JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            writer.WriteStartObject();
+            writer.WritePropertyName("data");
+            WriteText(writer, (text, count));
+            writer.WriteStartArray("keys");
+            writer.WriteStringValue("sales");
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static string Tag(string text, int count) => Aioros.Runtime.Pages.LiveDeltas.Tag(Parsed(Answer(text, count)));
+
+    private static void WriteText(System.Text.Json.Utf8JsonWriter writer, (string Text, int Count) data)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("text", data.Text);
+        writer.WriteNumber("count", data.Count);
+        writer.WriteEndObject();
+    }
+
+    private static PageDefinition Growing(Texts texts) =>
+        new PageDefinition("/live", "Pages/live/Page.axaml", static _ => null, [], Live: true)
+        {
+            DataContract = Contract,
+            Views =
+            [
+                new ViewInstance(Sales, 0, new ViewDefinition("Views/Sales.axaml", static _ => null)
+                {
+                    Loader = new LoaderDefinition(
+                        (services, _, _) =>
+                        {
+                            services.GetRequiredService<IDataKeys>().Read("sales");
+                            return ValueTask.FromResult(new LoaderOutcome(texts.Next()));
+                        },
+                        static (_, _) => null)
+                    {
+                        Write = static (writer, data) => WriteText(writer, ((string, int))data!),
+                        Read = static _ => null,
+                    },
+                }),
+            ],
+        };
+
+    private sealed class Texts(params (string Text, int Count)[] texts)
+    {
+        private int _next;
+
+        public (string Text, int Count) Next() => texts[Math.Min(Interlocked.Increment(ref _next) - 1, texts.Length - 1)];
+    }
+
     private static PageDefinition Live(ConcurrentQueue<string> runs)
     {
         var count = 0;
@@ -194,7 +414,7 @@ public sealed class LiveDataTests
         };
     }
 
-    private static async Task<WebApplication> StartAsync(SsrOptions options, PageDefinition? page = null, TimeProvider? clock = null, Aioros.Events.IEventBus? bus = null)
+    private static async Task<WebApplication> StartAsync(SsrOptions options, PageDefinition? page = null, TimeProvider? clock = null, Aioros.Events.IEventBus? bus = null, IEnumerable<PageDefinition>? data = null)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
@@ -221,6 +441,11 @@ public sealed class LiveDataTests
             return next(http);
         });
         app.MapLiveKeys(page is null ? [] : [page]);
+        if (data is not null)
+        {
+            app.MapPageData(data);
+        }
+
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
     }
@@ -236,7 +461,9 @@ public sealed class LiveDataTests
 
         var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
         var events = new Events(client, response, SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token));
-        Assert.Equal("open", (await events.NextAsync()).Type);
+        var opened = await events.NextAsync();
+        Assert.Equal("open", opened.Type);
+        events.Opened = opened.Data;
         return events;
     }
 
@@ -247,6 +474,8 @@ public sealed class LiveDataTests
 
     private sealed class Events(HttpClient client, HttpResponseMessage response, IAsyncEnumerator<SseItem<string>> events) : IAsyncDisposable
     {
+        public string? Opened { get; set; }
+
         public async Task<(string Type, string Data)> NextAsync() => await events.MoveNextAsync() ? (events.Current.EventType, events.Current.Data) : default;
 
         public async ValueTask DisposeAsync()

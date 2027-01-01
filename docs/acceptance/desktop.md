@@ -327,6 +327,44 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **When** a later invalidation of that view arrives without data, and the app asks for the view
 - **Then** the view's results are requested from `/_data`.
 
+### DESKTOP-160: A delta applies to the view's answer the app holds
+
+- **Given** the installed app's stream for the live page `/board` (`RemoteLiveKeys` with `RemoteLoaderResults`), opened with the epoch `e1`, whose first invalidation comes with keys only, so the app reads the view's answer `{"data":"Hi 👍","keys":["sales"]}` from `/_data`
+- **When** the next invalidation comes after a `delta` of epoch `e1` whose base is that answer's tag, whose edit is `{"p":"/data","o":3,"t":"👍🏽 there"}` and whose `at` is the tag of what it makes, and the one after with a delta on that result appending `, friend`
+- **Then** the app's reads of the view give `Hi 👍🏽 there`, then `Hi 👍🏽 there, friend`, with no request beyond the first `/_data`: an edit keeps the held text up to its offset and appends its text.
+
+*Precedent: RFC 3229's client applies a delta to the instance whose entity tag it named; the Vercel AI SDK's client appends each `text-delta` to the text part its id names.*
+
+### DESKTOP-161: A delta whose base or result does not match falls back to `/_data`
+
+- **Given** the stream of DESKTOP-160, the app holding the view's answer `Hi 👍`
+- **When** invalidations come after a delta naming another base, after one naming this base whose `at` is not the tag of what its edits make, and after one whose offset is past the end of the held text
+- **Then** the app applies none of them: each read of the view after them asks `/_data` and gives its answer, as an invalidation with keys only does (DESKTOP-108).
+
+*Precedent: RFC 3229's client discards a delta it cannot apply to its instance and asks for the full one; the Vercel AI SDK's client throws on a `text-delta` for a part it never started.*
+
+### DESKTOP-162: A delta from another epoch or after a reconnect falls back to `/_data`
+
+- **Given** the stream of DESKTOP-160, opened with the epoch `e1`, the app holding the view's answer
+- **When** a delta of the epoch `e2` arrives on it, whose base and result match; then the stream ends and opens again, and before any other invalidation a delta of `e1` arrives whose base is the answer the app held before the gap
+- **Then** neither is applied: the read after the first asks `/_data`; the reopened stream reports everything invalidated (DESKTOP-78) and drops the answers held before it, so the read after its delta asks `/_data` too.
+
+*Precedent: SSR-990's stamp names the epoch it counts in; Phoenix LiveView rejoins a socket from a full render; Mercure sends a subscriber whose `Last-Event-ID` it does not know back to the full state.*
+
+### DESKTOP-164: A delta older than the answer the app fetched leaves that answer shown
+
+- **Given** the stream of DESKTOP-160, opened with the epoch `e1`, whose first invalidation comes with keys only, and `/_data` answering the view's `Hi 👍 there` with `X-Aioros-Live-At: e1.5` (SSR-1002), then with `X-Aioros-Live-At: e0.9` (another server's clock)
+- **When** the next invalidation comes after a delta of epoch `e1` read at clock 4, whose base and result are other answers (one the fetch already outran), the one after with a delta read at clock 6 whose base is another answer still, and the last with a delta read at clock 4 again, after the app fetched the `e0.9` answer
+- **Then** the read after the first gives `Hi 👍 there` with no request, since the answer held was read at a later clock of the same epoch; the reads after the second and the last ask `/_data`, since that delta was read after the held answer, and clocks of two epochs are never compared.
+
+*Precedent: Kafka's consumers skip the records below the offset they committed; Mercure's and the HTML EventSource's `Last-Event-ID` resume after what the reader has seen; SSR-990's stamp compares clocks only within one epoch.*
+
+### DESKTOP-163: A live view whose text streams shows each part without refetching
+
+- **Given** the installed app showing a live page whose view shows a reply of 200 characters, which it read from `/_data`, from a server whose live data limit (200 bytes) is smaller than the view's answer
+- **When** the server appends ` and more` to the reply four times, invalidating `reply` each time
+- **Then** after each the view shows the whole reply so far and keeps its view model; the first invalidation refetches the view over `/_data`, since the stream had sent nothing yet, and the next three make no request, the stream carrying only their appended text.
+
 ### DESKTOP-109: One message handler covers the installed app's data, live stream and server functions
 
 - **Given** the installed app with a server address and a message handler added with `ConfigureHttpClientDefaults`

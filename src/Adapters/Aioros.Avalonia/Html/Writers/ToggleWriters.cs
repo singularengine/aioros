@@ -6,6 +6,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
@@ -277,7 +278,7 @@ internal static class ToggleWriters
             WriteCommandRadio(context, radio, look);
         }
 
-        BoundContent(context, radio);
+        OneLineTexts.Write(context, ItemLooks.Part<ContentPresenter>(radio, "PART_ContentPresenter"), radio.Content, () => BoundContent(context, radio));
         context.Plan.Literal("</label>");
     }
 

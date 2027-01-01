@@ -771,3 +771,14 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** a right-to-left stack 300 px wide holding a 100 px high border with a text tool tip shown at once and, below it, a border with a context menu, and the overlay module
 - **When** the pointer rests on the first at 200, 40 in Chromium until the tip shows, and the second is right-clicked at 200, 140, and at 5, 140
 - **Then** the tip's bubble ends at the pointer and starts left of it, 20 px below it, the menu's right edge is at the pointer, and where it would leave the page on the left it opens right of the pointer instead.
+
+## Conformance, expanders
+
+### NAVIGATION-160: An expander's content is placed where its presenter's content alignments put it
+
+*Precedent: Fluent's expander content is a border holding a content presenter bound to the expander's `HorizontalContentAlignment` and `VerticalContentAlignment` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/Expander.xaml:215-255`), which arranges a content that is not stretched at its own width, never wider than the border, where those alignments say (`src/Avalonia.Controls/Presenters/ContentPresenter.cs:695-769`); an app's theme `BasedOn` Fluent's that sets other values keeps that template (`src/Avalonia.Base/Styling/ControlTheme.cs:32`). The web stretched the content across the expander whatever its alignments, and laid out a theme based on Fluent's as a plain control.*
+
+- **Given** the matrix's expander in an automatic column, a horizontal stack, a dock, a wrap panel and a scroll viewer, with its content alignments set by a style, a binding and a theme based on Fluent's
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the expander's box, its header and its content are where the desktop draws them, within 2 px.
+

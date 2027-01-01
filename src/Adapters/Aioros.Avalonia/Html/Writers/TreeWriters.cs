@@ -8,6 +8,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Templates;
@@ -26,6 +27,7 @@ internal static class TreeWriters
     {
         var style = context.Box(tree, parent);
         BoxStyles.Fill(style, tree.Background, tree.BorderBrush, tree.BorderThickness, tree.CornerRadius, tree.Padding);
+        style.Append(ScrollViewer.GetHorizontalScrollBarVisibility(tree) != ScrollBarVisibility.Disabled ? "overflow-x:clip;" : string.Empty);
         context.Sheet.AddRule("tv", "ul.tv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}ul.tv summary>.chev{opacity:1}\n");
         context.Plan.Literal($"<ul class=\"{context.Classes(tree, "tv", style)}\" role=\"tree\" data-aioros-tree{(Selects(tree) ? " data-change" : string.Empty)}>");
         if (context.Plan.Planning && context.Plan.BoundPath(tree, ItemsControl.ItemsSourceProperty) is { } path)
@@ -297,7 +299,7 @@ internal static class TreeWriters
     {
         if (item.FindLogicalAncestorOfType<TreeView>() is not { } tree || !Selects(tree))
         {
-            ItemParts.Content(context, header, ParentKind.Row);
+            OneLineTexts.Write(context, header, item.Header, () => ItemParts.Content(context, header, ParentKind.Row), Scrolled(item));
             return;
         }
 
@@ -324,7 +326,7 @@ internal static class TreeWriters
         }
 
         context.Sheet.AddRule("tvl", "label.tvl{display:contents;cursor:inherit}\n");
-        ItemParts.Content(context, header, ParentKind.Row);
+        OneLineTexts.Write(context, header, item.Header, () => ItemParts.Content(context, header, ParentKind.Row), Scrolled(item));
         context.Plan.Literal("</label>");
     }
 
@@ -443,4 +445,11 @@ internal static class TreeWriters
         context.Sheet.AddRule("tvg", $"{ItemLooks.Through(".tvg>:last-child")},{ItemLooks.Through(".tvg>.tvl>:last-child")}{{flex:1 1 0%;min-width:0}}\n");
         return "tvg";
     }
+
+    /// <summary>
+    /// Whether the tree's scroll viewer measures its items at any width, which a disabled horizontal scroll bar bounds to
+    /// the tree's; the scroll viewer clips them at the tree's border (<c>TreeView.xaml</c>), as the tree's <c>overflow-x:clip</c> does.
+    /// </summary>
+    private static bool Scrolled(TreeViewItem item) =>
+        item.FindLogicalAncestorOfType<TreeView>() is not { } tree || ScrollViewer.GetHorizontalScrollBarVisibility(tree) != ScrollBarVisibility.Disabled;
 }

@@ -20,6 +20,16 @@ const doc = document,
   itemsOf = g => [...g.querySelectorAll(":scope>table>tbody>tr")].filter(radioOf),
   chosenOf = g => itemsOf(g).find(r => radioOf(r).checked),
   interactive = "button,a[href],input,select,textarea,label,[contenteditable],[tabindex]:not(td)";
+const frozenSizes = new WeakMap(),
+  frozenObserver = new ResizeObserver(entries => {
+    const grids = new Set();
+    entries.forEach(e => {
+      frozenSizes.set(e.target, e.borderBoxSize[0].inlineSize);
+      const g = e.target.closest(gridSelector);
+      g && grids.add(g);
+    });
+    grids.forEach(hold);
+  });
 let editing = null;
 doc.head.appendChild(Object.assign(doc.createElement("style"), {
   textContent: "[data-aioros-grid] td[data-editing]{position:relative}[data-aioros-grid] td[data-editing]>:not(.aioros-editor,.aioros-edited){visibility:hidden}.aioros-edited{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0}.aioros-editor{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;margin:0;border:0;padding:0 8px;font:inherit;color:inherit;background:Canvas;outline:none}"
@@ -220,7 +230,21 @@ doc.addEventListener("aioros-sorted", e => {
   const r = itemsOf(g).reduce((a, b) => (a && indexOf(a) <= indexOf(b) ? a : b), null);
   r && move(g, { r: indexOf(r), c: 0 }, true);
 });
+function hold(g) {
+  const t = g.querySelector(":scope>table"),
+    head = t && t.querySelector(":scope>thead>tr"),
+    row = head || rowsOf(g)[0],
+    from = head ? 0 : 1;
+  if (!row) return;
+  let at = 0;
+  [...row.cells].slice(from, from + +g.dataset.aiorosFrozen - 1).forEach((c, i) => {
+    frozenObserver.observe(c);
+    at += frozenSizes.has(c) ? frozenSizes.get(c) : c.offsetWidth;
+    t.style.setProperty("--dgf" + (i + 1), at + "px");
+  });
+}
 function init() {
+  doc.querySelectorAll(`${gridSelector}[data-aioros-frozen]`).forEach(hold);
   doc.querySelectorAll(gridSelector).forEach(follow);
   doc.querySelectorAll(gridSelector).forEach(g => {
     if (editing && editing.g === g && editing.input.isConnected || g.querySelector("input[data-aioros-head]:checked")) return;

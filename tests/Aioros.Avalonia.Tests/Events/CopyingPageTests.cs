@@ -13,7 +13,7 @@ public sealed class CopyingPageTests(EngineFixture fixture)
     {
         var page = PageServer.Page("/copying", "Copying", _ => new Handling());
         var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", new Handling()), new Handling());
-        string Pressed(string header) => Regex.Match(html, "name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh\">" + header + "</span>").Groups[1].Value;
+        string Pressed(string header) => Regex.Match(html, "name=\"_btn\" value=\"([^\"]+)\" role=\"menuitem\"[^>]*><span class=\"mh olt\">" + header + "</span>").Groups[1].Value;
         var (copying, noting) = (new Handling(), new Handling());
 
         var copied = await fixture.PostInOrderAsync(page, copying, ("_btn", Pressed("Copy")));

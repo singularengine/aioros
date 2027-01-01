@@ -509,6 +509,12 @@ internal static class ButtonWriters
             return parts is null ? string.Empty : "display:grid;justify-items:stretch;align-items:stretch;text-align:start;";
         }
 
+        return PresentedAlignment(context, button, presenter);
+    }
+
+    /// <summary>The placement of a content control's content as the presenter that shows it aligns it in its box.</summary>
+    internal static string PresentedAlignment(HtmlContext context, ContentControl button, ContentPresenter presenter)
+    {
         if (presenter.HorizontalContentAlignment == HorizontalAlignment.Center && presenter.VerticalContentAlignment == VerticalAlignment.Center
             && presenter.Child is not (Panel or Decorator or ContentControl) && !OneLineTexts.Writes(button))
         {

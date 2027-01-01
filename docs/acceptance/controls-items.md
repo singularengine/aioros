@@ -1296,3 +1296,19 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** the matrix's data grid in a viewbox, from a bound, a local and a theme case
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each cell's text is where the desktop draws it, within 2 px, the cell's text written 6 px below the row's top (`padding-top:6px;vertical-align:top`).
+
+### ITEMS-397: A data grid's star column keeps its maximum width and leaves the room to the others
+
+*Precedent: Avalonia shares the room its fixed columns leave among the star columns by weight, holds a column at its `MaxWidth` and shares what it leaves among the others, the filler column taking the rest when every star column is held (Avalonia.Controls.DataGrid 12.1.2 `DataGridColumns.cs:797-915`, `AdjustStarColumnWidths`). The web gave each star column its share of the whole room whatever its maximum; a track clamped at the column's maximum, a star's width being the largest of the room left by each set of the first columns held over the weight of the rest, gives each column its width.*
+
+- **Given** data grids with a 100 px column, a star column with `MaxWidth=100` and a star column; a star and a double star column with `MaxWidth=80`; and two star columns with `MaxWidth=120` and `MaxWidth=80`
+- **When** each grid is rendered by Avalonia and by Chromium at 1600 px and compared element by element
+- **Then** each header's and each cell's text is where the desktop draws it, within 2 px.
+
+### ITEMS-398: A frozen column after a column sized by its content stays at that column's width the browser gives
+
+*Precedent: Avalonia holds a frozen column at the width of the frozen columns before it, as it lays them out (Avalonia.Controls.DataGrid 12.1.2 `Primitives/DataGridCellsPresenter.cs:100-140`, each frozen cell arranged at the running `frozenLeftEdge`); a column sized by its content is as wide as the rows the page shows, which the page's plan, compiled once with other rows, does not know (ITEMS-393). The web held the frozen column at the plan's width of the columns before it; the grid module measures them in the browser, as the fit module measures a viewbox's content, and sets each frozen column's offset (`--dgf1`) from what it measures.*
+
+- **Given** a 300 px data grid with two frozen columns, the first sized by its content, its page compiled with short names and rendered with a row whose name is far longer, and the grid module
+- **When** it is scrolled 120 px sideways in Chromium
+- **Then** the second column's header and cells stay at the first column's width from the grid's left, within 1 px.

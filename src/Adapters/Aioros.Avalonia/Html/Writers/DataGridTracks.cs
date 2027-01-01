@@ -24,9 +24,13 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class DataGridTracks
 {
-    /// <summary>Whether a column of the grid sizes by its content, which lays its table out as a grid.</summary>
+    /// <summary>Whether a column of the grid sizes by its content.</summary>
     public static bool Sized(IReadOnlyList<DataGridColumn> columns) =>
         columns.Any(static column => column.Width.IsAuto || column.Width.IsSizeToCells || column.Width.IsSizeToHeader);
+
+    /// <summary>Whether the grid's table is laid out as a CSS grid: a column sizes by its content, or a star column has a largest width.</summary>
+    public static bool Laid(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
+        Sized(columns) || columns.Any(column => Capped(grid, column));
 
     /// <summary>
     /// The grid's width where its parent sizes it by its content: its columns' widths, its row headers' and its border's,
@@ -45,8 +49,8 @@ internal static class DataGridTracks
     /// and for a column sized by its content, whose width the browser gives (<see cref="Rules"/>).
     /// </summary>
     public static bool Filled(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
-        !columns.Any(column => column.Width.IsStar)
-        && (columns.All(column => column.Width.IsAbsolute) || DataGridTracks.Sized(columns) || columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1);
+        !columns.Any(column => column.Width.IsStar && !Capped(grid, column))
+        && (columns.All(column => column.Width.IsAbsolute) || Laid(grid, columns) || columns.Sum(column => column.ActualWidth) < grid.Bounds.Width - grid.BorderThickness.Left - grid.BorderThickness.Right - 1);
 
     /// <summary>The columns' widths, each column whose cells the visitor edits in place marked <c>data-aioros-edit</c> for the grid module.</summary>
     public static string ColumnGroup(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
@@ -74,13 +78,13 @@ internal static class DataGridTracks
     /// fixed table would give it nothing (ITEMS-377).
     /// </summary>
     public static string Least(DataGrid grid, IReadOnlyList<DataGridColumn> columns) =>
-        !columns.Any(static column => column.Width.IsStar) || columns.Any(static column => column.Width.IsAuto || column.Width.IsSizeToCells || column.Width.IsSizeToHeader)
+        !columns.Any(static column => column.Width.IsStar) || Laid(grid, columns)
             ? string.Empty
             : $" style=\"min-width:{CssValues.Px(DataGridParts.Indent(grid) + columns.Sum(column => column.Width.IsStar ? (column.MinWidth > 0 ? column.MinWidth : grid.MinColumnWidth) : column.Width.Value))}\"";
     /// <summary>The rules of the grid's layout, for the table's class, and nothing for a grid whose columns have widths of their own.</summary>
     public static string Rules(DataGrid grid, IReadOnlyList<DataGridColumn> columns, Thickness padding)
     {
-        if (!Sized(columns))
+        if (!Laid(grid, columns))
         {
             return string.Empty;
         }
@@ -123,12 +127,15 @@ internal static class DataGridTracks
             tracks.Add(CssValues.Px(indent));
         }
 
+        var share = Share(grid, columns);
         foreach (var column in columns)
         {
             var least = Least(grid, column);
             tracks.Add(column.Width switch
             {
-                { IsAbsolute: true } width => CssValues.Px(Math.Max(Math.Min(width.Value, Largest(grid, column)), least)),
+                { IsAbsolute: true } => CssValues.Px(Fixed(grid, column)),
+                { IsStar: true } when Capped(grid, column) && share is null => $"minmax({CssValues.Px(least)},{CssValues.Px(Math.Max(Largest(grid, column), least))})",
+                { IsStar: true } width when Capped(grid, column) => $"clamp({CssValues.Px(least)},{CssValues.Num(width.Value)} * {share},{CssValues.Px(Math.Max(Largest(grid, column), least))})",
                 { IsStar: true } width => $"minmax({CssValues.Px(least)},{CssValues.Num(width.Value)}fr)",
                 _ => "max-content",
             });
@@ -156,6 +163,42 @@ internal static class DataGridTracks
     /// <c>calc-size()</c>), and at least the column's least width; it fills its column at layout.
     /// </summary>
     private static string Rounded(string least) => $"width:calc-size(max-content,round(up,size,1px));min-width:max(100%,{least})";
+
+    /// <summary>
+    /// The width of one star of the grid's star columns where some have a largest width, as Avalonia gives it
+    /// (<c>DataGridColumns.AdjustStarColumnWidths</c>, Avalonia.Controls.DataGrid 12.1.2 <c>DataGridColumns.cs:864-915</c>):
+    /// the room the fixed columns leave is shared by weight, a column its <c>MaxWidth</c> holds keeps that width, and the
+    /// others share what it leaves, so a star is the largest of the room left by each set of the first columns to be held
+    /// (those with the smallest largest width per star) divided by the weight of the rest; nothing where a column sizes by
+    /// its content, whose width the room depends on, and where a held column takes its largest width before the others
+    /// share what is left.
+    /// </summary>
+    private static string? Share(DataGrid grid, IReadOnlyList<DataGridColumn> columns)
+    {
+        if (Sized(columns))
+        {
+            return null;
+        }
+
+        var fixedWidth = DataGridParts.Indent(grid) + columns.Where(static column => column.Width.IsAbsolute).Sum(column => Fixed(grid, column));
+        var stars = columns.Where(static column => column.Width.IsStar && column.Width.Value > 0).ToList();
+        var held = stars.Where(column => Capped(grid, column)).OrderBy(column => Largest(grid, column) / column.Width.Value).ToList();
+        var candidates = new List<string>();
+        var taken = fixedWidth;
+        var weight = stars.Sum(static column => column.Width.Value);
+        foreach (var column in held)
+        {
+            candidates.Add($"(100% - {CssValues.Px(taken)}) / {CssValues.Num(weight)}");
+            taken += Largest(grid, column);
+            weight -= column.Width.Value;
+        }
+
+        return candidates.Count == 1 ? $"calc({candidates[0]})" : $"max({string.Join(',', candidates)})";
+    }
+
+    private static bool Capped(DataGrid grid, DataGridColumn column) => column.Width.IsStar && double.IsFinite(Largest(grid, column));
+
+    private static double Fixed(DataGrid grid, DataGridColumn column) => Math.Max(Math.Min(column.Width.Value, Largest(grid, column)), Least(grid, column));
 
     private static double Least(DataGrid grid, DataGridColumn column) => column.MinWidth > 0 ? column.MinWidth : grid.MinColumnWidth;
 

@@ -193,23 +193,31 @@ internal static class PageWriters
         var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
         style.Append(control.Padding != default ? CssValues.Padding(control.Padding) : string.Empty);
         style.Append(transition is null ? string.Empty : "position:relative;");
-        if (control.Content is not Control)
-        {
-            BoxStyles.Font(style, control.FontSize, control.FontWeight, null);
-        }
-
-        context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
         ThemeLooks.ExpandTemplates(control);
         var shown = control.GetVisualDescendants().OfType<ContentPresenter>()
             .FirstOrDefault(presenter => presenter.TemplatedParent == control && presenter.IsVisible && ReferenceEquals(presenter.Content, control.Content) && presenter.Name is "PART_ContentPresenter" or "PART_ContentPresenter2");
+        var text = control.Content is not Control && !Templating.TypedContent.Applies(control) && !Templating.LocatedContent.Applies(control) && OneLineTexts.Shows(shown, control.Content);
+        if (control.Content is not Control)
+        {
+            BoxStyles.Font(style, control.FontSize, control.FontWeight, null);
+            style.Append(text ? OneLineTexts.Of(control) : string.Empty);
+            style.Append(text && shown is not null ? ButtonWriters.PresentedAlignment(context, control, shown) : string.Empty);
+        }
+
+        context.Plan.Literal($"<div class=\"{context.Classes(control, "c", style)}\"{(transition is null ? string.Empty : $" data-aioros-transition=\"{transition}\"")}>");
         if (control.Content is Control content)
         {
             WriteShown(context, control, content);
+        }
+        else if (text)
+        {
+            OneLineTexts.Write(context, shown, control.Content, () => context.Content(control, shown?.Name ?? "PART_ContentPresenter", ParentKind.Single));
         }
         else
         {
             context.Content(control, shown?.Name ?? "PART_ContentPresenter", ParentKind.Single);
         }
+
         context.Plan.Literal("</div>");
     }
 

@@ -277,10 +277,11 @@ internal static class ExpanderWriters
             box.Append(presenter.GetValue(TextBlock.LineHeightProperty) is var line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
         }
 
+        box.Append(presenter is null ? string.Empty : Across(context, presenter));
         context.Plan.Literal($"<div class=\"{context.Sheet.Class("c", box)}\">");
         if (presenter?.Child is { } shown)
         {
-            context.Write(shown, ParentKind.Column);
+            context.Write(shown, ParentKind.Single);
         }
         else
         {
@@ -288,6 +289,24 @@ internal static class ExpanderWriters
         }
 
         context.Plan.Literal("</div>");
+    }
+
+    /// <summary>
+    /// Where the content presenter places its content across the content's box: at its own width, never wider than the
+    /// box, where its <c>HorizontalContentAlignment</c> says, stretched otherwise (<c>ContentPresenter.ArrangeOverride</c>);
+    /// down the box, the content's place is its presenter's <c>VerticalContentAlignment</c> (<see cref="ParentKind.Single"/>).
+    /// </summary>
+    private static string Across(HtmlContext context, ContentPresenter presenter)
+    {
+        var across = presenter.HorizontalContentAlignment switch
+        {
+            HorizontalAlignment.Left => "flex-start",
+            HorizontalAlignment.Center => "safe center",
+            HorizontalAlignment.Right => "safe flex-end",
+            _ => null,
+        };
+        context.Sheet.Align(across is null ? null : presenter.Child);
+        return across is null ? string.Empty : $"align-items:{across};";
     }
 
     /// <summary>

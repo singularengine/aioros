@@ -15,7 +15,7 @@ public sealed class BatchFourTests(EngineFixture fixture)
     {
         var page = Hosting.PageServer.Page("/toggled", "Toggled", _ => new Handling());
         var html = EngineFixture.Body(await fixture.RenderAsync(page, "light", new Handling()), new Handling());
-        string Pressed(string label) => Regex.Match(html, "<button type=\"submit\" name=\"_btn\"(?: role=\"radio\")? value=\"([^\"]+)\"[^>]*>(?:</button>)?" + label).Groups[1].Value;
+        string Pressed(string label) => Regex.Match(html, "<button type=\"submit\" name=\"_btn\"(?: role=\"radio\")? value=\"([^\"]+)\"[^>]*>(?:</button>)?(?:<span class=\"olt\">)?" + label).Groups[1].Value;
         string Field(string label) => Regex.Match(html, "<input type=\"checkbox\"[^>]* name=\"(f\\d+)\"[^>]*>(?:<button[^>]*></button>)?" + label).Groups[1].Value;
         var (night, wrap, wide) = (new Handling(), new Handling(), new Handling());
 

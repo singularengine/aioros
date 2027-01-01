@@ -9,6 +9,7 @@ using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -416,7 +417,7 @@ internal static class MenuWriters
         }
 
         WriteIcon(context, item, look);
-        context.Plan.Literal("<span class=\"mh\">");
+        context.Plan.Literal(OneLine(item) ? $"<span class=\"mh {OneLineTexts.Class(context)}\">" : "<span class=\"mh\">");
         WriteHeader(context, item);
         context.Plan.Literal("</span>");
         if (item.InputGesture is { } gesture)
@@ -441,6 +442,9 @@ internal static class MenuWriters
                 break;
         }
     }
+
+    /// <summary>Whether the item's header presenter shows its header as a text on one line (<see cref="OneLineTexts.Shows"/>).</summary>
+    internal static bool OneLine(MenuItem item) => OneLineTexts.Shows(ItemLooks.Part<ContentPresenter>(item, "PART_HeaderPresenter"), item.Header);
 
     internal static void WriteHeader(HtmlContext context, MenuItem item)
     {

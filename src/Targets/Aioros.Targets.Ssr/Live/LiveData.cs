@@ -57,8 +57,11 @@ internal sealed class LiveData : IDisposable
             .Where(part => part.Length > name.Length && part[name.Length] == '=' && part.StartsWith(name, StringComparison.Ordinal))
             .Select(part => part[(name.Length + 1)..]);
 
-    /// <summary>The views a stream names; none when the limit is zero, or the page, its contract or every view is unknown.</summary>
-    public static LiveData? For(HttpContext http, LivePages pages, string? query, int limit, (DataVersions Versions, HeldAnswers Held) shared)
+    /// <summary>
+    /// The views a stream names, each with the keys it names that the stream watches; none when the limit is zero, or the
+    /// page, its contract or every view is unknown or names no watched key.
+    /// </summary>
+    public static LiveData? For(HttpContext http, LivePages pages, string? query, int limit, (DataVersions Versions, HeldAnswers Held, ImmutableHashSet<string> Watched) shared)
     {
         if (limit == 0 || Parameters(query, "page").FirstOrDefault() is not { Length: > 0 } named)
         {
@@ -76,9 +79,10 @@ internal sealed class LiveData : IDisposable
         var (page, values) = matched;
 
         var views = Parameters(query, "view").Select(view => Named(page, view)).Where(static view => view.View >= 0)
-            .GroupBy(static view => view.View, static (view, named) => (view, named.SelectMany(static each => each.Keys).Distinct(StringComparer.Ordinal).ToImmutableArray()))
+            .GroupBy(static view => view.View, (view, named) => (View: view, Keys: named.SelectMany(static each => each.Keys).Where(shared.Watched.Contains).Distinct(StringComparer.Ordinal).ToImmutableArray()))
+            .Where(static view => !view.Keys.IsEmpty)
             .ToImmutableArray();
-        return views.IsEmpty ? null : new LiveData(http, page, Request(http, path, values.All, split < 0 ? string.Empty : target[split..]), views, limit, shared);
+        return views.IsEmpty ? null : new LiveData(http, page, Request(http, path, values.All, split < 0 ? string.Empty : target[split..]), views, limit, (shared.Versions, shared.Held));
     }
 
     /// <summary>The data or delta events of the views <paramref name="invalidation"/> reaches, each read again.</summary>
@@ -117,7 +121,7 @@ internal sealed class LiveData : IDisposable
         {
             writer.WriteStartObject();
             writer.WriteStartObject("views");
-            PageDataJson.View(writer, _page.Views[view], result.Outcome, result.Keys);
+            PageDataJson.View(writer, _page.Views[view], result.Outcome, result.Keys, KeySeals.For(_http, _page));
             writer.WriteEndObject();
             writer.WriteEndObject();
         }

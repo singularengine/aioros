@@ -7,7 +7,7 @@ Method:
 - The writer changes (#339, #341, #342, #344 and the control batches) were searched for every place a value reaches HTML, CSS or an attribute: every new `Raw` value node and its formatter, every interpolated literal of the adapter's writers, the new slot formatters (`image-width`, `image-height`, `image`, `clip-path`, `inlines`, the geometry and gradient ones), the image slot's `--iw`/`--ih`, the data grid's tracks and group headers.
 - Each finding was confirmed by a test that fails on `main`'s behavior and passes with the fix, and each fix was broken on purpose to watch its test fail.
 
-**Verdict: GO** once this change merges. One Medium finding (M1) and three Low ones (L1, L2, L4) are fixed here; one Low finding that predates preview.2 (L3) stays open with a recommended design; the rest is Info.
+**Verdict: GO** once this change merges. One Medium finding (M1) and four Low ones (L1, L2, L3, L4) are fixed here, L3 with a change to the installed app's protocol (listed as breaking); the rest is Info.
 
 ## Findings
 
@@ -17,7 +17,7 @@ Method:
 | L1 | Warm-up gate (#333) | Low | Made-up visitor cookies fill the gate's 4,096 places in a second and refuse every other visitor's warm-ups | fixed (SSR-1010) |
 | L2 | `/_live` catch-up (#345) | Low | A clock the client chooses tells it whether, and when, any key it names was invalidated since the process started | fixed (SSR-1012) |
 | L4 | View-only proof (#333) | Low | A partial member another source generator implements was taken as empty, so a command calling it was proven view-only and ran on a hover | fixed (GENERATOR-741) |
-| L3 | `/_live` keys (since preview.2) | Low | Any client may watch any key and learn when it is invalidated from then on | open |
+| L3 | `/_live` keys (since preview.2) | Low | Any client may watch any key and learn when it is invalidated from then on | fixed (SSR-1013, SSR-1014, SSR-1015, DESKTOP-175, DESKTOP-176) |
 | I1 | Warm-up gate | Info | The per-visitor bound is not an abuse bound: the visitor cookie is not a seal | documented |
 | I2 | Warm-ups on a live connection | Info | A cancelled warm-up still waits for its read on the visitor's own connection queue | checked |
 | I3 | Readiness check (#343) | Info | `aioros-pages` names the engine's start error in its description and exception | checked |
@@ -53,7 +53,7 @@ Fix: when the gate is full and no kept visitor's second has passed, it drops the
 
 Area: `/_live` `_at=` catch-up (#345), `DataVersions.Current(string, …)` (#336). Severity: Low.
 
-Finding: `/_live` watches the keys its `keys=` names, whatever they are (see L3), and since #345 sends at once those invalidated after the clock of `_at`, when its epoch is the process's. The epoch is public (the `open` event's data), and the clock was any number the client wrote. `DataVersions` remembers for each invalidated key the clock it was last invalidated at, up to 4,096 keys.
+Finding: `/_live` watched the keys its `keys=` named, whatever they were (until the fix of L3), and since #345 sends at once those invalidated after the clock of `_at`, when its epoch is the process's. The epoch is public (the `open` event's data), and the clock was any number the client wrote. `DataVersions` remembers for each invalidated key the clock it was last invalidated at, up to 4,096 keys.
 
 Exploit: a client that wants to know whether another tenant's issue 1234 changed opens `/_live?keys=issue:1234&_at={epoch}.0`; a `keys` event says it was invalidated since the process started. Halving the clock over a dozen requests gives the clock of its last change, which, set against the clock the client reads at known times (`X-Aioros-Live-At` on its own pages), dates it. The keys are the app's (`[Invalidates("issue:{changes.Id}")]` in the Lumen sample), so they name records and users.
 
@@ -69,15 +69,15 @@ Exploit: a model has `[RelayCommand] void Archive() { Save(); Tab = 2; }` where 
 
 Fix: a partial method without a visible body is view-only only when C# allows it to have none (no access modifier, `void`, no `out` parameter, not virtual, override or extern); a partial property without a visible implementation only when it carries `[ObservableProperty]` (`ViewSymbols.Unimplemented`, `ViewSymbols.Accessor`). Anything else fails closed: the command is not listed, is never warmed, and its click posts as before. Criterion GENERATOR-741; with the old rule its test lists all three commands.
 
-### L3 (open, predates preview.2): any client may watch any key
+### L3 (predates preview.2): any client may watch any key
 
-Area: `LiveKeys.MapLiveKeys`. Severity: Low.
+Area: `LiveKeys.MapLiveKeys`, `PageDataJson`, `RemoteLiveKeys`, `RemoteLoaderResults`. Severity: Low.
 
-Finding: `/_live` is mapped without an access rule and watches the up to 256 keys a client names. A stream that names a page and views runs their loaders under the page's access rules (the 2026-12-10 audit), but the `keys` events themselves are sent for any key, so a client learns, from the moment it connects, when any key it can guess is invalidated: that another tenant's `issue:1234` changed, or that a user's `activity:{id}` moved. No data is sent, only the timing of changes of names it guessed. L2 was the retrospective half of this; this half has been there since `/_live` was added in the initial public preview.
+Finding: `/_live` is mapped without an access rule and watched the up to 256 keys a client named. A stream that names a page and views runs their loaders under the page's access rules (the 2026-12-10 audit), but the `keys` events were sent for any key, so a client learned, from the moment it connected, when any key it could guess was invalidated: that another tenant's `issue:1234` changed, or that a user's `activity:{id}` moved. No data was sent, only the timing of changes of names it guessed. L2 was the retrospective half of this; this half has been there since `/_live` was added in the initial public preview.
 
-Why it is not fixed here: the server does not know which keys a visitor may watch, since keys are names the app's loaders read at run time, and the installed app's `ILiveKeys.WatchAsync(keys)` is a public API that watches keys the app chooses. Closing it changes the protocol between the installed app and the server.
+Exploit: a client opens `/_live?keys=issue:1234,issue:1235,…` for records it cannot read and gets a `keys` event each time one of them changes.
 
-Recommended fix: `/_data` answers a live page with a sealed list of the keys its views read for this user (Data Protection, purpose `Aioros.LiveKeys {user}`, time-limited), the app sends it with its stream, and `/_live` watches only keys a seal it opened names, refusing the others with `403`; the public `WatchAsync(keys)` without a page then needs the same token from a server function, as Phoenix Channels authorize a topic in `join/3` and SignalR groups are joined only by the server. Until then an app that must not reveal the timing of a record's changes uses keys that do not name it (a key per tenant, not per record).
+Fix: the server seals each key its loaders read for the request's user. A live page's `/_data` answer (the whole page, a view alone, and the `data` events of the stream) gives each `keys` array a `seals` array in the same order: 64 bits of HMAC-SHA-256 of the key and the user (the signed-in user's name identifier or name, one value for every visitor who is not signed in, who may read the same data) under the key each `DataVersions` draws at random (`DataVersions.Seal`, `KeySeals`). The installed app keeps the seal each answer gives (`RemoteLoaderResults`, at most 4,096) and names each key with its seal as the stream opens (`/_live?keys=…&seals=…`). `/_live` watches only the keys whose seal it opens, compared in fixed time, ignores the others, reads a view again only for keys it watches (`LiveData.For`), and answers `409` when it names none. The seals need no state on the server and die with the process: after a restart, the reopened stream is answered `409`, the app reports everything invalidated, reads its data again, and opens the stream with the new seals once an answer gave them, after the usual backoff, so it never stays without live updates (DESKTOP-176, with a server that restarts at the same address). A user who signs out or in gets `409` the same way, since the seals name the user. `ILiveKeys.WatchAsync(keys)` from the server watches only keys the app's data answers sealed. An app and a server of different versions do not interoperate on `/_live` (an older app is answered `409`, an older server sends no seals); the change is listed as breaking. Precedent: Phoenix Channels authorize a topic in `join/3` and SignalR groups are joined only by the server; ASP.NET Core's antiforgery and Data Protection refuse a value they did not issue. Criteria SSR-1013, SSR-1014, SSR-1015, DESKTOP-175, DESKTOP-176; each fails with its guard broken on purpose: no seals written, every named key watched, views read for unwatched keys (the view's answer is sent), no `409`, the reopen not waiting for new seals, and a `409` ending the watch (the page stays without its updates).
 
 ### I1: the warm-up gate bounds a visitor's hovers, not abuse
 

@@ -1185,13 +1185,33 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 ### SSR-117: The installed apps stream carries only its invalidated keys
 
-- **Given** the installed app's stream `GET /_live?keys=sales,issue%3A7`
+- **Given** the installed app's stream `GET /_live?keys=sales,issue%3A7`, each key named with its seal (SSR-1014)
 - **When** it opens
 - **Then** it answers `text/event-stream` (.NET 10 `TypedResults.ServerSentEvents`) with an `open` event
 - **When** `other`
 - **Then** `sales`, then `issue:7`, then everything are invalidated, then it sends `keys` events carrying `sales`, then `issue%3A7`, then `issue%3A7,sales` (each key escaped as a URI component, sorted, comma separated, as `X-Aioros-Revalidate`), never a key it was not asked for and never data; a request without keys or with more than 256 answers 400.
 
 *Precedent: React Router's `useRevalidator` on a socket message, htmx `hx-trigger="sse:…"`, Turbo 8's refresh signal.*
+
+### SSR-1013: A live page's data answer seals each key for its user
+
+*The installed app's stream watched any key a client named, so a client learned when any key it could guess was invalidated: that another tenant's `issue:1234` changed (delta audit of 2027-01-01, L3). The server seals each key its loaders read for the request's user, as Phoenix Channels authorize a topic in `join/3` and SignalR groups are joined only by the server.*
+
+- **Given** a live page whose page loader reads `sales` and whose view reads `other` and `issue:7`, and a page that is not live whose loader reads `sales`
+- **When** a visitor who is not signed in reads the live page's data (`GET /_data{route}`), and then its view's data alone (`X-Aioros-View`), Ada does the same, and the visitor reads the other page's data
+- **Then** each `keys` array of the live page's answers comes with a `seals` array in the same order, each the key's seal for that user (`DataVersions.Seal`, 64 bits of HMAC-SHA-256 under a key each process draws at random, as 16 lowercase hex digits). The view's answer alone carries the same seals as the whole answer's view, Ada's seal of `sales` differs from the visitor's, and the other page's answer names its keys with no seals.
+
+### SSR-1014: The installed app's stream watches only the keys named with their seals
+
+- **Given** the page of SSR-1013, a server whose live window is 100 ms, and the installed app's stream `GET /_live?keys=sales,other,issue%3A7&seals={sales},,{made up}` opened by a visitor who is not signed in, where `{sales}` is the seal the visitor's data answer gave `sales`, naming the page, its view with the keys it reads (`view={key}:other,issue%3A7`) and an unreadable stamp (`_at=x`)
+- **When** it opens, and then `other`, `issue:7` and `sales` are invalidated in one window
+- **Then** it catches up with `sales` alone, and the window sends `sales` alone, without the view's answer: a key named without its seal, or with a seal the server did not give it, is never watched, and a view is read again only for keys the stream watches.
+
+### SSR-1015: A stream that names no key with its seal is refused
+
+- **Given** the installed app's stream for `sales` opened by a visitor who is not signed in
+- **When** it names no seal, the seal another process's data versions give `sales`, the seal Ada's answer gave it, or a made-up one
+- **Then** each answers `409 Conflict`, and the server's data versions gain no watcher; the installed app then reads its data again (DESKTOP-175).
 
 ### SSR-192: An invalidation during the settle of a refresh is still pushed
 

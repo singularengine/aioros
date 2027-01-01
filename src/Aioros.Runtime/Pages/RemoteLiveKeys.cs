@@ -26,7 +26,10 @@ namespace Aioros.Runtime.Pages;
 /// it makes has the tag the delta names; any other delta is dropped with the answer it named, so the invalidation after it
 /// asks <c>/_data</c>. A stream that opens again drops the answers held before it. A page's stream opens with the data
 /// clock of the page's last answer (<c>_at</c>), so the server sends at once the keys invalidated between that read and
-/// the stream's start; a stream that opens again does not send it, since it refreshes everything.
+/// the stream's start; a stream that opens again does not send it, since it refreshes everything. Each key goes with the
+/// seal the last answer that read it gave (<see cref="SealsQuery"/>), read as the stream opens; a <c>409</c>, which the
+/// server answers when it opens none of them, as after it restarted with a new key, reports everything invalidated, so
+/// the app reads its data again, and the stream opens again once an answer gave new seals, after the usual wait.
 /// </summary>
 public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnection = null, RemoteLoaderResults? results = null) : ILiveKeys
 {
@@ -61,18 +64,29 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
     /// <summary>The query parameter carrying the data clock the page was read at.</summary>
     public const string ReadQuery = "_at";
 
-    public IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken) => ReadAsync(Address(keys), null, null, cancellationToken);
+    /// <summary>The query parameter carrying the seals of the stream's keys, in the same order (<c>DataVersions.Seal</c>).</summary>
+    public const string SealsQuery = "seals";
+
+    public IAsyncEnumerable<Invalidation> WatchAsync(ImmutableArray<string> keys, CancellationToken cancellationToken) => ReadAsync(() => Sealed(keys), null, null, cancellationToken);
 
     public IAsyncEnumerable<Invalidation> WatchAsync(PageDefinition page, PageRequest request, ImmutableArray<ImmutableArray<string>> keys, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(request);
-        var address = Address(PageKeys.All(keys)) + "&page=" + Uri.EscapeDataString(RemoteLoaderResults.Address(request)[RemoteLoaderResults.Prefix.Length..]);
+        var all = PageKeys.All(keys);
+        var shown = "&page=" + Uri.EscapeDataString(RemoteLoaderResults.Address(request)[RemoteLoaderResults.Prefix.Length..]);
         var views = results is null ? string.Empty : Views(page, keys);
         var read = results?.TakeRead(RemoteLoaderResults.Address(request)) is { } at ? "&" + ReadQuery + "=" + Uri.EscapeDataString(at) : null;
         return views.Length == 0
-            ? ReadAsync(address, read, null, cancellationToken)
-            : ReadAsync(address + views, read, new LiveTarget(page.DataContract, RemoteLoaderResults.Address(request)), cancellationToken);
+            ? ReadAsync(() => Sealed(all) + shown, read, null, cancellationToken)
+            : ReadAsync(() => Sealed(all) + shown + views, read, new LiveTarget(page.DataContract, RemoteLoaderResults.Address(request)), cancellationToken);
+    }
+
+    /// <summary>The query of a stream for <paramref name="keys"/> with the seals the app holds for them, read as the stream opens; no seals when it holds none.</summary>
+    private string Sealed(ImmutableArray<string> keys)
+    {
+        var seals = keys.Select(key => results?.SealOf(key) ?? string.Empty).ToList();
+        return seals.TrueForAll(static seal => seal.Length == 0) ? Address(keys) : Address(keys) + "&" + SealsQuery + "=" + string.Join(',', seals.Select(Uri.EscapeDataString));
     }
 
     /// <summary>The query of a stream for <paramref name="keys"/>: each key escaped as a URI component, separated by commas.</summary>
@@ -101,7 +115,7 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         return views.ToString();
     }
 
-    private async IAsyncEnumerable<Invalidation> ReadAsync(string watched, string? read, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<Invalidation> ReadAsync(Func<string> watched, string? read, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (target is null)
         {
@@ -127,16 +141,26 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
     }
 
-    private async IAsyncEnumerable<Invalidation> StreamsAsync(string watched, string? read, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<Invalidation> StreamsAsync(Func<string> watched, string? read, LiveTarget? target, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var (first, address) = (new Uri(watched + read, UriKind.Relative), new Uri(watched, UriKind.Relative));
         var (attempt, retry, reopening) = (0, (TimeSpan?)null, false);
         while (true)
         {
-            var (response, refused, floor) = await OpenAsync(reopening ? address : first, target?.Contract, cancellationToken).ConfigureAwait(false);
+            var resealed = results?.Resealed;
+            var (response, refused, floor, unsealed) = await OpenAsync(new Uri(watched() + (reopening ? null : read), UriKind.Relative), target?.Contract, cancellationToken).ConfigureAwait(false);
             if (refused)
             {
                 yield break;
+            }
+
+            if (unsealed)
+            {
+                Reopened(target, true);
+                yield return Everything;
+                if (resealed is not null)
+                {
+                    await resealed.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
 
             if (response is not null)
@@ -276,7 +300,7 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
     }
 
-    private async Task<(HttpResponseMessage? Response, bool Refused, TimeSpan Floor)> OpenAsync(Uri address, string? contract, CancellationToken cancellationToken)
+    private async Task<(HttpResponseMessage? Response, bool Refused, TimeSpan Floor, bool Unsealed)> OpenAsync(Uri address, string? contract, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, address);
         request.Headers.Accept.ParseAdd("text/event-stream");
@@ -292,12 +316,12 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         }
         catch (Exception failure) when (failure is HttpRequestException or IOException || (failure is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return (null, false, TimeSpan.Zero);
+            return (null, false, TimeSpan.Zero, false);
         }
 
         if (response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NoContent)
         {
-            return (response, false, TimeSpan.Zero);
+            return (response, false, TimeSpan.Zero, false);
         }
 
         var status = (int)response.StatusCode;
@@ -306,8 +330,9 @@ public sealed class RemoteLiveKeys(HttpClient http, LiveReconnection? reconnecti
         return status switch
         {
             401 => throw new SignInRequiredException("The server asks for a sign-in before it sends the page's live updates."),
-            408 or 429 or >= 500 => (null, false, floor),
-            _ => (null, true, TimeSpan.Zero),
+            408 or 429 or >= 500 => (null, false, floor, false),
+            409 => (null, false, floor, true),
+            _ => (null, true, TimeSpan.Zero, false),
         };
     }
 

@@ -75,6 +75,59 @@ public sealed class LiveDataTests
     }
 
     [Fact(Timeout = 60_000)]
+    [Trait("AC", "DESKTOP-175")]
+    public async Task AStreamRefusedForItsSealsReadsTheDataAgainAndOpensWithTheNewOnesAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var server = new Resealing();
+        using var http = new HttpClient(server) { BaseAddress = new Uri("https://app.example.test/") };
+        var results = new RemoteLoaderResults(http);
+        var live = (ILiveKeys)new RemoteLiveKeys(http, new LiveReconnection(new Microsoft.Extensions.Time.Testing.FakeTimeProvider(), static () => 0), results);
+        await results.LoadViewAsync(Board(), PageRequest.For("/board"), 0, token);
+
+        await using var invalidations = live.WatchAsync(Board(), PageRequest.For("/board"), [[], ["sales"]], token).GetAsyncEnumerator(token);
+        await invalidations.MoveNextAsync();
+        var refused = invalidations.Current;
+        var reopening = invalidations.MoveNextAsync();
+        var asked = server.Opened.Count;
+        await results.LoadViewAsync(Board(), PageRequest.For("/board"), 0, token);
+        await reopening;
+        var reopened = invalidations.Current;
+        await invalidations.MoveNextAsync();
+
+        var watched = "&page=%2Fboard&view=" + Uri.EscapeDataString(Sales) + ":sales";
+        Assert.Equal((true, 1, true), (refused.All, asked, reopened.All));
+        Assert.Equal(["sales"], invalidations.Current.Keys);
+        Assert.Equal(["/_live?keys=sales&seals=s0" + watched, "/_live?keys=sales&seals=s1" + watched], server.Opened);
+    }
+
+    private sealed class Resealing : HttpMessageHandler
+    {
+        private int _streams;
+
+        private int _fetches;
+
+        public ConcurrentQueue<string> Opened { get; } = new();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.AbsolutePath == RemoteLiveKeys.Path)
+            {
+                Opened.Enqueue(request.RequestUri.PathAndQuery);
+                return Task.FromResult(Interlocked.Increment(ref _streams) == 1
+                    ? new HttpResponseMessage(HttpStatusCode.Conflict)
+                    : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Open("e2") + Keys, Encoding.UTF8, "text/event-stream") });
+            }
+
+            var seal = "s" + (Interlocked.Increment(ref _fetches) - 1);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"type\":\"data\",\"segments\":[],\"views\":{\"" + Sales + "\":{\"data\":\"fetched\",\"keys\":[\"sales\"],\"seals\":[\"" + seal + "\"]}}}", Encoding.UTF8, "application/json"),
+            });
+        }
+    }
+
+    [Fact(Timeout = 60_000)]
     [Trait("AC", "DESKTOP-160")]
     public async Task ADeltaAppliesToTheViewsAnswerTheAppHoldsAsync()
     {

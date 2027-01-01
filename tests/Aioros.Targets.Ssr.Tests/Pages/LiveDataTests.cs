@@ -61,7 +61,7 @@ public sealed class LiveDataTests
         var data = await events.NextAsync();
         var keys = await events.NextAsync();
 
-        Assert.Equal(("data", "{\"views\":{\"" + Sales + "\":{\"data\":\"sales 1 for Ada\",\"keys\":[\"sales\"]}}}"), data);
+        Assert.Equal(("data", "{\"views\":{\"" + Sales + "\":{\"data\":\"sales 1 for Ada\",\"keys\":[\"sales\"],\"seals\":[\"" + versions.Seal("user:Ada", "sales") + "\"]}}}"), data);
         Assert.Equal(("keys", "sales"), keys);
         Assert.Equal(["sales for Ada, in its own scope"], runs);
     }
@@ -181,10 +181,10 @@ public sealed class LiveDataTests
         Assert.Equal(versions.Epoch, events.Opened);
         Assert.Equal(["data", "keys", "delta", "keys", "delta", "keys"], sent.Select(static item => item.Type));
         Assert.Equal(
-            "{\"epoch\":\"" + versions.Epoch + "\",\"clock\":2,\"view\":\"" + Sales + "\",\"base\":\"" + Tag("Hello", 1) + "\",\"at\":\"" + Tag("Hello, world", 1) + "\",\"edits\":[{\"p\":\"/data/text\",\"o\":5,\"t\":\", world\"}]}",
+            "{\"epoch\":\"" + versions.Epoch + "\",\"clock\":2,\"view\":\"" + Sales + "\",\"base\":\"" + Tag("Hello", 1, versions) + "\",\"at\":\"" + Tag("Hello, world", 1, versions) + "\",\"edits\":[{\"p\":\"/data/text\",\"o\":5,\"t\":\", world\"}]}",
             sent[2].Data);
-        Assert.Equal("{\"epoch\":\"" + versions.Epoch + "\",\"clock\":3,\"view\":\"" + Sales + "\",\"base\":\"" + Tag("Hello, world", 1) + "\",\"at\":\"" + Tag("Hello, world", 1) + "\",\"edits\":[]}", sent[4].Data);
-        Assert.Equal(Answer("Hello", 1), Assert.Single(View(sent[0].Data)));
+        Assert.Equal("{\"epoch\":\"" + versions.Epoch + "\",\"clock\":3,\"view\":\"" + Sales + "\",\"base\":\"" + Tag("Hello, world", 1, versions) + "\",\"at\":\"" + Tag("Hello, world", 1, versions) + "\",\"edits\":[]}", sent[4].Data);
+        Assert.Equal(Answer("Hello", 1, versions), Assert.Single(View(sent[0].Data)));
     }
 
     [Fact(Timeout = 60_000)]
@@ -201,7 +201,7 @@ public sealed class LiveDataTests
 
         Assert.Equal(["data", "delta", "data", "data"], sent.Select(static item => item.Type));
         Assert.Equal("[{\"p\":\"/data/text\",\"o\":5,\"t\":\"!\"}]", Edits(sent[1].Data));
-        Assert.Equal([Answer("Hello!", 2), Answer("Help", 2)], [.. View(sent[2].Data), .. View(sent[3].Data)]);
+        Assert.Equal([Answer("Hello!", 2, versions), Answer("Help", 2, versions)], [.. View(sent[2].Data), .. View(sent[3].Data)]);
     }
 
     [Fact(Timeout = 60_000)]
@@ -220,7 +220,7 @@ public sealed class LiveDataTests
         Assert.Equal(
             [(3, "e\u0301"), (5, " 👍"), (6, "👍🏽"), (10, " \uFFFD")],
             sent.Skip(1).Take(4).Select(static item => Assert.Single(Parsed(item.Data).GetProperty("edits").EnumerateArray().Select(static edit => (edit.GetProperty("o").GetInt32(), edit.GetProperty("t").GetString()!)))));
-        Assert.Equal(Answer("cafe\u0301 👍🏽 👋", 1), Assert.Single(View(sent[5].Data)));
+        Assert.Equal(Answer("cafe\u0301 👍🏽 👋", 1, versions), Assert.Single(View(sent[5].Data)));
     }
 
     [Fact(Timeout = 60_000)]
@@ -246,7 +246,7 @@ public sealed class LiveDataTests
         Assert.Equal(["data", "keys"], before.Select(static item => item.Type));
         Assert.Equal(["data", "keys"], after.Select(static item => item.Type));
         Assert.Equal(["data", "keys"], other.Select(static item => item.Type));
-        Assert.Equal(Answer("Hello, world", 1), Assert.Single(View(after[0].Data)));
+        Assert.Equal(Answer("Hello, world", 1, versions), Assert.Single(View(after[0].Data)));
         Assert.Equal((versions.Epoch, fresh.Epoch), (again.Opened, elsewhere.Opened));
         Assert.NotEqual(versions.Epoch, fresh.Epoch);
     }
@@ -266,7 +266,7 @@ public sealed class LiveDataTests
         var sent = await ReadAsync(versions, events, 4);
 
         Assert.Equal(["keys", "delta", "keys", "delta", "keys", "keys"], sent.Select(static item => item.Type));
-        Assert.Equal([Tag(start, 1), Tag(start + chunk, 1)], [Parsed(sent[1].Data).GetProperty("base").GetString(), Parsed(sent[3].Data).GetProperty("base").GetString()]);
+        Assert.Equal([Tag(start, 1, versions), Tag(start + chunk, 1, versions)], [Parsed(sent[1].Data).GetProperty("base").GetString(), Parsed(sent[3].Data).GetProperty("base").GetString()]);
         Assert.Equal("[{\"p\":\"/data/text\",\"o\":220,\"t\":\"" + chunk + "\"}]", Edits(sent[3].Data));
         Assert.All(sent, static item => Assert.True(System.Text.Encoding.UTF8.GetByteCount(item.Data) <= 200));
     }
@@ -314,7 +314,7 @@ public sealed class LiveDataTests
         var token = TestContext.Current.CancellationToken;
         var round = new Rounds();
         var bus = new Aioros.Runtime.Events.EventBus();
-        var budget = System.Text.Encoding.UTF8.GetByteCount("{\"views\":{\"" + Sales + "\":" + Answer(Rounds.Text(3), 1) + "}}");
+        var budget = System.Text.Encoding.UTF8.GetByteCount("{\"views\":{\"" + Sales + "\":" + Answer(Rounds.Text(3), 1, new DataVersions()) + "}}");
         await using var app = await StartAsync(new SsrOptions { LiveHeartbeat = TimeSpan.Zero, LiveHeldBytes = budget }, Growing(round), bus: bus);
         var versions = app.Services.GetRequiredService<DataVersions>();
         await using var seen = bus.SubscribeAsync<LivePageClosed>(token).GetAsyncEnumerator(token);
@@ -370,7 +370,7 @@ public sealed class LiveDataTests
 
     private static IEnumerable<string> View(string data) => Parsed(data).GetProperty("views").EnumerateObject().Select(static view => view.Value.GetRawText());
 
-    private static string Answer(string text, int count)
+    private static string Answer(string text, int count, DataVersions versions)
     {
         var buffer = new System.Buffers.ArrayBufferWriter<byte>();
         using (var writer = new System.Text.Json.Utf8JsonWriter(buffer, new System.Text.Json.JsonWriterOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
@@ -381,13 +381,16 @@ public sealed class LiveDataTests
             writer.WriteStartArray("keys");
             writer.WriteStringValue("sales");
             writer.WriteEndArray();
+            writer.WriteStartArray("seals");
+            writer.WriteStringValue(versions.Seal("visitor", "sales"));
+            writer.WriteEndArray();
             writer.WriteEndObject();
         }
 
         return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
     }
 
-    private static string Tag(string text, int count) => Aioros.Runtime.Pages.LiveDeltas.Tag(Parsed(Answer(text, count)));
+    private static string Tag(string text, int count, DataVersions versions) => Aioros.Runtime.Pages.LiveDeltas.Tag(Parsed(Answer(text, count, versions)));
 
     private static void WriteText(System.Text.Json.Utf8JsonWriter writer, (string Text, int Count) data)
     {
@@ -507,10 +510,10 @@ public sealed class LiveDataTests
         return app;
     }
 
-    private static async Task<Events> OpenAsync(WebApplication app, string address, CancellationToken token, string? contract = null)
+    private static async Task<Events> OpenAsync(WebApplication app, string address, CancellationToken token, string? contract = null, bool seals = true)
     {
         var client = app.GetTestClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(address, UriKind.Relative));
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(seals ? LiveSealing.Sealed(app.Services.GetRequiredService<DataVersions>(), address) : address, UriKind.Relative));
         if (contract is not null)
         {
             request.Headers.Add("X-Aioros-Contract", contract);

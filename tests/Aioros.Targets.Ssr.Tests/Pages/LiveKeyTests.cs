@@ -127,7 +127,7 @@ public sealed class LiveKeyTests
         var versions = app.Services.GetRequiredService<DataVersions>();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/_live?keys=sales,issue%3A7", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+        using var response = await client.GetAsync(new Uri(LiveSealing.Sealed(versions, "/_live?keys=sales,issue%3A7"), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
         var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
         async Task<(string Type, string Data)> NextAsync() => await events.MoveNextAsync() ? (events.Current.EventType, events.Current.Data) : default;
         var open = await NextAsync();
@@ -168,7 +168,7 @@ public sealed class LiveKeyTests
 
         async Task<(string Type, string Data)[]> FirstAsync(string? at)
         {
-            using var response = await client.GetAsync(new Uri("/_live?keys=sales,other" + (at is null ? string.Empty : "&_at=" + Uri.EscapeDataString(at)), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await client.GetAsync(new Uri(LiveSealing.Sealed(versions, "/_live?keys=sales,other") + (at is null ? string.Empty : "&_at=" + Uri.EscapeDataString(at)), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
             await using var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
             await events.MoveNextAsync();
             var open = (events.Current.EventType, events.Current.Data);
@@ -211,7 +211,7 @@ public sealed class LiveKeyTests
 
         async Task<string> CaughtAsync(string at)
         {
-            using var response = await client.GetAsync(new Uri("/_live?keys=sales,other&_at=" + Uri.EscapeDataString(at), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await client.GetAsync(new Uri(LiveSealing.Sealed(versions, "/_live?keys=sales,other") + "&_at=" + Uri.EscapeDataString(at), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
             await using var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
             await events.MoveNextAsync();
             await events.MoveNextAsync();
@@ -366,7 +366,7 @@ public sealed class LiveKeyTests
         var versions = app.Services.GetRequiredService<DataVersions>();
         using var client = app.GetTestClient();
 
-        using var response = await client.GetAsync(new Uri("/_live?keys=sales", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
+        using var response = await client.GetAsync(new Uri(LiveSealing.Sealed(versions, "/_live?keys=sales"), UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, token);
         var events = SseParser.Create(await response.Content.ReadAsStreamAsync(token)).EnumerateAsync(token).GetAsyncEnumerator(token);
         async Task<(string Type, string Data)> NextAsync() => await events.MoveNextAsync() ? (events.Current.EventType, events.Current.Data) : default;
         var open = await NextAsync();

@@ -190,6 +190,22 @@ public sealed partial class DataVersions(ILogger<DataVersions>? logger = null)
         && CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(Sealed(stamp[..last])), System.Text.Encoding.ASCII.GetBytes(stamp))
         && Current(clock, keys);
 
+    /// <summary>
+    /// The seal of <paramref name="key"/> for <paramref name="user"/>: 64 bits of HMAC-SHA-256 under this process's key, as
+    /// lowercase hex, which a data answer gives with each key its loaders read so the installed app's live stream may watch
+    /// it (<see cref="Opens"/>), as Phoenix Channels authorize a topic on join and SignalR groups are joined by the server.
+    /// </summary>
+    public string Seal(string user, string key)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(key);
+        return Convert.ToHexStringLower(HMACSHA256.HashData(_seal, System.Text.Encoding.UTF8.GetBytes("key\n" + user + "\n" + key)).AsSpan(0, 8));
+    }
+
+    /// <summary>Whether <paramref name="seal"/> is this process's <see cref="Seal"/> of <paramref name="key"/> for <paramref name="user"/>, compared in fixed time.</summary>
+    public bool Opens(string user, string key, string? seal) =>
+        seal is { Length: 16 } && CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(Seal(user, key)), System.Text.Encoding.ASCII.GetBytes(seal));
+
     private void Refused(string page, string? key)
     {
         if (logger is not null && ImmutableInterlocked.Update(ref _reported, static (reported, entry) => reported.Add(entry), page + " " + key))

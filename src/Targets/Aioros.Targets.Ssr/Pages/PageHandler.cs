@@ -395,7 +395,7 @@ public sealed class PageHandler
             }
 
             var (entry, unkept) = await CompiledEntryAsync(page, models, theme, http.RequestAborted);
-            if (unkept && !_cache.Warms(page.Route))
+            if (unkept && !_cache.LeavesReport(page.Route, UnkeptPlan.Of(entry.Page)))
             {
                 PlanMisses.Unkept(http, page, entry.Page);
             }

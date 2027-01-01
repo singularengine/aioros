@@ -14,7 +14,7 @@ public sealed class PlanCache
 
     private ImmutableDictionary<(string Route, string Theme, string Culture), Task> _compiling = ImmutableDictionary<(string Route, string Theme, string Culture), Task>.Empty;
 
-    private ImmutableHashSet<string> _warmed = ImmutableHashSet.Create<string>(StringComparer.Ordinal);
+    private ImmutableDictionary<string, UnkeptPlan?> _warmed = ImmutableDictionary.Create<string, UnkeptPlan?>(StringComparer.Ordinal);
 
     private ImmutableDictionary<string, ImmutableHashSet<string>> _engineFields = ImmutableDictionary<string, ImmutableHashSet<string>>.Empty;
 
@@ -123,14 +123,53 @@ public sealed class PlanCache
             (Key: (route, theme, PageCultures.Key), Compile: compile));
 
     /// <summary>
-    /// Notes the routes a warm-up compiles and reports, so a request that compiles one first leaves the report to it
-    /// (<see cref="Warmup.Report"/>) rather than logging the same page twice.
+    /// Notes the routes, as their templates, a warm-up compiles and reports, so a request that compiles one first leaves the
+    /// report to it (<see cref="LeavesReport"/>) rather than logging the same page twice.
     /// </summary>
     public void Warming(IEnumerable<string> routes) =>
-        ImmutableInterlocked.Update(ref _warmed, static (warmed, routes) => warmed.Union(routes), routes);
+        ImmutableInterlocked.Update(ref _warmed, static (warmed, routes) => routes.Aggregate(warmed, static (all, route) => all.ContainsKey(route) ? all : all.Add(route, null)), routes);
 
-    /// <summary>Whether a warm-up compiles and reports the route (<see cref="Warming"/>).</summary>
-    public bool Warms(string route) => Volatile.Read(ref _warmed).Contains(route);
+    /// <summary>
+    /// Whether a warm-up reports the route, which then keeps what <paramref name="unkept"/> says for the warm-up to report
+    /// if it does not compile the page itself (<see cref="Release"/>); <see langword="false"/> when the request reports it.
+    /// </summary>
+    public bool LeavesReport(string route, UnkeptPlan unkept)
+    {
+        while (true)
+        {
+            var warmed = Volatile.Read(ref _warmed);
+            if (!warmed.TryGetValue(route, out var held))
+            {
+                return false;
+            }
+
+            if (held is not null || Interlocked.CompareExchange(ref _warmed, warmed.SetItem(route, unkept), warmed) == warmed)
+            {
+                return true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes back the route of a page the warm-up did not report as unplanned (it deferred, skipped or failed it, or kept
+    /// its plan): what a request that left its report to the warm-up said of the page, for the warm-up to report, or none.
+    /// </summary>
+    public UnkeptPlan? Release(string route)
+    {
+        while (true)
+        {
+            var warmed = Volatile.Read(ref _warmed);
+            if (!warmed.TryGetValue(route, out var held))
+            {
+                return null;
+            }
+
+            if (Interlocked.CompareExchange(ref _warmed, warmed.Remove(route), warmed) == warmed)
+            {
+                return held;
+            }
+        }
+    }
 
     public int Preload(IEnumerable<PlannedPage> pages, IEnumerable<PageDefinition> definitions, SsrOptions options)
     {

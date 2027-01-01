@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.RegularExpressions;
+using Aioros.Cli.Tests.Packaging;
 
 namespace Aioros.Cli.Tests.Production;
 
@@ -164,10 +165,7 @@ public sealed partial class ProductionAppTests
 
     private static void Environment(ProcessStartInfo start)
     {
-        foreach (var inherited in start.Environment.Keys.Where(key => key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) || key.StartsWith("DOTNET_HOST", StringComparison.Ordinal)).ToList())
-        {
-            start.Environment.Remove(inherited);
-        }
+        BuildEnvironment.Isolate(start);
 
         start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         start.Environment["DOTNET_NOLOGO"] = "1";

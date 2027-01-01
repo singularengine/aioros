@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Xml.Linq;
+using Aioros.Cli.Tests.Packaging;
 
 namespace Aioros.Cli.Tests.Installer;
 
@@ -72,10 +73,7 @@ public sealed class MacBundleTests
             start.ArgumentList.Add(argument);
         }
 
-        foreach (var inherited in start.Environment.Keys.Where(key => key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) || key.StartsWith("DOTNET_HOST", StringComparison.Ordinal)).ToList())
-        {
-            start.Environment.Remove(inherited);
-        }
+        BuildEnvironment.Isolate(start);
 
         start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
         using var process = Process.Start(start)!;

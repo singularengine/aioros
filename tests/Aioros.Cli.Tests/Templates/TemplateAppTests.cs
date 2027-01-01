@@ -143,7 +143,8 @@ public sealed partial class TemplateAppTests(TemplateFeed feed) : IClassFixture<
             start.ArgumentList.Add(argument);
         }
 
-        foreach (var inherited in start.Environment.Keys.Where(key => key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) || key.StartsWith("DOTNET_HOST", StringComparison.Ordinal) || key.StartsWith("ASPNETCORE_", StringComparison.Ordinal) || key.EndsWith("_URLS", StringComparison.Ordinal)).ToList())
+        BuildEnvironment.Isolate(start);
+        foreach (var inherited in start.Environment.Keys.Where(key => key.StartsWith("ASPNETCORE_", StringComparison.Ordinal) || key.EndsWith("_URLS", StringComparison.Ordinal)).ToList())
         {
             start.Environment.Remove(inherited);
         }

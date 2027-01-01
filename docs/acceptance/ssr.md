@@ -3142,6 +3142,14 @@ Given a page in Chromium with a field marked `data-change`, a text field the ser
 
 *Precedent: SSR-994. ASP.NET Core starts the server after the app's hosted services (`WebApplicationBuilder`, which appends `GenericWebHostService` after them), and since .NET 10 `BackgroundService` runs `ExecuteAsync` on the pool, so a request can reach a page before the warm-up's first compile; Next.js reports a page's build once, whichever request started it.*
 
+### SSR-996: A request for a route with parameters leaves its report to the warm-up that finds no URL for it
+
+- **Given** a page at `/book/{id}` whose compile cannot keep its plan, announced by the host's warm-up as its template, no link, precompile source or sitemap giving a URL for it, and a page at `/tags/{tag}` the warm-up also finds no URL for
+- **When** a request for `/book/1` compiles the page before the warm-up runs, then the warm-up runs
+- **Then** the request logs no `PlanUnkept`; the warm-up's outcome for `/book/{id}` is unplanned with the compile's reason and place, not deferred; `/tags/{tag}`, which no request compiled, stays deferred; and a request for `/tags/1` after the warm-up, whose page cannot keep its plan either, logs `PlanUnkept` itself, since the warm-up no longer reports the route.
+
+*Precedent: SSR-995; the warm-up announces a route as the template the request matched, as Next.js keys an on-demand entry by the page, not by the URL that asked for it.*
+
 ## Live threads
 
 ### SSR-600: A live page the engine renders changes its models on the engine's thread

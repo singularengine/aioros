@@ -253,10 +253,7 @@ public sealed partial class ClientSplitTests(ClientSplitTests.Published publishe
 
         public static void Clean(ProcessStartInfo start)
         {
-            foreach (var inherited in start.Environment.Keys.Where(key => key.StartsWith("MSBuild", StringComparison.OrdinalIgnoreCase) || key.StartsWith("DOTNET_HOST", StringComparison.Ordinal)).ToList())
-            {
-                start.Environment.Remove(inherited);
-            }
+            BuildEnvironment.Isolate(start);
 
             start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
             start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";

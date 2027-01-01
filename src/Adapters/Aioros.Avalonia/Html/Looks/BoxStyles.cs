@@ -330,9 +330,8 @@ internal static class BoxStyles
         var settled = Entrances.Matrix(control.RenderTransform);
         if ((bound || settled is { IsIdentity: false }) && control.Parent is not LayoutTransformControl)
         {
-            var mirrored = MirroredFlows.Mirrored(control);
-            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{MirroredFlows.Transform(Settled(control, settled!.Value), mirrored)};");
-            style.Append(MirroredFlows.OriginOf(control, mirrored));
+            style.Append(bound || animated.Contains(MotionStyles.Members) ? string.Empty : $"transform:{MirroredFlows.Transform(Settled(control, settled!.Value), MirroredFlows.Mirrored(control))};");
+            style.Append(MirroredFlows.OriginOf(control, MirroredFlows.Mirrored(control)));
         }
 
         style.Append(Clipping.Box(control));

@@ -101,8 +101,8 @@ internal static class DataGridTracks
             }
             else if (!width.IsStar)
             {
-                css.Append(CultureInfo.InvariantCulture, $"{header}{(width.IsSizeToCells ? $"width:0;min-width:max(100%,{least});{Squeezed(padding)}" : $"min-width:{least}")}}}");
-                css.Append(CultureInfo.InvariantCulture, $"| tbody>tr>td:nth-child({index + 2}){{{(width.IsSizeToHeader ? $"width:0;min-width:max(100%,{least})" : $"min-width:{least}")}}}");
+                css.Append(CultureInfo.InvariantCulture, $"{header}{(width.IsSizeToCells ? $"width:0;min-width:max(100%,{least});{Squeezed(padding)}" : Rounded(least))}}}");
+                css.Append(CultureInfo.InvariantCulture, $"| tbody>tr>td:nth-child({index + 2}){{{(width.IsSizeToHeader ? $"width:0;min-width:max(100%,{least})" : Rounded(least))}}}");
             }
 
             if (!width.IsAbsolute && !width.IsStar && Largest(grid, columns[index]) is var most && double.IsFinite(most))
@@ -149,6 +149,13 @@ internal static class DataGridTracks
     /// </summary>
     private static string Squeezed(Thickness padding) =>
         $"padding-left:min({CssValues.Px(padding.Left)},100%);padding-right:max(0px,min({CssValues.Px(padding.Right)},100% - {CssValues.Px(padding.Left)}))";
+
+    /// <summary>
+    /// What a header or a cell asks of its column: its width rounded up to a whole pixel, as <c>Layoutable.MeasureCore</c>
+    /// rounds every desired size up (<c>LayoutHelper.RoundLayoutSizeUp</c>), so columns add up as on the desktop (CSS Values 5
+    /// <c>calc-size()</c>), and at least the column's least width; it fills its column at layout.
+    /// </summary>
+    private static string Rounded(string least) => $"width:calc-size(max-content,round(up,size,1px));min-width:max(100%,{least})";
 
     private static double Least(DataGrid grid, DataGridColumn column) => column.MinWidth > 0 ? column.MinWidth : grid.MinColumnWidth;
 

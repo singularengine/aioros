@@ -191,7 +191,8 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"NumericUpDown","parent":"stack-h","width":1600,"source":"style","sets":["VerticalAlignment=Center","Margin=10,4","ClipToBounds=False","Padding=0","HorizontalContentAlignment=Right"]}""",
             """{"control":"NumericUpDown","parent":"canvas","width":390,"source":"style","sets":["HorizontalAlignment=Center","VerticalAlignment=Center","HorizontalContentAlignment=Center"]}""",
             """{"control":"NumericUpDown","parent":"grid-auto","width":1600,"source":"query","sets":["Width=150","MinWidth=260","MinHeight=70","HorizontalAlignment=Left","VerticalAlignment=Center","Margin=10,4","ClipToBounds=False","HorizontalContentAlignment=Left"]}""",
-            """{"control":"NumericUpDown","parent":"grid","width":390,"source":"bound","sets":["Height=40","MaxWidth=90","MaxHeight=24","VerticalAlignment=Top","ClipToBounds=True","Padding=14,6"]}""");
+            """{"control":"NumericUpDown","parent":"grid","width":390,"source":"bound","sets":["Height=40","MaxWidth=90","MaxHeight=24","VerticalAlignment=Top","ClipToBounds=True","Padding=14,6"]}""",
+            """{"control":"NumericUpDown","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<NumericUpDown {a} Value=\"1234567890\" Padding=\"8\" />"}""");
 
     [Fact]
     [Trait("AC", "LAYOUT-290")]

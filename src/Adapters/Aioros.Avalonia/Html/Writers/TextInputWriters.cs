@@ -337,7 +337,7 @@ internal static class TextInputWriters
     /// <summary>
     /// The class of a number input's spin button: shown, it is as wide as the template's spinner panel, Fluent's two
     /// <c>RepeatButton</c>s of <c>MinWidth="34"</c> side by side (<c>ButtonSpinner.xaml:95-127</c>), placed over the input's
-    /// right padding, which keeps its room over the padding a state's class writes, so the input is as wide as Avalonia
+    /// padding at its end, the left in a right-to-left page as Avalonia mirrors the template, which keeps its room over the padding a state's class writes, so the input is as wide as Avalonia
     /// measures the box with its text and its spinner (TEXT-247); CSS's <c>field-sizing:content</c> counts the padding but
     /// not a spin button in the flow.
     /// </summary>
@@ -346,7 +346,7 @@ internal static class TextInputWriters
         if (show)
         {
             var spin = "spn" + CssValues.Hash(CssValues.Px(padding.Right) + "|" + CssValues.Px(spinners));
-            context.Sheet.AddRule(spin, $":where(.{spin}){{position:relative}}input.{spin}.{spin}{{padding-right:{CssValues.Px(padding.Right + spinners)}}}.{spin}::-webkit-inner-spin-button{{opacity:1;position:absolute;top:0;right:0;bottom:0;height:auto;margin:0;width:{CssValues.Px(spinners)};cursor:pointer}}\n");
+            context.Sheet.AddRule(spin, $":where(.{spin}){{position:relative}}input.{spin}.{spin}{{padding-inline-end:{CssValues.Px(padding.Right + spinners)}}}.{spin}::-webkit-inner-spin-button{{opacity:1;position:absolute;top:0;inset-inline-end:0;bottom:0;height:auto;margin:0;width:{CssValues.Px(spinners)};cursor:pointer}}\n");
             return spin;
         }
 

@@ -58,7 +58,7 @@ internal static class ToggleLooks
         }
 
         css.Append("border-style:solid;");
-        css.Append(toggle.Padding != default ? $"padding:{BoxStyles.Edges(toggle.Padding)};" : string.Empty);
+        css.Append(toggle.Padding != default ? CssValues.Padding(toggle.Padding) : string.Empty);
         css.Append(minHeight > 0 ? $"min-height:{CssValues.Px(minHeight)};" : string.Empty);
         css.Append(part.GetValue(TextBlock.LineHeightProperty) is var line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
         css.Append(part.Transitions is { Count: > 0 } transitions && MotionStyles.TransitionList(transitions) is { } moves ? $"transition:{moves};" : string.Empty);

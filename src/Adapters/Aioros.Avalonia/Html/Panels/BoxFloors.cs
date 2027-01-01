@@ -62,7 +62,7 @@ internal static class BoxFloors
             : (new Thickness(border.Left, squeezed.Start, border.Right, squeezed.End), new Thickness(padding.Left, squeezed.StartPad, padding.Right, squeezed.EndPad));
         var css = new StringBuilder();
         css.Append(thickness != border ? $"border-width:{BoxStyles.Rounded(thickness)};" : string.Empty);
-        css.Append(inside != padding ? $"padding:{BoxStyles.Edges(inside)};" : string.Empty);
+        css.Append(inside != padding ? CssValues.Padding(inside) : string.Empty);
         return css.ToString();
     }
 

@@ -64,7 +64,7 @@ internal static class DataGridLooks
         var font = content is TextBlock text && column is DataGridTextColumn
             ? $"font-size:{CssValues.Px(text.FontSize)};font-weight:{(int)text.FontWeight};color:{CssValues.Brush(text.Foreground) ?? "inherit"};"
             : string.Empty;
-        return $"|>td:nth-child({place}){{padding:{DataGridWriters.Padding(padding)};{font}}}";
+        return $"|>td:nth-child({place}){{{CssValues.Padding(padding)}{font}}}";
     }
 
     /// <summary>The row's look selected, pointed at, and both, as rules on the row whose radio is checked and on the row under the pointer.</summary>

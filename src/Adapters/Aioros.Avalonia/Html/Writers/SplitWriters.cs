@@ -34,7 +34,7 @@ internal static class SplitWriters
         BoxStyles.Font(style, button.FontSize, button.FontWeight, button.Foreground);
         var look = ThemeLooks.Of(button, "RootBorder", button.Flyout is not null && button.IsEffectivelyEnabled ? ButtonWriters.FlyoutStates : ThemeLooks.PressStates);
         style.Append(look.Css);
-        style.Append(CultureInfo.InvariantCulture, $"padding:{CssValues.Px(button.Padding.Top)} 10px {CssValues.Px(button.Padding.Bottom)} {CssValues.Px(button.Padding.Left)};display:inline-flex;{ContentPlacements.Items(button, "align-items:center;")}justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
+        style.Append(CssValues.Padding(new(button.Padding.Left, button.Padding.Top, 10, button.Padding.Bottom))).Append(CultureInfo.InvariantCulture, $"display:inline-flex;{ContentPlacements.Items(button, "align-items:center;")}justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
         style.Append(OneLineTexts.Of(button));
         style.Append(button.MinHeight > 0 ? $"min-height:{CssValues.Px(button.MinHeight)};" : string.Empty);
         var states = context.Sheet.States(look);
@@ -155,7 +155,7 @@ internal static class SplitWriters
         var presenter = ContentPlacements.Part(spinner) as ContentPresenter;
         content.Append(presenter is not null && ContentPlacements.Down(presenter) is not (VerticalAlignment.Top or VerticalAlignment.Stretch) and var down ? $"justify-content:{ContentPlacements.Text(down)};" : string.Empty);
         content.Append(presenter is null ? string.Empty : ContentPlacements.Along(presenter));
-        content.Append(spinner.Padding != default ? $"padding:{BoxStyles.Edges(spinner.Padding)};" : string.Empty);
+        content.Append(spinner.Padding != default ? CssValues.Padding(spinner.Padding) : string.Empty);
         content.Append(spinner.Content is Control ? string.Empty : "white-space:pre;overflow:clip;overflow-clip-margin:content-box;");
         var left = spinner.ButtonSpinnerLocation == Location.Left;
         context.Plan.Literal("<div");
@@ -270,7 +270,7 @@ internal static class SplitWriters
 
         var look = StateLooks.Resolve(toggle, [new(":checked", string.Empty)], () => ThemeLooks.Snapshot(toggle, presenter));
         var style = new StringBuilder(string.Concat(look.Rest.Select(static declaration => $"{declaration.Key}:{declaration.Value};")));
-        style.Append(presenter.Padding != default ? $"padding:{BoxStyles.Edges(presenter.Padding)};" : string.Empty);
+        style.Append(presenter.Padding != default ? CssValues.Padding(presenter.Padding) : string.Empty);
         style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;{Placed(part, secondary)}cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
         style.Append(secondary ? "justify-content:center;" : Primary);
         var rules = string.Concat(look.Rules.Select(static rule => string.Concat(rule.Rule.Select(static declaration => $"{declaration.Key}:{declaration.Value};"))));

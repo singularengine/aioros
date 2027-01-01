@@ -337,7 +337,7 @@ internal static class DataGridWriters
         var css =
             "{border-collapse:collapse;border-spacing:0;table-layout:fixed;width:100%}" +
             "| :is(td,th){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;vertical-align:middle}" +
-            $"| thead th{{font-weight:{(int)(header?.FontWeight ?? global::Avalonia.Media.FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};padding:{Padding(header is null ? default : padding)};" +
+            $"| thead th{{font-weight:{(int)(header?.FontWeight ?? global::Avalonia.Media.FontWeight.SemiBold)};font-size:{CssValues.Px(header?.FontSize ?? grid.FontSize)};height:{CssValues.Px(header?.Bounds.Height ?? 32)};{CssValues.Padding(header is null ? default : padding)}" +
             $"background:{CssValues.Brush(header?.Background) ?? DataGridLooks.Opaque(grid)};color:{CssValues.Brush(DataGridHeaders.Text(header)?.Foreground ?? header?.Foreground) ?? "inherit"}{Align(header)}{DataGridHeaders.Cut(header)}}}" +
             "| td>div.c{height:100%}" +
             DataGridHeaders.Separators(grid, headers) +
@@ -360,9 +360,6 @@ internal static class DataGridWriters
 
     /// <summary>What a row's cells are written from: the visible columns, their sorts, and the grid's own details mode, which realizing every row's details sets aside while the rows are written.</summary>
     private readonly record struct Cells(IReadOnlyList<DataGridColumn> Columns, IReadOnlyList<DataGridSorting?> Sorts, DataGridRowDetailsVisibilityMode Details);
-
-    public static string Padding(Thickness padding) =>
-        $"{CssValues.Px(padding.Top)} {CssValues.Px(padding.Right)} {CssValues.Px(padding.Bottom)} {CssValues.Px(padding.Left)}";
 
     /// <summary>The columns' widths, each column whose cells the visitor edits in place marked <c>data-aioros-edit</c> for the grid module.</summary>
     private static string ColumnGroup(DataGrid grid, IReadOnlyList<DataGridColumn> columns)

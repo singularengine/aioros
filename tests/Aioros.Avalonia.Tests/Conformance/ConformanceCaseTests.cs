@@ -259,6 +259,24 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"Slider","parent":"scroll","width":390,"source":"style","sets":["Height=40","MaxWidth=90","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Stretch"]}""",
             """{"control":"Slider","parent":"grid","width":1600,"sets":["Width=150","MinWidth=260","MinHeight=70","HorizontalAlignment=Center","VerticalAlignment=Center","Margin=10,4","ClipToBounds=False"]}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-295")]
+    public Task AControlsPaddingAndMarginAreMirroredInARightToLeftFlowATextsPaddingIsNotAsync() =>
+        HoldsAsync(
+            """{"control":"TextBox","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBox {a} Text=\"Save\" />"}""",
+            """{"control":"NumericUpDown","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<NumericUpDown {a} Value=\"1234567890\" />"}""",
+            """{"control":"Border","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<Border {a} Padding=\"20,0,0,0\" Background=\"#ddd\"><TextBlock Text=\"Save\" /></Border>"}""",
+            """{"control":"TextBlock","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBlock {a} Padding=\"20,0,0,0\" Background=\"#ddd\" Text=\"Save\" />"}""",
+            """{"control":"Border","parent":"<StackPanel FlowDirection=\"RightToLeft\" Orientation=\"Horizontal\">{child}</StackPanel>","width":390,"height":60,"xaml":"<Border {a} Margin=\"30,0,0,0\" Background=\"#ddd\"><TextBlock Text=\"Save\" /></Border>"}""");
+
+    [Fact]
+    [Trait("AC", "TEXT-248")]
+    public Task ATextAlignedLeftStaysAtItsLeftInARightToLeftFlowAsync() =>
+        HoldsAsync(
+            """{"control":"TextBlock","parent":"<StackPanel FlowDirection=\"RightToLeft\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBlock {a} Width=\"200\" TextAlignment=\"Left\" Background=\"#ddd\" Text=\"Save\" />"}""",
+            """{"control":"TextBox","parent":"<StackPanel FlowDirection=\"RightToLeft\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBox {a} Width=\"200\" TextAlignment=\"Left\" Text=\"Save\" />"}""",
+            """{"control":"TextBlock","parent":"<StackPanel FlowDirection=\"RightToLeft\">{child}</StackPanel>","width":390,"height":60,"xaml":"<TextBlock {a} Width=\"200\" Background=\"#ddd\" Text=\"Save\" />"}""");
+
     private Task HoldsAsync(params string[] cases) => HoldsAsync([], cases);
 
     private async Task HoldsAsync(ImmutableArray<Limit> limits, string[] cases)

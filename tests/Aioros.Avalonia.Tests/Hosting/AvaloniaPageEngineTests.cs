@@ -578,8 +578,8 @@ public sealed class AvaloniaPageEngineTests(EngineFixture fixture)
             Assert.True(planned.Reusable, planned.Failure);
             Assert.Equal(expected, EngineFixture.Body(planned, to));
             Assert.Equal(expected, EngineFixture.Body(saved, to));
-            Assert.Contains(Declaration(literal.Css, "padding") + Declaration(literal.Css, "border-radius").TrimEnd(';') + "\"", expected, StringComparison.Ordinal);
-            Assert.Contains("margin:0px 0px 0px 0px;padding:0px 0px 0px 0px;border-radius:0px 0px 0px 0px\"", expected, StringComparison.Ordinal);
+            Assert.Contains(Declaration(literal.Css, "padding") + (to == Shaped.On ? "padding-inline:1px 3px;" : "padding-inline:9px 9px;") + Declaration(literal.Css, "border-radius").TrimEnd(';') + "\"", expected, StringComparison.Ordinal);
+            Assert.Contains("margin:0px 0px 0px 0px;margin-inline:0px 0px;padding:0px 0px 0px 0px;padding-inline:0px 0px;border-radius:0px 0px 0px 0px\"", expected, StringComparison.Ordinal);
         }
 
         var list = await fixture.CompileAsync("""<ListBox Padding="{Binding Pad}"><ListBoxItem>Go</ListBoxItem></ListBox>""", Shaped.On);

@@ -257,7 +257,7 @@ internal static class ExpanderWriters
         var box = new StringBuilder();
         if (margin != default)
         {
-            box.Append(CultureInfo.InvariantCulture, $"margin:{BoxStyles.Edges(new Thickness(margin.Left, margin.Top + gap, margin.Right, margin.Bottom))};");
+            box.Append(CssValues.Margin(new Thickness(margin.Left, margin.Top + gap, margin.Right, margin.Bottom)));
         }
         else if (gap > 0)
         {

@@ -143,7 +143,8 @@ internal static class EffectStyles
             ? "width:fit-content;max-width:100%;" + (((TextBlock)text).TextAlignment switch
             {
                 TextAlignment.Center => "margin-inline:auto;",
-                TextAlignment.Right or TextAlignment.End => "margin-left:auto;",
+                TextAlignment.Right => "margin-left:auto;",
+                TextAlignment.End => "margin-inline-start:auto;",
                 _ => string.Empty,
             })
             : string.Empty);

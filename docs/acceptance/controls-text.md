@@ -724,3 +724,12 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a number box in a horizontal stack at 1600 px from a style with no padding, on a canvas at 390 px from a style, in an automatic column at 1600 px under a container query that restyles its padding in its other state, and one with a `MaxWidth` of 90 and a padding of 14,6 in a grid cell at 390 px, each from the matrix's cases, and a number box with an even padding of 8 in a right-to-left horizontal stack, whose spin buttons Avalonia mirrors to its left
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each box and its text are where the desktop draws them, the box as wide as its text, its padding and both spin buttons, and never wider than its own maximum, into which Avalonia squeezes its text.
+
+### TEXT-248: A text aligned left stays at its left in a right-to-left flow
+
+*Precedent: Avalonia's `TextAlignment` has physical values, `Left` and `Right`, and values that follow the paragraph's flow, `Start` (the default) and `End`, resolved in `TextLineImpl.GetParagraphOffsetX` (Avalonia 12.2.1 `src/Avalonia.Base/Media/TextFormatting/TextLineImpl.cs:1583-1611`); a `TextBlock` and a `TextPresenter` bypass the mirror of a right-to-left flow (`TextBlock.cs:394`, `Presenters/TextPresenter.cs:369`). So a left-aligned text in an Arabic page is drawn at its box's left. CSS's `text-align:left` is physical too, and `start`, which the web inherited for `Left`, follows `dir`. Found while checking LAYOUT-295.*
+
+- **Given** a right-to-left vertical stack holding a 200 px wide text aligned left, a 200 px wide text box aligned left, and a 200 px wide text with the default alignment
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is where the desktop draws it: the left-aligned ones at their box's left, the default one at its right.
+

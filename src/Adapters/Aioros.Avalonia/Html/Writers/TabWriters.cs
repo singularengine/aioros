@@ -74,9 +74,9 @@ internal static class TabWriters
             BoxStyles.Fill(box, strip.Background, strip.BorderBrush, strip.BorderThickness, strip.CornerRadius, strip.Padding);
         }
 
-        box.Append(strip is null && padding != default ? $"padding:{BoxStyles.Edges(padding)};" : string.Empty);
+        box.Append(strip is null && padding != default ? CssValues.Padding(padding) : string.Empty);
         var margin = strip is null ? ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Margin ?? default : default;
-        box.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
+        box.Append(margin != default ? CssValues.Margin(margin) : string.Empty);
         var (flow, uniform) = Flow(tabs, strip is null, vertical);
         box.Append(flow);
         box.Append(vertical ? "flex:none;max-width:100%;" : string.Empty);
@@ -100,7 +100,7 @@ internal static class TabWriters
         var content = ItemLooks.Part<ContentPresenter>(tabs, "PART_SelectedContentHost");
         var host = content?.Margin ?? default;
         var margin = new Thickness(padding.Left + host.Left, padding.Top + host.Top, padding.Right + host.Right, padding.Bottom + host.Bottom);
-        panel.Append(margin != default ? $"margin:{BoxStyles.Edges(margin)};" : string.Empty);
+        panel.Append(margin != default ? CssValues.Margin(margin) : string.Empty);
         panel.Append(tabs.TabStripPlacement is Dock.Left or Dock.Right ? "flex:1 1 auto;min-width:0;" : "flex:1 1 auto;min-height:0;");
         var name = content is null ? context.Sheet.Class("c", panel) : Hosted(context, content, panel);
         if (HidesEmpty(tabs))

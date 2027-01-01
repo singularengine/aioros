@@ -155,7 +155,7 @@ internal static class BoxStyles
 
         if (padding != default)
         {
-            style.Append(CultureInfo.InvariantCulture, $"padding:{Edges(padding)};");
+            style.Append(CssValues.Padding(padding));
         }
     }
 
@@ -276,7 +276,7 @@ internal static class BoxStyles
 
         var right = center ? "auto" : CssValues.Px(margin.Right);
         var left = center ? Centered(margin, Math.Max(control.MaxWidth, control.MinWidth)) : CssValues.Px(margin.Left);
-        style.Append(CultureInfo.InvariantCulture, $"margin:{CssValues.Px(margin.Top)} {right} {CssValues.Px(margin.Bottom)} {left};");
+        style.Append(CssValues.Margin(CssValues.Px(margin.Top), right, CssValues.Px(margin.Bottom), left));
         if (center)
         {
             var sides = margin.Left + margin.Right;

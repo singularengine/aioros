@@ -191,7 +191,7 @@ internal static class PageWriters
     {
         var style = context.Box(control, parent);
         var transition = Transition(control.PageTransition, !control.IsTransitionReversed);
-        style.Append(control.Padding != default ? $"padding:{BoxStyles.Edges(control.Padding)};" : string.Empty);
+        style.Append(control.Padding != default ? CssValues.Padding(control.Padding) : string.Empty);
         style.Append(transition is null ? string.Empty : "position:relative;");
         if (control.Content is not Control)
         {

@@ -116,11 +116,13 @@ internal static class BoundStyles
         Add(Progress(control), "--pf", TextElement.ForegroundProperty, ValueFormat.Color, string.Empty);
         Add(control is Border && Bound(control, Border.BorderBrushProperty), "border-color", Border.BorderBrushProperty, ValueFormat.Color, string.Empty);
         Add(Margin(control), "margin", Layoutable.MarginProperty, ValueFormat.Thickness, string.Empty);
+        Add(Margin(control), "margin-inline", Layoutable.MarginProperty, ValueFormat.InlineThickness, string.Empty);
         Add(Opacity(control), "opacity", Visual.OpacityProperty, ValueFormat.CssNumber, string.Empty);
         Add(Layer(control), "z-index", Visual.ZIndexProperty, ValueFormat.CssNumber, string.Empty);
         Add(Shadow(control), "box-shadow", Border.BoxShadowProperty, ValueFormat.Shadow, string.Empty);
         var padding = FramePart(control, Decorator.PaddingProperty, TemplatedControl.PaddingProperty);
         Add(padding is not null && LocalBindings.IsBound(control, padding), "padding", padding, ValueFormat.Thickness, string.Empty);
+        Add(padding is not null && LocalBindings.IsBound(control, padding), "padding-inline", padding, ValueFormat.InlineThickness, string.Empty);
         var radius = FramePart(control, Border.CornerRadiusProperty, TemplatedControl.CornerRadiusProperty);
         Add(radius is not null && LocalBindings.IsBound(control, radius), "border-radius", radius, ValueFormat.CornerRadius, string.Empty);
         Add(Transform(control), "transform", null, ValueFormat.Transform, string.Empty);

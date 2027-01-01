@@ -348,7 +348,7 @@ public sealed partial class DataTableTests(EngineFixture fixture)
         var fluent = await fixture.CompileAsync(Visibility, new PaymentTable());
         var rule = Regex.Match(themed.Css, "(?m)^\\.(tt[0-9a-f]+)\\{.*$").Value;
 
-        Assert.Matches(" th\\{height:40px;background:transparent;padding:0px 8px 0px 8px\\}", rule);
+        Assert.Matches(" th\\{height:40px;background:transparent;padding:0px 8px 0px 8px;\\}", rule);
         Assert.Contains(" th:is(:first-child,:last-child){padding-left:8px;padding-right:8px}", rule, StringComparison.Ordinal);
         Assert.DoesNotContain("th:is(", Regex.Match(fluent.Css, "(?m)^\\.(tt[0-9a-f]+)\\{.*$").Value, StringComparison.Ordinal);
     }

@@ -246,7 +246,7 @@ internal static class ListWriters
         style.Append(border != default ? $"border-width:{BoxStyles.Edges(border)};border-style:solid;" : string.Empty);
         var corners = frame?.CornerRadius ?? presenter.CornerRadius;
         style.Append(corners != default ? $"border-radius:{BoxStyles.Corners(corners)};" : string.Empty);
-        style.Append(frame is { Padding: var padding } && padding != default ? $"padding:{BoxStyles.Edges(padding + item.Padding)};" : string.Empty);
+        style.Append(frame is { Padding: var padding } && padding != default ? CssValues.Padding(padding + item.Padding) : string.Empty);
         style.Append(presenter.GetValue(TextBlock.LineHeightProperty) is var line and > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
         return context.Sheet.Class(ItemLooks.Class(context, item, part, presenter, ItemLooks.Checked), style.Append(Clip(item)));
     }
@@ -267,13 +267,13 @@ internal static class ListWriters
         var (weight, size) = presenter is null ? (item.FontWeight, item.FontSize) : (presenter.FontWeight, presenter.FontSize);
         var style = new StringBuilder();
         var padding = ItemLooks.AtRest(item, () => item.Padding);
-        style.Append(padding != default ? $"padding:{BoxStyles.Edges(padding)};" : string.Empty);
+        style.Append(padding != default ? CssValues.Padding(padding) : string.Empty);
         style.Append(item.MinHeight > 0 ? $"min-height:{CssValues.Px(item.MinHeight)};" : string.Empty);
         style.Append(!double.IsNaN(item.Height) ? $"height:{CssValues.Px(item.Height)};" : string.Empty);
         style.Append(!double.IsNaN(item.Width) ? $"width:{CssValues.Px(item.Width)};" : string.Empty);
         style.Append(item.MinWidth > 0 ? $"min-width:{CssValues.Px(item.MinWidth)};" : string.Empty);
         style.Append(double.IsFinite(item.MaxWidth) ? $"max-width:{CssValues.Px(item.MaxWidth)};" : string.Empty);
-        style.Append(item.Margin != default ? $"margin:{BoxStyles.Edges(item.Margin)};" : string.Empty);
+        style.Append(item.Margin != default ? CssValues.Margin(item.Margin) : string.Empty);
         style.Append(weight != list.FontWeight ? $"font-weight:{(int)weight};" : string.Empty);
         style.Append(Math.Abs(size - list.FontSize) > 0.001 ? $"font-size:{CssValues.Px(size)};" : string.Empty);
         style.Append(item.VerticalContentAlignment switch
@@ -321,9 +321,9 @@ internal static class ListWriters
 
         BoxStyles.Font(style, item.FontSize, item.FontWeight, null);
         var padding = item.Padding + (ItemLooks.Part<ContentPresenter>(item, "PART_ContentPresenter")?.Margin ?? default);
-        style.Append(padding != default ? $"padding:{BoxStyles.Edges(padding)};" : button ? "padding:0;" : string.Empty);
+        style.Append(padding != default ? CssValues.Padding(padding) : button ? "padding:0;" : string.Empty);
         Sizing(style, item);
-        style.Append(item.Margin != default ? $"margin:{BoxStyles.Edges(item.Margin)};" : string.Empty);
+        style.Append(item.Margin != default ? CssValues.Margin(item.Margin) : string.Empty);
         style.Append(root.CornerRadius != default ? $"border-radius:{CssValues.Px(root.CornerRadius.TopLeft)};" : string.Empty);
         style.Append(root.BorderThickness != default ? $"border-width:{BoxStyles.Edges(root.BorderThickness)};border-style:solid;" : button ? "border-width:0;" : string.Empty);
         style.Append(!item.IsEffectivelyEnabled && item.Opacity < 1 ? $"opacity:{CssValues.Num(item.Opacity)};" : string.Empty);

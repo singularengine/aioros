@@ -72,7 +72,9 @@ internal static partial class FieldLooks
     private static string Aligned(TextAlignment alignment) => alignment switch
     {
         TextAlignment.Center => "text-align:center;",
+        TextAlignment.Left => "text-align:left;",
         TextAlignment.Right => "text-align:right;",
+        TextAlignment.End => "text-align:end;",
         _ => string.Empty,
     };
 

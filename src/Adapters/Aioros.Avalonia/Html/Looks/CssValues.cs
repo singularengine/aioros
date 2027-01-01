@@ -139,4 +139,25 @@ internal static class CssValues
 
     public static string Join(string? first, string? second) =>
         string.IsNullOrEmpty(first) ? second ?? string.Empty : string.IsNullOrEmpty(second) ? first : first + " " + second;
+
+    /// <summary>
+    /// A box's padding, its left and right sides also written as the inline start and end: Avalonia draws a control in a
+    /// right-to-left flow mirrored, its whole box flipped across its width (<c>Visual.InvalidateMirrorTransform</c>,
+    /// Avalonia 12.2.1 <c>src/Avalonia.Base/Visual.cs:840-861</c>, drawn with <c>new Matrix(-1, 0, 0, 1, width, 0)</c>,
+    /// <c>src/Avalonia.Base/Rendering/ImmediateRenderer.cs:56</c>), so a <c>Padding</c>'s left side sits at its right, where
+    /// CSS keeps a physical padding in place under <c>dir="rtl"</c>. The inline sides (CSS Logical Properties 1 §4.4) are the
+    /// physical ones in a left-to-right flow and their mirror in a right-to-left one (LAYOUT-295). A text and an image bypass
+    /// the mirror (<c>TextBlock.cs:394</c>, <c>Image.cs:90</c>), so their own padding stays physical. An even padding needs no
+    /// inline sides.
+    /// </summary>
+    public static string Padding(global::Avalonia.Thickness padding) =>
+        $"padding:{Px(padding.Top)} {Px(padding.Right)} {Px(padding.Bottom)} {Px(padding.Left)};"
+        + (Math.Abs(padding.Left - padding.Right) < 0.001 ? string.Empty : $"padding-inline:{Px(padding.Left)} {Px(padding.Right)};");
+
+    /// <summary>A box's margin, its left and right sides also written as the inline start and end, mirrored in a right-to-left flow as <see cref="Padding"/> is.</summary>
+    public static string Margin(global::Avalonia.Thickness margin) => Margin(Px(margin.Top), Px(margin.Right), Px(margin.Bottom), Px(margin.Left));
+
+    /// <summary>A margin from its sides as CSS lengths, the left and right ones also as the inline start and end.</summary>
+    public static string Margin(string top, string right, string bottom, string left) =>
+        $"margin:{top} {right} {bottom} {left};" + (string.Equals(left, right, StringComparison.Ordinal) ? string.Empty : $"margin-inline:{left} {right};");
 }

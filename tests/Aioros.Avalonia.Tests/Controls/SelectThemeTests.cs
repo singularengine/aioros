@@ -57,7 +57,7 @@ public sealed class SelectThemeTests(EngineFixture fixture)
         var page = await fixture.CompileAsync(Page("""<ComboBox Theme="{StaticResource Select}" SelectedIndex="0"><x:String>Apple</x:String></ComboBox>"""));
 
         var rules = Rules(page);
-        Assert.Matches("\\.k[0-9a-f]+\\{[^}]*border-color:#e5e5e5;[^}]*border-radius:6px 6px 6px 6px;padding:8px 35px 8px 12px;background:transparent;box-shadow:0px 1px 2px 0px rgba\\(0,0,0,0\\.051\\);background-image:url\\(\"data:image/svg\\+xml,[^\"]*stroke='%23737373'[^\"]*\"\\);background-repeat:no-repeat;background-origin:border-box;background-position:right 12px center;background-size:16px 16px;appearance:none;", rules);
+        Assert.Matches("\\.k[0-9a-f]+\\{[^}]*border-color:#e5e5e5;[^}]*border-radius:6px 6px 6px 6px;padding:8px 35px 8px 12px;padding-inline:12px 35px;background:transparent;box-shadow:0px 1px 2px 0px rgba\\(0,0,0,0\\.051\\);background-image:url\\(\"data:image/svg\\+xml,[^\"]*stroke='%23737373'[^\"]*\"\\);background-repeat:no-repeat;background-origin:border-box;background-position:right 12px center;background-size:16px 16px;appearance:none;", rules);
         Assert.Contains(":hover{background-color:#f5f5f5!important;}", rules, StringComparison.Ordinal);
         Assert.Contains(":focus-visible{border-color:#a1a1a1!important;box-shadow:0px 0px 0px 3px rgba(161,161,161,0.502)!important;}", rules, StringComparison.Ordinal);
     }
@@ -126,7 +126,7 @@ public sealed class SelectThemeTests(EngineFixture fixture)
         Assert.Matches("\\.(pk[0-9a-f]+)\\.\\1,\\.\\1::picker\\(select\\)\\{appearance:base-select\\}", picker);
         Assert.Matches("::picker-icon\\{display:none\\}", picker);
         Assert.Matches("::picker\\(select\\)\\{background:#ffffff;border-color:#e5e5e5;border-width:1px 1px 1px 1px;border-style:solid;border-radius:6px 6px 6px 6px;padding:4px 4px 4px 4px;box-shadow:0px 4px 6px -1px rgba\\(0,0,0,0\\.102\\);", picker);
-        Assert.Matches(" option\\{border-width:0;padding:6px 32px 6px 8px;border-radius:4px 4px 4px 4px;line-height:20px;", picker);
+        Assert.Matches(" option\\{border-width:0;padding:6px 32px 6px 8px;padding-inline:8px 32px;border-radius:4px 4px 4px 4px;line-height:20px;", picker);
         Assert.Matches(" option:hover\\{background:#f5f5f5;\\}", picker);
     }
 

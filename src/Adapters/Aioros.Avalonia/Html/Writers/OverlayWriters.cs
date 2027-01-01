@@ -245,7 +245,7 @@ internal static class OverlayWriters
             css.Append(text.LineHeight > 0 ? $"line-height:{CssValues.Px(text.LineHeight)};" : string.Empty);
         }
 
-        css.Append(margin == default ? string.Empty : $"margin:{BoxStyles.Edges(margin)};");
+        css.Append(margin == default ? string.Empty : CssValues.Margin(margin));
         return (css.ToString(), item is null ? default : ErrorItems.Write(context, item, probed), text.Text!);
     }
 

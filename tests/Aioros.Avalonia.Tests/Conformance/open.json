@@ -441,7 +441,6 @@
   "RadioButton-e009 | text \u0022A label long enough t...\u0022 | text.box",
   "RadioButton-e010 | RadioButton | box",
   "RadioButton-e010 | text \u0022Save\u0022 | text.box",
-  "RelativePanel-e005 | TextBlock(\u002B2,218) | box",
   "SelectableTextBlock-e002 | SelectableTextBlock | box",
   "SelectableTextBlock-e003 | text \u0022A label long enough t...\u0022 | text.box",
   "SelectableTextBlock-e005 | SelectableTextBlock | box",

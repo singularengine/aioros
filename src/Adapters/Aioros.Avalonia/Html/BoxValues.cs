@@ -33,6 +33,13 @@ internal sealed class BoxValues
         return slots;
     }
 
+    /// <summary>Notes values the writer wrote in its own element's style apart from its box (a shape's place in its canvas), so they are not placed again.</summary>
+    public List<InlineSlot> Wrote(Control control, List<InlineSlot> slots)
+    {
+        Find(control)?.Elsewhere.AddRange(slots.Select(static slot => slot.Name));
+        return slots;
+    }
+
     public void Open(HtmlContext context, Control control) => _open.Push(new Writing(control, context.Plan.Place()));
 
     /// <summary>
@@ -59,7 +66,7 @@ internal sealed class BoxValues
         }
 
         writing.Settled = true;
-        if (!writing.Written && BoundStyles.Box(writing.Control) is { Count: > 0 } slots)
+        if (!writing.Written && BoundStyles.Box(writing.Control).Where(slot => !writing.Elsewhere.Contains(slot.Name)).ToList() is { Count: > 0 } slots)
         {
             writing.Placed = context.Plan.StyleFirst(writing.Mark, () => BoundStyles.Write(context, writing.Control, slots));
         }
@@ -76,5 +83,7 @@ internal sealed class BoxValues
         public bool Written { get; set; }
 
         public bool Placed { get; set; }
+
+        public List<string> Elsewhere { get; } = [];
     }
 }

@@ -10,6 +10,7 @@ internal enum ValueFormat
     Thickness,
     InlineThickness,
     TurnedInlineThickness,
+    OverlapSide,
     Shadow,
     CornerRadius,
     Tangent,

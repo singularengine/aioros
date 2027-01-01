@@ -90,6 +90,7 @@ internal sealed class AdapterFallback : ISlotFallback
         ["thickness"] = static _ => ThicknessOf,
         ["inline-thickness"] = static _ => InlineThicknessOf,
         ["turned-inline-thickness"] = static _ => TurnedInlineThicknessOf,
+        ["overlap-side"] = static spec => value => Html.Panels.StackOverlaps.Leading(value, spec.Argument),
         ["track"] = static _ => TrackOf,
         ["shadow"] = static _ => ShadowOf,
         ["corner-radius"] = static _ => CornerRadiusOf,

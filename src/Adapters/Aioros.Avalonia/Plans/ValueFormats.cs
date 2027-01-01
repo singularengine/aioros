@@ -16,6 +16,7 @@ internal static class ValueFormats
         ValueFormat.Thickness => Slots.FormatOf("thickness"),
         ValueFormat.InlineThickness => Slots.FormatOf("inline-thickness"),
         ValueFormat.TurnedInlineThickness => Slots.FormatOf("turned-inline-thickness"),
+        ValueFormat.OverlapSide => Slots.FormatOf("overlap-side", argument),
         ValueFormat.Shadow => Slots.FormatOf("shadow"),
         ValueFormat.CornerRadius => Slots.FormatOf("corner-radius"),
         ValueFormat.Tangent => Slots.FormatOf("tangent"),

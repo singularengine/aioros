@@ -180,6 +180,16 @@ public sealed class Huddle(double spacing)
     public ImmutableArray<Beat> Steps { get; } = [new(true), new(false), new(true)];
 }
 
+/// <summary>A tile whose margin the model gives, in a stack that overlaps its tiles.</summary>
+public sealed class Nudge(global::Avalonia.Thickness margin)
+{
+    public static Nudge Start { get; } = new(new(4, 0, 0, 0));
+
+    public static Nudge Wide { get; } = new(new(10, 0, 2, 0));
+
+    public global::Avalonia.Thickness Margin { get; } = margin;
+}
+
 /// <summary>A chat a strip of cards shows, kept by its id, as CpanelProof's working chats.</summary>
 public sealed record StripChat(string Id, string Title);
 

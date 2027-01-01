@@ -128,7 +128,7 @@ internal static class BoundStyles
         Add(Transform(control), "transform", null, ValueFormat.Transform, string.Empty);
         slots.AddRange(Texts(control));
         slots.AddRange(Effects(control));
-        slots.AddRange(Panels.CanvasPlacement.Slots(control));
+        slots.AddRange(Panels.PanelPlacements.Slots(control));
         slots.AddRange(Tracks(control));
         return slots.Count == 0 || Inline(control) ? slots : [];
     }
@@ -181,7 +181,7 @@ internal static class BoundStyles
 
     /// <summary>The bound declarations of the control's whole box (its size, margin, opacity and transform), or of the rest, for a control whose whole box is an element of its own.</summary>
     public static List<InlineSlot> Outer(List<InlineSlot> slots, bool outer) =>
-        [.. slots.Where(slot => (slot.Name is "height" or "width" or "min-width" or "max-width" or "min-height" or "max-height" or "margin" or "opacity" or "transform") == outer)];
+        [.. slots.Where(slot => (slot.Name is "height" or "width" or "min-width" or "max-width" or "min-height" or "max-height" or "opacity" or "transform" || slot.Name.StartsWith("margin", StringComparison.Ordinal)) == outer)];
 
 
     public static void Write(HtmlContext context, Control control, List<InlineSlot> slots)

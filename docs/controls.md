@@ -125,7 +125,7 @@ Status: `done`, or `n/a` with the reason. Every control is done; a `todo` row fa
 | `Avalonia.Controls.ReversibleStackPanel` | Layout | Flex with a reversed direction | done | LAYOUT-10 |
 | `Avalonia.Controls.ScrollViewer` | Layout | Flex and CSS grid, borders, scrolling; a viewer whose own theme frames its content is one scrolling box with the frame and thin bars | done | LAYOUT-05, LAYOUT-60, LAYOUT-110, LAYOUT-113, SSR-650 |
 | `Avalonia.Controls.Separator` | Layout | `<hr>` with the theme stroke | done | LAYOUT-14 |
-| `Avalonia.Controls.StackPanel` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-01, LAYOUT-24, LAYOUT-107, LAYOUT-302, LAYOUT-303 |
+| `Avalonia.Controls.StackPanel` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-01, LAYOUT-24, LAYOUT-107, LAYOUT-302, LAYOUT-303, LAYOUT-304, LAYOUT-305 |
 | `Avalonia.Controls.ThemeVariantScope` | Layout | Its subtree resolved in its variant, with `color-scheme`; a variant bound through a converter learned per value | done | LAYOUT-17, LAYOUT-108 |
 | `Avalonia.Controls.UserControl` | Layout | Flex and CSS grid, borders, scrolling | done | LAYOUT-06 |
 | `Avalonia.Controls.VirtualizingCarouselPanel` | Layout | Written by its `Carousel` as scroll-snap slides | done | ITEMS-08 |

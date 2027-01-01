@@ -1657,3 +1657,19 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Then** the plan is not kept and says that `StackPanel.Spacing is bound, and the plan does not follow it`, and the engine writes, for -6, the stack's overlap class with its `margin-inline-start:-6px` rule and no `gap`, and for 8, `gap:8px` and no overlap class.
 
 *Precedent: the plan already refuses a binding it has no slot for and names it (`PlannedVisibility.CheckPlannable`), as Next.js names the dynamic API that opts a route out of static rendering; a bound spacing is answered by the engine, which writes the model's value at each render.*
+
+### LAYOUT-304: A child's margin bound from the model adds a negative stack spacing
+
+*Precedent: Avalonia arranges a stack's child in the slot the spacing moved and deflates that slot by the child's margin, whatever gives the margin (Avalonia 12.2.1 `src/Avalonia.Controls/StackPanel.cs:322-337`, `src/Avalonia.Base/Layout/Layoutable.cs`, `ArrangeCore`), so a bound margin and the spacing add up as a local one does (LAYOUT-302). A bound margin is written in the element's inline style, which outranks the overlap rule, so the plan writes the leading side once more after it as `calc(<side> + var(--so,0px))`, a slot formatted from the same bound thickness, as round 6 writes the bound margin's inline sides (LAYOUT-295).*
+
+- **Given** a stack with a spacing of -6 holding a 40 by 30 px border and, second, a border whose margin the model gives as 4 on its leading side: horizontal, vertical, horizontal in a right-to-left flow, and horizontal holding a text box whose margin the model gives
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element, and the horizontal stack is compiled for a margin of 4,0,0,0 and rendered for 4,0,0,0 and for 10,0,2,0
+- **Then** each second child is where the desktop draws it, 6 px over the first and its margin further; the plan is kept and writes what the engine writes for both margins, the leading side `margin-inline-start:calc(4px + var(--so,0px))` and `calc(10px + var(--so,0px))`; a text box that shows validation messages, whose whole box is a wrapper of its own, writes its bound margin and that side on the wrapper and none on its input.
+
+### LAYOUT-305: A child whose flow turns overlaps in its stack's space
+
+*Precedent: Avalonia lays out a child's margin and its stack's spacing in the stack's space, whatever the child's own flow (Avalonia 12.2.1 `src/Avalonia.Controls/StackPanel.cs:322-337`, and a turned control's margin in its parent's space, LAYOUT-300), while CSS maps a logical side by the element's own direction, so the leading `margin-inline-start` of the overlap rule (LAYOUT-302) lands on the other side of a child whose `dir` differs from its stack's. The rule takes the spacing on the inline end of such a child, matched with `:dir()` on the stack and on the child (Selectors 4 §8.1), and a margin the child carries, local or bound, writes its leading side as round 7 writes a turned control's margin, its right side first (`MirroredFlows.Turned`).*
+
+- **Given** a horizontal stack with a spacing of -6 holding a 40 by 30 px border and, second, a 40 by 30 px border that flows right to left: with no margin, with a margin of 12,0,0,0, and with a margin of 12,0,0,0 the model gives; and a right-to-left stack whose second border flows left to right, with no margin and with a margin of 12,0,0,0
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each second border is where the desktop draws it, 6 px over the first and its margin further, on the side the stack's flow leads with.

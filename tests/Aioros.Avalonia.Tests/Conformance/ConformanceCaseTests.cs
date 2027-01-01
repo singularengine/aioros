@@ -288,6 +288,34 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"ItemsControl","parent":"<Panel>{child}</Panel>","width":390,"height":300,"xaml":"<ItemsControl {a} ItemsSource=\"{Binding Rows}\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" /></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><Border Width=\"40\" Height=\"30\" Background=\"Red\" BorderBrush=\"Black\" BorderThickness=\"1\" /></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>"}""",
             """{"control":"ListBox","parent":"<Panel>{child}</Panel>","width":390,"height":300,"xaml":"<ListBox {a} ItemsSource=\"{Binding Rows}\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" /></ItemsPanelTemplate></ListBox.ItemsPanel><ListBox.ItemTemplate><DataTemplate><Border Width=\"40\" Height=\"30\" Background=\"Red\" BorderBrush=\"Black\" BorderThickness=\"1\" /></DataTemplate></ListBox.ItemTemplate></ListBox>"}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-304")]
+    public async Task AChildsMarginBoundFromTheModelAddsANegativeStackSpacingAsync()
+    {
+        await HoldsAsync(
+            """{"control":"Border","parent":"<StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel>","width":390,"height":300,"source":"bound","sets":["Margin=4,0,0,0"],"xaml":"<Border {a} Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"Border","parent":"<StackPanel Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel>","width":390,"height":300,"source":"bound","sets":["Margin=0,4,0,0"],"xaml":"<Border {a} Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"Border","parent":"<Panel FlowDirection=\"RightToLeft\"><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel></Panel>","width":390,"height":300,"source":"bound","sets":["Margin=4,0,0,0"],"xaml":"<Border {a} Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"TextBox","parent":"<StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel>","width":390,"height":300,"source":"bound","sets":["Margin=4,0,0,0"],"xaml":"<TextBox {a} Width=\"90\" Text=\"Save\" />"}""");
+        var page = await fixture.PlansLikeAvaloniaAsync("""<StackPanel Orientation="Horizontal" Spacing="-6"><Border Width="40" Height="30" Background="Red" /><Border Width="40" Height="30" Background="Blue" Margin="{Binding Margin}" /></StackPanel>""", Models.Nudge.Start, Models.Nudge.Wide);
+
+        Assert.Contains("margin-inline-start:calc(4px + var(--so,0px))", EngineFixture.Body(page, Models.Nudge.Start), StringComparison.Ordinal);
+        Assert.Contains("margin-inline-start:calc(10px + var(--so,0px))", EngineFixture.Body(page, Models.Nudge.Wide), StringComparison.Ordinal);
+
+        var field = await fixture.CompileAsync("""<StackPanel Orientation="Horizontal" Spacing="-6"><Border Width="40" Height="30" Background="Red" /><TextBox Width="90" Margin="{Binding Nudge}" Text="{Binding Name}" /></StackPanel>""", new Models.FadedRegistration());
+        Assert.Matches("<div class=\"wb[^\"]*\" style=\"margin:0px 0px 0px 4px;margin-inline:4px 0px;margin-inline-start:calc\\(4px \\+ var\\(--so,0px\\)\\)\"><label (?![^>]*style=)[^>]*><input (?![^>]*style=)", EngineFixture.Body(field, Models.FadedRegistration.Invalid()));
+    }
+
+    [Fact]
+    [Trait("AC", "LAYOUT-305")]
+    public Task AChildWhoseFlowTurnsOverlapsInItsStacksSpaceAsync() =>
+        HoldsAsync(
+            """{"control":"Border","parent":"<StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel>","width":390,"height":300,"xaml":"<Border {a} FlowDirection=\"RightToLeft\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"Border","parent":"<StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel>","width":390,"height":300,"xaml":"<Border {a} FlowDirection=\"RightToLeft\" Margin=\"12,0,0,0\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"Border","parent":"<StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel>","width":390,"height":300,"source":"bound","sets":["Margin=12,0,0,0"],"xaml":"<Border {a} FlowDirection=\"RightToLeft\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"Border","parent":"<Panel FlowDirection=\"RightToLeft\"><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel></Panel>","width":390,"height":300,"xaml":"<Border {a} FlowDirection=\"LeftToRight\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""",
+            """{"control":"Border","parent":"<Panel FlowDirection=\"RightToLeft\"><StackPanel Orientation=\"Horizontal\" Spacing=\"-6\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Top\"><Border Width=\"40\" Height=\"30\" Background=\"Red\" />{child}</StackPanel></Panel>","width":390,"height":300,"xaml":"<Border {a} FlowDirection=\"LeftToRight\" Margin=\"12,0,0,0\" Width=\"40\" Height=\"30\" Background=\"Blue\" />"}""");
+
     private Task HoldsAsync(params string[] cases) => HoldsAsync([], cases);
 
     private async Task HoldsAsync(ImmutableArray<Limit> limits, string[] cases)

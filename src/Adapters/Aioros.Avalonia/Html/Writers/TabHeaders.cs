@@ -33,13 +33,21 @@ internal static class TabHeaders
     }
 
     /// <summary>
-    /// A tab's header: its presenter's content, a text kept on one line and clipped at the tab's content box as the text
-    /// block Avalonia's presenter builds for it is (<see cref="OneLineTexts.Write"/>).
+    /// A tab's header: its presenter's content, in Fluent's tab templates a text kept on one line and clipped at the tab's
+    /// content box as the text block Avalonia's presenter builds for it is (<see cref="OneLineTexts.Write"/>); another
+    /// theme's template places its presenter's text itself.
     /// </summary>
     public static void Write(HtmlContext context, Control container)
     {
         var presenter = ItemParts.Presenter(container, "PART_ContentPresenter");
-        OneLineTexts.Write(context, presenter, presenter?.Content, () => ItemParts.Content(context, presenter, ParentKind.Row, ListWriters.Looked(container)));
+        void Content() => ItemParts.Content(context, presenter, ParentKind.Row, ListWriters.Looked(container));
+        if (container is TemplatedControl item && ThemeLooks.FromFluent(item, item.GetType()))
+        {
+            OneLineTexts.Write(context, presenter, presenter?.Content, Content);
+            return;
+        }
+
+        Content();
     }
 
     /// <summary>

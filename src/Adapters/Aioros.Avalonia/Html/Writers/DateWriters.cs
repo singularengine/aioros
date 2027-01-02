@@ -24,7 +24,8 @@ internal static class DateWriters
 
         var look = ThemeLooks.Of(picker, "Background", PickerStates);
         look = look with { Css = look.Css + Inset(picker) };
-        WriteInput(context, new Input(picker, parent, look, context.MinHeight(picker), "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
+        var framed = context.Wrapped.Contains(picker) ? picker.BorderThickness.Top + picker.BorderThickness.Bottom : 0;
+        WriteInput(context, new Input(picker, parent, look, context.MinHeight(picker) + framed, "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
         {
             Limit(context, picker, "min", CalendarDatePicker.DisplayDateStartProperty);
             Limit(context, picker, "max", CalendarDatePicker.DisplayDateEndProperty);

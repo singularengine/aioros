@@ -272,7 +272,7 @@ public static partial class AiorosHost
         services.AddHostedService<PlanWarmup>();
     }
 
-    private sealed class PlanWarmup(AiorosApp app, IServiceProvider services, PageHandler handler, Microsoft.Extensions.Logging.ILogger<PlanWarmup> log) : BackgroundService
+    private sealed partial class PlanWarmup(AiorosApp app, IServiceProvider services, PageHandler handler, IHostApplicationLifetime lifetime, Microsoft.Extensions.Logging.ILogger<PlanWarmup> log) : BackgroundService
     {
         public override Task StartAsync(CancellationToken cancellationToken)
         {
@@ -282,6 +282,20 @@ public static partial class AiorosHost
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
+            WaitingForStart(log);
+            var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            await using (lifetime.ApplicationStarted.Register(() => running.TrySetResult()))
+            {
+                try
+                {
+                    await running.Task.WaitAsync(stoppingToken);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+
             var clock = services.GetService<TimeProvider>() ?? TimeProvider.System;
             var started = clock.GetTimestamp();
             await using var scope = services.CreateAsyncScope();
@@ -294,6 +308,9 @@ public static partial class AiorosHost
             {
             }
         }
+
+        [Microsoft.Extensions.Logging.LoggerMessage(Level = Microsoft.Extensions.Logging.LogLevel.Debug, Message = "The warm-up waits for the app's hosted services to start")]
+        private static partial void WaitingForStart(Microsoft.Extensions.Logging.ILogger log);
     }
 
     /// <summary>

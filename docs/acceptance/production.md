@@ -205,6 +205,16 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 *Precedent: the generic host's `IHostApplicationLifetime.ApplicationStarted`, triggered once every hosted service's `StartAsync` has completed, the point after which ASP.NET Core's server answers requests; `Host.StartAsync` links its start token to `ApplicationStopping`, so a stop requested during start cancels the services still starting.*
 
+
+### PRODUCTION-47: A warm-up renders the pages once the app has started
+
+- **Given** an app served in `Production`, whose hosted service, registered after Aioros, is still starting (its `StartAsync` awaits a signal, as one creating its database's schema does)
+- **When** the server starts
+- **Then**
+  - The warm-up logs `The warm-up waits for the app's hosted services to start` and has logged no `Warm-up finished` while that service is starting, so no page's loader runs against a store the app has not made ready.
+  - Once the service finishes starting, the warm-up renders the pages and logs `Warm-up finished`.
+
+*Precedent: PRODUCTION-42, the plan export waiting for `IHostApplicationLifetime.ApplicationStarted`, the point after which ASP.NET Core's server answers requests; the warm-up is a `BackgroundService` whose work began inside its own `StartAsync`, before the hosted services registered after it had started. Found by PRODUCTION-46 failing under load with `no such table: Games`: the Showcase's warm-up read its store while the store's seeder was creating the schema.*
 ### PRODUCTION-38: A fixture app's kept page state survives posts in production
 
 - **Given** the fixture app `tests/Apps/Dispatch` (ENGINE-520), published in Release and precompiled, none of its six pages naming its UI state (no `a:Web.Keep`: the framework carries its view models' state), and the off-plan log on (`AIOROS_OFFPLAN_LOG`)

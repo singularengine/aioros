@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Aioros.Targets.Desktop.Tests.Hosting;
 
-public sealed class PrecompileStartTests
+public sealed class AppStartTests
 {
     [Fact]
     [Trait("AC", "PRODUCTION-42")]
@@ -43,6 +43,31 @@ public sealed class PrecompileStartTests
         }
     }
 
+    [Fact]
+    [Trait("AC", "PRODUCTION-47")]
+    public async Task AWarmupRendersThePagesOnceTheAppHasStartedAsync()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var log = new WarmupLog();
+        var seeding = new Seeding();
+        var builder = AiorosHost.CreateBuilder(["--urls=http://127.0.0.1:0", "--environment=Production"], App());
+        builder.Logging.SetMinimumLevel(LogLevel.Debug).AddProvider(log);
+        builder.Services.AddSingleton(seeding).AddHostedService<Seeder>();
+        await using var app = builder.Build();
+
+        var start = app.StartAsync(cancellation);
+        var first = await Task.WhenAny(log.Waiting, log.Finished);
+        var finishedWhileStarting = log.Finished.IsCompleted;
+        seeding.Release();
+        await start;
+        await log.Finished.WaitAsync(cancellation);
+        await app.StopAsync(cancellation);
+
+        Assert.Same(log.Waiting, first);
+        Assert.False(finishedWhileStarting);
+        Assert.Equal((true, false), (seeding.Started, seeding.Cancelled));
+    }
+
     private static AiorosApp App() => new([], static () => typeof(TestApp), typeof(DesktopFixture).Assembly, AppContext.BaseDirectory);
 
     private sealed class Seeding
@@ -75,6 +100,40 @@ public sealed class PrecompileStartTests
         public Task StartAsync(CancellationToken cancellationToken) => seeding.SeedAsync(cancellationToken);
 
         public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
+
+    private sealed class WarmupLog : ILoggerProvider, ILogger
+    {
+        private readonly TaskCompletionSource waiting = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Waiting => waiting.Task;
+
+        public Task Finished => finished.Task;
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var message = formatter(state, exception);
+            if (message == "The warm-up waits for the app's hosted services to start")
+            {
+                waiting.TrySetResult();
+            }
+            else if (message.StartsWith("Warm-up finished", StringComparison.Ordinal))
+            {
+                finished.TrySetResult();
+            }
+        }
+
+        public void Dispose()
+        {
+        }
     }
 
     private sealed class WaitingLog : ILoggerProvider, ILogger

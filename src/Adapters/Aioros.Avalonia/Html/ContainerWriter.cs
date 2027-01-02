@@ -268,5 +268,8 @@ internal sealed class ContainerWriter(HtmlContext context)
         Roving(control).Length > 0 || Web.GetSlots(control) is not null || Web.GetSlotActive(control) is not null || Web.GetCurrent(control) is not null || LocalBindings.IsBound(control, Web.CurrentProperty) || Web.GetHref(control) is not null || LocalBindings.IsBound(control, Web.HrefProperty) || Web.GetId(control) is not null || Web.GetTag(control) is not null
         || Web.GetTransitionName(control) is not null || !double.IsNaN(Web.GetHideAbove(control)) || !double.IsNaN(Web.GetHideBelow(control))
         || LocalBindings.IsBound(control, Layoutable.HeightProperty) || LocalBindings.IsBound(control, Layoutable.WidthProperty) || BoundStyles.Any(control)
-        || DragWriters.Marks(control) || AutomationSemantics.Any(control) || FilteredLists.Marks(control) || ChoiceLists.Marks(control) || RangeGroups.Marks(control);
+        || Marked(control);
+
+    private static bool Marked(Control control) =>
+        DragWriters.Marks(control) || AnswerMarks.Any(control) || AutomationSemantics.Any(control) || FilteredLists.Marks(control) || ChoiceLists.Marks(control) || RangeGroups.Marks(control);
 }

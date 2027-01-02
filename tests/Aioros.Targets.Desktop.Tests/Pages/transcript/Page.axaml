@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Targets.Desktop.Tests.Navigation" x:DataType="m:Transcript">
+  <StackPanel>
+    <ScrollViewer Name="Log" a:Web.FollowsEnd="True" Height="100">
+      <ItemsControl ItemsSource="{Binding Lines}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding}" Height="40" /></DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <Button Content="Send" Command="{Binding SendCommand}" />
+    <Button Content="Nothing" Command="{Binding NothingCommand}" />
+    <Button Content="Mark" Command="{Binding NothingCommand}" a:Web.ScrollsToEnd="Log" />
+  </StackPanel>
+</UserControl>

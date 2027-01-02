@@ -796,6 +796,26 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
         Assert.DoesNotMatch("<button[^>]* data-aioros-needs-answer[^>]*>(<[^>]+>)*Back<", html);
     }
     [Fact]
+    [Trait("AC", "BUTTONS-365")]
+    public async Task AWrapperKeepsItsKeyScopeAndAnswersMarksAsync()
+    {
+        var html = await fixture.HtmlAsync("""
+            <StackPanel>
+              <UserControl a:Web.KeyScope="True">
+                <Grid ColumnDefinitions="*,Auto"><TextBox Text="words" /><Button a:Web.Keys="Enter" Content="Send" /></Grid>
+              </UserControl>
+              <Border a:Web.Answers="True"><StackPanel><RadioButton Content="Yes" /></StackPanel></Border>
+            </StackPanel>
+            """);
+        var plain = await fixture.HtmlAsync("""<StackPanel><UserControl><TextBlock Text="plain" /></UserControl></StackPanel>""");
+        var bare = await fixture.HtmlAsync("""<StackPanel><TextBlock Text="plain" /></StackPanel>""");
+
+        Assert.Matches("<div[^>]* data-aioros-keyscope[^>]*><div[^>]*><[^>]+>(?:(?!data-aioros-keyscope).)*data-aioros-keys=\"Enter\"", html);
+        Assert.Matches("<div[^>]* data-aioros-answers[^>]*><div[^>]*>(?:(?!</label>).)*Yes", html);
+        Assert.Equal(bare, plain);
+    }
+
+    [Fact]
     [Trait("AC", "BUTTONS-122")]
     public async Task AKeyScopesButtonsAreMarkedWithTheirKeysAsync()
     {

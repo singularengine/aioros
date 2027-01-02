@@ -236,6 +236,14 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 
 *Precedent: shadcn/ui's questionnaire (`@shadcn/react` 0.3.1's root `onKeyDown`: Ctrl or Meta and Enter, the arrows, Enter on an answer), Avalonia's `KeyGesture.Parse`, WAI-ARIA's `aria-keyshortcuts`.*
 
+### BUTTONS-365: A wrapper keeps its key scope and answers marks
+
+- **Given** a `UserControl` marked `a:Web.KeyScope` around a grid holding a text box and a button with `a:Web.Keys` `Enter` (Moontide's message box, a view of its own), a `Border` with no looks marked `a:Web.Answers` around a panel of choices, and a `UserControl` with no mark around a text
+- **When** the page is rendered
+- **Then** the user control is an element of its own carrying `data-aioros-keyscope` around the grid's element, so Enter in the field presses the button (SSR-255), and the border one carrying `data-aioros-answers`; the unmarked user control still adds no element, its text written in its place, as a wrapper with nothing of its own is.
+
+*Precedent: found in Moontide, whose `KeyScope` on its message box's `UserControl` was written nowhere, since a wrapper that adds no box is written in its child's place and the mark was not among what keeps one; a mark is a box of its own, as `a:Web.Id` and `a:Web.Tag` are.*
+
 ### BUTTONS-123: Stacked lines in a button start at its left
 
 - **Given** a button whose content stacks a short and a long line of text (a name above an e-mail address, as the user menu at the foot of Aioros.Cosmo's sidebar, a button that opens a flyout)

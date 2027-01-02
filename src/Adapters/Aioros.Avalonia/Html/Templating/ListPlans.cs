@@ -65,7 +65,14 @@ internal static class ListPlans
             return;
         }
 
-        Learn(plan, items, path, learned, body, listed, flags);
+        try
+        {
+            Learn(plan, items, path, learned, body, listed, flags);
+        }
+        catch (Exception error) when (error is not (OutOfMemoryException or Plans.PlanCompileException))
+        {
+            throw StandIns.Unlaid(items, items.Items, error);
+        }
     }
 
     /// <summary>The path of a list its template shows from its templated control's bound list (<c>ItemsSource="{TemplateBinding Items}"</c>), followed.</summary>

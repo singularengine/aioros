@@ -11,8 +11,10 @@ namespace Aioros.Avalonia.Html.Panels;
 /// A scroll viewer that follows its end (<c>a:Web.FollowsEnd</c>, or one the app's code scrolls to its end) and the buttons that scroll a viewer to its end
 /// (<c>a:Web.ScrollsToEnd</c>): the viewer is a scroll container whose scroll origin is its end
 /// (<c>flex-direction:column-reverse</c>, its content kept at its top while it fits), so it opens there and stays there while its
-/// content grows until the visitor scrolls away, with no script; a viewer a button names carries that name, and the
-/// button its viewer's, for the scroll module that scrolls it and hides the button while the viewer is at its end.
+/// content grows until the visitor scrolls away, with no script, and the page's script scrolls it there when the answer to a post of
+/// its page adds to it; a viewer a button names carries that name, and the button its viewer's, for the scroll module that scrolls it
+/// and hides the button while the viewer is at its end. A button whose press posts (a command, a click the app handles) is never
+/// hidden and its press never held back: it carries <c>data-aioros-scrolls-after</c>, and its answer scrolls the viewer to its end.
 /// </summary>
 internal static class ScrollEnds
 {
@@ -38,6 +40,11 @@ internal static class ScrollEnds
     {
         if (Web.GetScrollsToEnd(control) is { Length: > 0 } target)
         {
+            if (Posts(control))
+            {
+                return $" data-aioros-scrolls-after=\"{CssValues.Encode(target)}\"";
+            }
+
             sheet.AddRule("sae", Css);
             return $" data-aioros-scrolls=\"{CssValues.Encode(target)}\"";
         }
@@ -50,6 +57,10 @@ internal static class ScrollEnds
         var follow = Follows(scroll) ? " data-aioros-follow" : string.Empty;
         return scroll.Name is { Length: > 0 } name && Named(scroll, name) ? $"{follow} data-aioros-scroll-name=\"{CssValues.Encode(name)}\"" : follow;
     }
+
+    /// <summary>Whether a press of the control posts: a command it runs, or a click the app's code handles.</summary>
+    private static bool Posts(Control control) =>
+        control is global::Avalonia.Input.ICommandSource { Command: not null } || Events.HandledEvents.Calls(control, Events.HandledEvents.Clicked);
 
     /// <summary>Whether the viewer follows its end: by <c>a:Web.FollowsEnd</c>, or as the app's code scrolls it to its end (<c>ScrollToEnd</c>).</summary>
     public static bool Follows(ScrollViewer scroll) => Web.GetFollowsEnd(scroll) || Events.HandledEvents.Calls(scroll, Events.HandledEvents.FollowsEnd);

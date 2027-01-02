@@ -14,7 +14,7 @@ namespace Aioros.Targets.Ssr.Tests.Pages;
 public sealed class FilterScriptTests
 {
     private const string Menu = """
-        <div id="menu"><input type="text" name="f0" data-aioros-filter role="combobox" aria-autocomplete="list" aria-expanded="true" value="">
+        <div id="menu"><input type="text" name="f0" data-aioros-local="" data-aioros-filter role="combobox" aria-autocomplete="list" aria-expanded="true" value="">
         <div data-aioros-empty hidden>No results found.</div>
         <div role="listbox">
           <div role="group"><div>Suggestions</div><div>

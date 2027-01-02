@@ -16,7 +16,7 @@ public sealed class LiveValueScriptTests
     private static readonly RenderPlan Plan = new([], [
         new LiteralNode("<input id=\"a\" type=\"range\" min=\"0\" max=\"9\" data-change name=\"f"), IdNode.Instance, new LiteralNode("\" value=\""), new ValueNode(static model => ((Window)model!).A),
         new LiteralNode("\"><input id=\"b\" type=\"range\" min=\"0\" max=\"9\" data-change name=\"f"), IdNode.Instance, new LiteralNode("\" value=\""), new ValueNode(static model => ((Window)model!).B),
-        new LiteralNode("\"><input id=\"note\" type=\"text\" name=\"f"), IdNode.Instance, new LiteralNode("\" value=\"\">"),
+        new LiteralNode("\"><input id=\"note\" type=\"text\" name=\"f"), IdNode.Instance, new LiteralNode("\" value=\""), new ValueNode(static model => ((Window)model!).Note), new LiteralNode("\">"),
     ], []);
 
     [Fact(Timeout = 60_000)]
@@ -33,6 +33,7 @@ public sealed class LiveValueScriptTests
             var posted = site.Engine.Posted!;
             window.A = Math.Min(4, int.Parse(posted["f0"], CultureInfo.InvariantCulture));
             window.B = posted["_chg"] == "0" ? window.A - 2 : int.Parse(posted["f1"], CultureInfo.InvariantCulture);
+            window.Note = posted["f2"];
             return ValueTask.CompletedTask;
         };
         var builder = WebApplication.CreateBuilder();
@@ -75,5 +76,7 @@ public sealed class LiveValueScriptTests
         public int A { get; set; }
 
         public int B { get; set; }
+
+        public string Note { get; set; } = string.Empty;
     }
 }

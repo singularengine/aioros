@@ -109,6 +109,7 @@ function syncFlips(panel, on) {
 }
 let askedWindow = "",
   typedInPost = new Set(),
+  sentFields = new Map(),
   reloading = 0,
   navigating = 0,
   changing = null,
@@ -124,6 +125,7 @@ function forgetFiles(input) {
   l && l.removeAttribute("data-chosen");
 }
 function morphValue(current, next, was, prior) {
+  if (livePush) current.pw = pushes;
   const tag = current.nodeName,
     field = tag === "OPTION" ? current.closest("select") : current;
   if (field && pendingFields.includes(field.name) || current.dl || current.tl || current === heldRange || tag === "INPUT" && (current.hasAttribute("data-aioros-fold") || current.hasAttribute("data-aioros-head") && current.checked)) return;
@@ -910,6 +912,7 @@ async function send(form, data) {
   prefetched.clear();
   data.has("_btn") && form.querySelectorAll("[data-aioros-selection][name]").forEach(x => typeof x.selectionStart === "number" && data.set(x.name + "!s", x.selectionStart + "," + x.selectionEnd));
   typedInPost.clear();
+  sentFields = new Map([...data].filter(([, v]) => typeof v === "string"));
   ahead && ahead.shown || holdPlaces();
   posting = true;
   const e = epoch;
@@ -1013,6 +1016,41 @@ const keepState = v => {
   }
   e.value = e.defaultValue = v;
 };
+const endsBefore = () => [...document.querySelectorAll("[data-aioros-follow]")].map(v => [v, v.scrollHeight]),
+  toEnd = v => v.scrollTop = v.hasAttribute("data-aioros-follow") ? 0 : v.scrollHeight,
+  namedViewer = (b, n) => {
+    const q = `[data-aioros-scroll-name="${CSS.escape(n)}"]`;
+    for (let p = b.isConnected ? b.parentElement : null; p; p = p.parentElement) {
+      const v = p.querySelector(q);
+      if (v) return v;
+    }
+    return document.querySelector(q);
+  },
+  endsAfter = (ends, s) => {
+    ends.forEach(([v, h]) => v.isConnected && v.scrollHeight > h && toEnd(v));
+    const n = s && s.dataset.aiorosScrollsAfter,
+      v = n && namedViewer(s, n);
+    v && toEnd(v);
+  };
+const textField = e => e.tagName === "TEXTAREA" || e.tagName === "INPUT" && textTypes.test(e.type),
+  writtenValue = x => x.tagName === "TEXTAREA" ? x.textContent : x.getAttribute("value") ?? "",
+  answered = r => {
+    const t = r.ct && r.ct.includes("application/json") && templates.get(planFingerprint());
+    return parser.parseFromString(t ? fillTemplate(t, JSON.parse(r.text).d) : r.text, "text/html");
+  },
+  takeSent = (r, stale) => {
+    const f = r.ok && currentForm(),
+      d = stale && answered(r);
+    f && sentFields.forEach((v, n) => {
+      const e = [...f.elements].find(x => x.name === n && textField(x) && !x.hasAttribute("data-aioros-local"));
+      if (!e || e.value !== v) return;
+      const x = d && !(e.pw > r.at) && d.querySelector(`[name="${CSS.escape(n)}"]`),
+        w = x && textField(x) ? writtenValue(x) : e.defaultValue;
+      e.defaultValue = w;
+      e.value !== w && (e.value = w);
+    });
+    sentFields = new Map();
+  };
 async function applyAnswer(r) {
   if (r.lang && r.ok) document.documentElement.lang = r.lang;
   if (r.back) {
@@ -1029,7 +1067,10 @@ async function applyAnswer(r) {
   }
   recovering = 0;
   if (r.kept && r.c === connection) {
-    if (pushes > r.at) return settleAhead();
+    if (pushes > r.at) {
+      takeSent(r, true);
+      return settleAhead();
+    }
     answeredPushes = r.at;
   }
   if (r.s !== null) {
@@ -1047,6 +1088,7 @@ async function applyAnswer(r) {
     const k = (r.k || "").split(":")[0];
     xs.forEach(e => e.setAttribute("data-aioros-slot", k));
     setSlotsKey(r.k);
+    takeSent(r);
     return;
   }
   if (r.v) {
@@ -1060,10 +1102,12 @@ async function applyAnswer(r) {
     ns.forEach((n, i) => morph(xs[i], n));
     xs.some(outsidePage) && setLayoutSignature(r.layout);
     keepState(r.kp);
+    takeSent(r);
     return;
   }
   const moved = r.redirected && r.url !== location.href;
   await showAnswer(r, moved, !moved || new URL(r.url).pathname === location.pathname);
+  moved || takeSent(r);
 }
 let enterField = null;
 window.addEventListener("keydown", () => enterField = null, true);
@@ -1089,7 +1133,8 @@ document.addEventListener("submit", async e => {
     return;
   }
   e.preventDefault();
-  const w = instantButton(s) && !typedFields(form).length && !pendingFields.length && warmed.get(s.value),
+  const ends = endsBefore(),
+    w = instantButton(s) && !typedFields(form).length && !pendingFields.length && warmed.get(s.value),
     data = new FormData(form, s),
     nr = s && s.closest(".notice [data-replay],.notice[data-replay]");
   if (nr) data.set("_prompt", nr.dataset.replay);
@@ -1127,6 +1172,7 @@ document.addEventListener("submit", async e => {
     return;
   }
   await applyAnswer(r);
+  endsAfter(ends, s);
   ahead = null;
   changing = null;
   loadModules();
@@ -1282,7 +1328,8 @@ async function postPendingFields() {
   queueRunning = 1;
   while (pendingFields.length && !posting && form === currentForm()) {
     const n = pendingFields.shift(),
-      data = new FormData(form);
+      data = new FormData(form),
+      ends = endsBefore();
     n === "_win" ? data.set("_more", askedWindow) : data.set("_chg", n.slice(1));
     const r = await send(form, data);
     if (r && r.left) return;
@@ -1294,7 +1341,10 @@ async function postPendingFields() {
     }
     retryDelay = 0;
     changing = [n];
-    if (!failed(r)) await applyAnswer(r);
+    if (!failed(r)) {
+      await applyAnswer(r);
+      endsAfter(ends);
+    }
     changing = null;
     chosenMenu = 0;
     loadModules();

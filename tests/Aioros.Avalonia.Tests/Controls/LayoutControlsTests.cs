@@ -1512,6 +1512,25 @@ public sealed class LayoutControlsTests(EngineFixture fixture)
     }
 
     [Fact]
+    [Trait("AC", "LAYOUT-315")]
+    public async Task APostingButtonNamingAViewerScrollsItAfterItsAnswerAsync()
+    {
+        var page = await fixture.PlansLikeAvaloniaAsync("""
+            <StackPanel>
+              <ScrollViewer Name="Log" a:Web.FollowsEnd="True" Height="100"><Border Height="400" /></ScrollViewer>
+              <Button Content="Send" Command="{Binding SendCommand}" a:Web.ScrollsToEnd="Log" />
+              <Button Content="End" a:Web.ScrollsToEnd="Log" />
+            </StackPanel>
+            """, new MessageBox());
+        var html = EngineFixture.Body(page, new MessageBox());
+
+        Assert.Matches("<button [^>]*data-aioros-scrolls-after=\"Log\"[^>]*>Send</button>", html);
+        Assert.DoesNotMatch("<button [^>]*data-aioros-scrolls=\"Log\"[^>]*>Send</button>", html);
+        Assert.Matches("<button [^>]*data-aioros-scrolls=\"Log\"[^>]*>End</button>", html);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "data-aioros-scroll-name=\"Log\""));
+    }
+
+    [Fact]
     [Trait("AC", "LAYOUT-69")]
     public async Task AScrollViewersOwnTemplateKeepsItsContentsHeightAsync()
     {

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using Aioros.Avalonia.Html;
+using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
 
@@ -51,7 +52,8 @@ internal static class VerifiedPlans
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return literal with { Failure = error.Message, Failures = [new PlanFailure(error.Message, null)] };
+            var (thrown, thrownAt) = error is PlanCompileException known ? (known.Message, known.At) : ("writing its plan threw " + PlanCompileException.Thrown(error), null);
+            return literal with { Failure = thrown, FailureAt = thrownAt, Failures = [new PlanFailure(thrown, thrownAt)] };
         }
 
         if (!planned.Reusable)

@@ -923,3 +923,14 @@ The desktop target (`src/Targets/Aioros.Targets.Desktop`): the same pages and vi
 - **Given** a page with a focusable `Border` with `a:Web.Href="/about"`
 - **When** it has the focus and Space is pressed and released, then Enter is pressed
 - **Then** Space navigates nowhere (the window still shows the page) and Enter navigates to `/about`, as an HTML link does; Enter with Ctrl held navigates nowhere either.
+
+## Chat transcripts
+
+### DESKTOP-180: A viewer following its end stays there and scrolls there after its own command
+
+- **Given** a window showing a page whose `ScrollViewer` marked `a:Web.FollowsEnd` holds six 40 px lines in 100 px, a button whose command adds a line, one whose command adds nothing, and one whose command adds nothing either but which names the viewer with `a:Web.ScrollsToEnd`
+- **When** the page opens; the user scrolls to the top and a line is added by the model elsewhere; the second button is pressed; the first button is pressed; a line is added elsewhere while the viewer is at its end; the user scrolls to the top and the third button is pressed
+- **Then** the viewer opens at its end, stays where the user scrolled when a line is added while it is away, stays there after the command that added nothing has settled, is at its end once the command that added a line has settled, stays at its end as a line is added there, and is at its end once the third button's command has settled, as the web's viewer does (SSR-1022, LAYOUT-315).
+
+*Precedent: Avalonia's `ScrollViewer` keeps its offset as its extent grows, so a transcript at its end falls behind; Moontide worked around it with a behavior of its own that scrolls to the end on `ScrollChanged` while at the end; Slack and Discord jump to the end when you send.*
+

@@ -274,6 +274,22 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 *Precedent: dependency-injection assembly scanning (Scrutor), which finds an interface's implementations among the loaded assemblies.*
 
+### ENGINE-1010: An empty list whose items take a list interface learns its template
+
+- **Given** an `ItemsControl` whose bound list is empty when the page is compiled, its template's `x:DataType` a record whose constructor takes an `IList<Point>` the template draws as a `Polyline`'s `Points` (Moontide's machines, each with the line of its load)
+- **When** the page is compiled
+- **Then** the stand-in's list is an empty `List<Point>`, as a list, an array or an immutable list already is, not null, so its layout draws nothing and the plan learns the template and is reusable; rendered later with a trace, it writes what Avalonia renders for it, also from the plans file.
+
+*Precedent: ENGINE-19's stand-in, which gives a constructor's list parameters an empty list; found in Moontide, whose first page the engine answered from startup ("not reusable: Object reference not set to an instance of an object"), since a stand-in's `IList<Point>` was left null and Avalonia's `Polyline` threw measuring it.*
+
+### ENGINE-1011: A stand-in its template cannot lay out names the cause
+
+- **Given** the list of ENGINE-1010 whose record takes Avalonia's `Points`, which no stand-in value is made of
+- **When** the page is compiled
+- **Then** the plan is not reusable and its reason says that the `ItemsControl` is empty as the page is compiled, that the plan lays it out with a stand-in `RawTrace` made of empty values to learn its item template, and that this layout, or the writing of its template, threw `ArgumentNullException` in ``AvaloniaList`1..ctor`` (the first method outside .NET's own libraries and throw helpers it passed through) with its message `Value cannot be null. (Parameter 'collection')`, and what the app can do (a member the template reads not null, or an item in the list when the page is compiled), at the list's place in the XAML when it is known; the list is left as it was, so Avalonia's render writes it empty; any other exception a plan's compile throws is named by its type, that method and its message, never by its message alone.
+
+*Precedent: Next.js names the component and the reason a static render bailed out; found in Moontide, whose warm-up said only "Object reference not set to an instance of an object".*
+
 ## Selected tag
 
 ### ENGINE-39: Selectors on a bound tag render each value

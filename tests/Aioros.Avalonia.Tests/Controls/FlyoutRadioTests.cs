@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using Aioros.Avalonia.Plans;
 using Aioros.Avalonia.Tests.Hosting;
 using Aioros.Avalonia.Tests.Models;
@@ -31,44 +32,62 @@ public sealed class FlyoutRadioTests(EngineFixture fixture)
         Assert.Equal((false, false, true), (choices.Small, choices.Medium, choices.Large));
     }
 
-    [Fact]
+    [Theory]
     [Trait("AC", "ENGINE-972")]
-    public async Task APostThatChangesAFieldInsideAListedFlyoutIsLeftToTheEngineAsync()
+    [InlineData("ItemsControl", "f1")]
+    [InlineData("ListBox", "f2")]
+    public async Task APostFromAFlyoutInAListsItemIsLeftToTheEngineAsync(string list, string dose)
     {
-        const string Body = """
-            <StackPanel>
+        var body = $$"""
+            <StackPanel x:Name="Root">
               <CheckBox Content="Red" IsChecked="{Binding Red}" />
-              <ItemsControl ItemsSource="{Binding Rows}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="m:Choices">
+              <{{list}} ItemsSource="{Binding Rows}">
+                <{{list}}.ItemTemplate>
+                  <DataTemplate x:DataType="m:Pot">
                     <Button Content="Log">
                       <Button.Flyout>
-                        <Flyout><CheckBox Content="Large" IsChecked="{Binding Large}" /></Flyout>
+                        <Flyout>
+                          <StackPanel>
+                            <NumericUpDown Value="{Binding Dose}" Minimum="50" Maximum="1000" Increment="50" FormatString="0 ml" />
+                            <Button Content="Water" Command="{Binding #Root.((m:ChoiceRows)DataContext).WaterCommand}" CommandParameter="{Binding}" />
+                          </StackPanel>
+                        </Flyout>
                       </Button.Flyout>
                     </Button>
                   </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+                </{{list}}.ItemTemplate>
+              </{{list}}>
             </StackPanel>
             """;
-        var page = await fixture.CompileAsync(Body, new ChoiceRows());
+        var page = await fixture.CompileAsync(body, new ChoiceRows());
         var shown = EngineFixture.Body(page, new ChoiceRows());
-        var picked = Changed(Names.Form(shown, ("f0", "on"), ("f1", "on")), Names.Form(shown, ("f1", "on")).Keys.Single());
-        var cleared = Changed(Names.Form(shown, ("f1", "on")), Names.Form(shown, ("f0", "on")).Keys.Single());
+        var typed = Changed(Names.Form(shown, ("f0", "on"), (dose, "300 ml")), Names.Form(shown, (dose, "300 ml")).Keys.Single());
+        var watered = Names.Form(shown, (dose, "250 ml")).Add(PlanForms.ButtonField, Regex.Match(shown, "name=\"_btn\" value=\"([^\"]+)\"[^>]*>(?:(?!</button>).)*Water<").Groups[1].Value);
+        var cleared = Changed(Names.Form(shown, (dose, "250 ml")), Names.Form(shown, ("f0", "on")).Keys.Single());
         var engined = new ChoiceRows();
-        var engine = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(Body, nameof(ChoiceRows)), [engined], picked, [], "light", TestContext.Current.CancellationToken, planAnswers: true);
-        string? refusal;
+        var engine = await fixture.Engine.PostXamlAsync(ControlHarness.Xaml(body, nameof(ChoiceRows)), [engined], typed, [], "light", TestContext.Current.CancellationToken, planAnswers: true);
+        string? changed;
+        string? pressed;
         string? kept;
         PostStatus? status;
+        bool rendered;
         using (LocalValues.Use())
         {
-            refusal = PlanForms.Refusal(page.Plan, [new ChoiceRows()], picked, new AdapterSlotResolver());
-            status = await PlanForms.ApplyAsync(page.Plan, [new ChoiceRows()], picked, new AdapterSlotResolver());
+            rendered = PlanForms.BindLocals(page.Plan, [new ChoiceRows()], watered, new AdapterSlotResolver());
+        }
+
+        using (LocalValues.Use())
+        {
+            changed = PlanForms.Refusal(page.Plan, [new ChoiceRows()], typed, new AdapterSlotResolver());
+            pressed = PlanForms.Refusal(page.Plan, [new ChoiceRows()], watered, new AdapterSlotResolver());
+            status = await PlanForms.ApplyAsync(page.Plan, [new ChoiceRows()], watered, new AdapterSlotResolver());
             kept = PlanForms.Refusal(page.Plan, [new ChoiceRows()], cleared, new AdapterSlotResolver());
         }
 
-        Assert.StartsWith("it changes a field inside a flyout, which its answer writes open: f", refusal, StringComparison.Ordinal);
+        Assert.StartsWith("it changes a field inside a flyout, which its answer writes open: f", changed, StringComparison.Ordinal);
+        Assert.StartsWith("it presses a button inside a flyout, which its answer writes open: ", pressed, StringComparison.Ordinal);
         Assert.Null(status);
+        Assert.False(rendered);
         Assert.Contains(" data-aioros-open", EngineFixture.Body(engine.Page!, engined), StringComparison.Ordinal);
         Assert.Null(kept);
     }

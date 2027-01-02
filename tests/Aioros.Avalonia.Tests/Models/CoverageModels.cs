@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Aioros.Avalonia.Tests.Models;
 
@@ -25,8 +26,17 @@ public sealed record AtlasRow(string Name, string Region, int Area);
 
 public sealed partial class ChoiceRows : ObservableObject
 {
-    public ImmutableArray<Choices> Rows { get; } = [new(), new()];
+    public ImmutableArray<Pot> Rows { get; } = [new(), new()];
 
     [ObservableProperty]
     public partial bool Red { get; set; }
+
+    [RelayCommand]
+    private static void Water(Pot pot) => pot.Dose += 50;
+}
+
+public sealed partial class Pot : ObservableObject
+{
+    [ObservableProperty]
+    public partial decimal Dose { get; set; } = 250;
 }

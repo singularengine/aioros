@@ -3055,13 +3055,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the page is written
 - **Then** the chevron's own class carries no `transform`, the `xfc` rule turns it while the expander is open, and no part of the summary is lifted with a `z-index`.
 
-### ENGINE-972: A post that changes a field inside a listed flyout is left to the engine
+### ENGINE-972: A post from a flyout in a list's item is left to the engine
 
-*Precedent: a post from a flyout's content keeps the flyout open (NAVIGATION-98), as Radix's popover stays open while its content is used; the engine notes it while it binds the post. Found in the lab's Crux once its page was answered by its plan: picking "Second go" in the "Log a send" flyout closed it, so its Save could not be pressed. The plan now writes a flyout it knows open for such a post (ENGINE-1004); a flyout in a list's item is written once for every item from one template, and the plan keeps no item's open, so the engine answers posts from it.*
+*Precedent: a post from a flyout's content keeps the flyout open (NAVIGATION-98), as Radix's popover stays open while its content is used; the engine notes it while it binds the post. Found in the lab's Crux once its page was answered by its plan: picking "Second go" in the "Log a send" flyout closed it, so its Save could not be pressed. The plan now writes a flyout it knows open for such a post (ENGINE-1004); a flyout in a list's item is written once for every item from one template, and the plan keeps no item's open, so the engine answers posts from it, whether or not the plan tracks the list's items: the lab's Fern, a `ListBox` whose items have no identity, showed another item's flyout open after its "Log watering", as the plan rendered the engine's answer for the browser holding the page's template and kept the flyout of every item open.*
 
-- **Given** a check box bound to the model's `Red`, beside a list of two items each with a button whose `Flyout` holds a check box bound to the item's `Large`, and the page's compiled plan, with the request's own state in effect
-- **When** a post checks the first item's box, naming its field as the change (`_chg`)
-- **Then** the plan refuses it with "it changes a field inside a flyout, which its answer writes open" and the field's name and answers nothing, the engine answers it with its own render, the flyout's popover written open (`data-aioros-open`), and a post that changes the check box outside the list is not refused.
+- **Given** a check box bound to the model's `Red`, beside a list (an `ItemsControl`, or a `ListBox` whose items have no identity) of two items each with a button whose `Flyout` holds a number box bound to the item's `Dose` with the format `0 ml` and a button running the page's command for the item, and the page's compiled plan, with the request's own state in effect
+- **When** a post types a dose into the first item's box, naming its field as the change (`_chg`), or presses the first item's button
+- **Then** the plan refuses the first with "it changes a field inside a flyout, which its answer writes open" and the second with "it presses a button inside a flyout, which its answer writes open" and answers neither, the plan does not render the engine's answer to the second (`PlanForms.BindLocals` is false), which would write every item's flyout open, the engine answers the first with its own render, the flyout's popover written open (`data-aioros-open`), and a post that changes the check box outside the list is not refused.
 
 ### ENGINE-973: A brush a converter keeps is learned for any value that gives one of the learned brushes
 

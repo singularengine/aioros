@@ -18,9 +18,14 @@ public static class OverlaidFields
         : PressedField(fields, form) is { } pressed && !Keeps(pressed) ? "it presses a button inside a flyout, which its answer writes open: " + form[PlanForms.ButtonField]
         : null;
 
-    /// <summary>Keeps open, for the request, the flyout the post changed or pressed a field of.</summary>
-    internal static void Keep(FieldLog fields, ImmutableDictionary<string, string> form)
+    /// <summary>Keeps open, for the request, the flyout the post changed or pressed a field of, and tells whether it could: false, keeping none, for a post from a flyout the plan cannot keep open (<see cref="Refusal"/>).</summary>
+    internal static bool Keep(FieldLog fields, ImmutableDictionary<string, string> form)
     {
+        if (Refusal(fields, form) is not null)
+        {
+            return false;
+        }
+
         foreach (var field in new[] { ChangedField(fields, form), PressedField(fields, form) })
         {
             if (field?.Overlay is { } flyout)
@@ -28,6 +33,8 @@ public static class OverlaidFields
                 LocalValues.KeepOpen(flyout);
             }
         }
+
+        return true;
     }
 
     /// <summary>Whether the plan writes the field's flyout open for the request: a flyout it knows, out of any list, with the request's own state to note it in.</summary>

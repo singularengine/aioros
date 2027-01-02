@@ -283,8 +283,8 @@ public static class PlanForms
 
     /// <summary>
     /// Writes the post's values of the page's local inputs (<see cref="Slots.LocalPaths"/>) into the request's own state, as the engine's controls take them, and
-    /// keeps open the flyout the post came from, as the engine does (ENGINE-1004), for the plan to render an answer the engine gave; nothing else is written,
-    /// and nothing at all when the plan cannot describe the page for these models (a value it never learned): false then, and the engine renders the answer.
+    /// keeps open the flyout the post came from (ENGINE-1004), for the plan to render an answer the engine gave; nothing else, and nothing at all when the plan
+    /// cannot describe the page for these models (a value it never learned) or keep that flyout open (ENGINE-972): false then, and the engine renders the answer.
     /// </summary>
     public static bool BindLocals(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver)
     {
@@ -297,9 +297,9 @@ public static class PlanForms
         try
         {
             var settled = SettledFields.Of(plan, models, form, resolver);
-            Bind(SettledFields.Posted(settled, resolver), target, SettledFields.Form(settled, form), static _ => true);
-            OverlaidFields.Keep(settled, form);
-            return true;
+            var kept = OverlaidFields.Keep(settled, form);
+            Bind(SettledFields.Posted(settled, resolver), target, SettledFields.Form(settled, form), _ => kept);
+            return kept;
         }
         catch (PlanMissException)
         {
@@ -528,7 +528,7 @@ public static class PlanForms
             return PostStatus.BadRequest;
         }
 
-        OverlaidFields.Keep(fields, form);
+        _ = OverlaidFields.Keep(fields, form);
         if (await ListItemPosts.HoldsItemsAsync(plan, models, form, resolver, (fields, bindings, target)) is not { } held)
         {
             undoStates?.Invoke();

@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:a="https://aioros.dev" xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:MessageBox">
+  <StackPanel>
+    <ScrollViewer Name="Log" a:Web.FollowsEnd="True" Height="120">
+      <ItemsControl ItemsSource="{Binding Sent}" />
+    </ScrollViewer>
+    <UserControl a:Web.KeyScope="True">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBox AcceptsReturn="True" TextWrapping="Wrap" Text="{Binding Text}" />
+        <Button Grid.Column="1" Content="Send" Command="{Binding SendCommand}" a:Web.Keys="Enter" a:Web.ScrollsToEnd="Log" />
+      </Grid>
+    </UserControl>
+  </StackPanel>
+</UserControl>

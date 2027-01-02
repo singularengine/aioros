@@ -1424,13 +1424,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **When** the visitor selects `world` in the field and the button is pressed while the focus stays in the field, as a key binding presses it
 - **Then** after the answer the field the answer wrote has the focus and `world` selected.
 
-### SSR-658: A focused field takes the value its answer changed
+### SSR-658: A focused field takes the value its answer wrote unless typed in since
 
-*Precedent: Avalonia shows a text box's bound text as the view model sets it, focused or not, and leaves what the user typed while the view model's value stays the same; found in the lab's Folio, whose undo (a key binding run in the focused editor) set the text back on the server but not in the browser.*
+*Precedent: Avalonia shows a text box's bound text as the view model sets it, focused or not; React's controlled inputs show their state after an update; Phoenix LiveView writes a focused input the server changed once its submit is acknowledged, and keeps what the user typed after the event was sent. Found in the lab's Folio, whose undo (a key binding run in the focused editor) set the text back on the server but not in the browser, and in Moontide, whose message box, sent with Enter and so still focused, kept the words it had sent, so a second Enter sent them again.*
 
-- **Given** a focused text area written with `draft`, in which the visitor types ` x`, and a key binding's button whose first answer writes the text area with `draft` again and whose second with `plain`
-- **When** the button is pressed twice, the focus staying in the text area
-- **Then** after the first answer the text area still reads `draft x`, and after the second it reads `plain`.
+- **Given** a focused text area written with `draft`, in which the visitor types ` x`, and a key binding's button whose first two answers write the text area with `draft` and whose third with `plain`
+- **When** the button is pressed three times, the focus staying in the text area, the visitor typing ` y` while the second answer is held back
+- **Then** after the first answer the text area reads `draft`: it still held exactly what its post sent, so it takes the value the answer wrote; after the second it reads `draft y`, since what the visitor typed after the post was sent is newer than the answer (SSR-318); after the third, which sent `draft y` and changed nothing since, it reads `plain`, still focused.
+
 ### SSR-154: A prompt is shown modal and its buttons answer it
 
 - **Given** a page in the browser whose post answer holds a `<dialog open class="prompt">`
@@ -1709,7 +1710,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** a page with two range fields marked `data-change` and a text field, in a browser
 - **When** the visitor moves the second range (the input becomes dirty, so its `value` property no longer follows its attribute) and the post's answer writes it
-- **Then** moves the first range past what the server accepts while typing a draft in the text field, focused, and the answer writes the first range clamped and the second one moved by the server, then the script sets each input's live value from the answer (`value`, and `checked` and `selected` for boxes, radios and options), so the ranges show and post the server's values (`4` and `2`), while the focused text field that the post did not change keeps the draft; text fields are synced only from a post's answer, never from a live push or a navigation in place over unsaved typing they did not post.
+- **Then** moves the first range past what the server accepts while typing a draft in the text field, focused, and the answer writes the first range clamped and the second one moved by the server, then the script sets each input's live value from the answer (`value`, and `checked` and `selected` for boxes, radios and options), so the ranges show and post the server's values (`4` and `2`), while the focused text field, which the answer writes with the draft its post sent, keeps the draft; text fields are synced only from a post's answer, never from a live push or a navigation in place over unsaved typing they did not post.
 
 *Precedent: morphdom's and Idiomorph's special handling of form elements (`value`, `checked`, `selected` set as properties, the focused input left alone unless told otherwise).*
 
@@ -2408,6 +2409,32 @@ A press of a button whose command only changes the view (GENERATOR-736) is warme
 - **Then** the page keeps the newer title once the answer lands, since the answer holds the state before the stream's first push and the script has shown one; a second press, answered when no push followed its post (`X-Aioros-Live-Kept: 1`), shows its note from the answer; and a post on a page without a live stream, its answer held the same way, shows its answer as before.
 
 *Precedent: Blazor Server, whose render batches carry a sequence number and whose client acknowledges a batch older than the one it applied without applying it again (`RenderQueue.processBatch`); Phoenix LiveView, whose replies and diffs travel in order on the socket, an order the answer on its own HTTP response loses and the count of pushes restores.*
+
+## Send boxes and transcripts script
+
+### SSR-1020: A send box is emptied after every send
+
+- **Given** a page in Chromium answered through its plan, live or not, whose `UserControl` marked `a:Web.KeyScope` holds a text box accepting returns bound two way to the model's `Text` and a send button with `a:Web.Keys="Enter"` whose command, after an await, adds the text to a list and empties `Text` (Moontide's message box)
+- **When** the visitor clicks the box, types a word and sends it, six times in a row on the same view model: three times with Enter, then three times by clicking the button
+- **Then** each send posts once, the model's list holds the six words in order, each alone, and after each answer the box is empty (focused after an Enter): the field still held exactly what its post sent, so it takes the value the server holds even when the answer writes it with the same empty text as the answer before and so leaves it out of the region it replaces (SSR-658).
+
+*Precedent: Phoenix LiveView, which resets a form's inputs on the submit's acknowledgement and writes a focused input the server changed; React's controlled inputs, whose value is the state whatever it was before. Found in Moontide, whose box kept its words from the second send on, by Enter or by click, so the third sent `dostres`: the region answer left out the box, whose empty text had not changed on the server, and the script only wrote fields an answer wrote.*
+
+### SSR-1021: A post's answer older than a push still gives the fields it sent their values
+
+- **Given** a live page in Chromium with a view showing a note its loader reads under the data key `notes`, a text area outside it written from the page model's `Text`, first `Write here`, and a send button whose command adds the posted text to a log and empties `Text`
+- **When** the visitor replaces the text with `hello` and presses the button, and the answer (`X-Aioros-Live-Kept: 0`) is held until `notes` is invalidated and the stream has pushed the view's region with the newer note, which leaves the text area out; then replaces the text with `again`, presses the button, and types ` more` while that answer is held behind another such push
+- **Then** once the first answer lands the text area is empty and the note stays the pushed one: the answer still gives the fields its post sent, and the visitor left as they were, the value it wrote (never the `Write here` the page was written with), or the value of a newer push where one wrote them, and only what the newer push covers is kept from it (SSR-451); once the second lands the text area keeps `again more`, which the visitor typed after the post; the log holds `hello;again;`.
+
+*Precedent: Blazor Server's render batches, applied by their sequence number; Phoenix LiveView, which applies a reply's diff to the inputs of its own form after the diffs before it, in order. Found in Moontide, where 4 of 25 messages sent while other live changes arrived left their words in the box, since the script set the whole answer aside when a newer push had been shown.*
+
+### SSR-1022: A followed viewer scrolls to its end when its own post adds to it
+
+- **Given** a live page in Chromium with a viewer following its end (`data-aioros-follow`, from its end) holding six 40 px rows in 100 px, a button whose command adds a row, one whose command adds nothing, and a send button marked `data-aioros-scrolls-after` naming the viewer whose command adds nothing either
+- **When** the page opens; the visitor scrolls up and presses the first button; scrolls up and a push adds a row; presses the second button; scrolls to the end and a push adds a row; scrolls up and presses the send button
+- **Then** the viewer is at its end when the page opens, after the answer that added a row (wherever the visitor had scrolled), not after the push that added one while the visitor was away, not after the answer that added nothing, still at its end after the push that added a row while it was there, and at its end after the send button's answer, which was posted (not held back) and whose button stayed shown.
+
+*Precedent: the common chat rule of Slack, Discord and WhatsApp's web clients: the transcript sticks to its end only while it is there, and jumps to the end when you send; shadcn/ui's `MessageScroller`. Found in Moontide, whose sent messages stayed below the fold.*
 
 ## Planned post
 

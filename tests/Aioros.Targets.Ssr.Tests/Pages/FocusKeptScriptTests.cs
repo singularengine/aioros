@@ -48,7 +48,7 @@ public sealed class FocusKeptScriptTests
 
     [Fact(Timeout = 60_000)]
     [Trait("AC", "SSR-658")]
-    public async Task AFocusedFieldTakesTheValueItsAnswerChangedAsync()
+    public async Task AFocusedFieldTakesTheValueItsAnswerWroteUnlessTypedInSinceAsync()
     {
         var steps = new Steps();
         var site = new Site();
@@ -61,7 +61,8 @@ public sealed class FocusKeptScriptTests
             new LiteralNode("<button id=\"next\" type=\"submit\" name=\"_btn\" value=\"0|\" hidden></button><i id=\"step\" data-n=\""), new ValueNode(static model => ((Steps)model!).Index),
             new LiteralNode("\"></i><textarea name=\"t\">"), new ValueNode(static model => ((Steps)model!).Index < 2 ? "draft" : "plain"), new LiteralNode("</textarea>"),
         ], []);
-        await using var app = await StartAsync(site, steps);
+        var held = new HeldAnswers();
+        await using var app = await StartAsync(site, steps, held);
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
         var page = await browser.NewPageAsync();
@@ -71,12 +72,20 @@ public sealed class FocusKeptScriptTests
         await page.EvaluateAsync("() => { const t = document.querySelector('[name=t]'); t.setSelectionRange(5, 5); }");
         await page.Keyboard.TypeAsync(" x");
         await PressAsync(page, 1);
-        var kept = await page.EvaluateAsync<string>("() => document.querySelector('[name=t]').value");
-        await PressAsync(page, 2);
-        var changed = await page.EvaluateAsync<string>("() => document.querySelector('[name=t]').value");
+        var sent = await page.EvaluateAsync<string>("() => document.querySelector('[name=t]').value");
+        var hold = held.Next();
+        await page.EvaluateAsync("() => document.getElementById('next').click()");
+        await hold.Answered.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await page.Keyboard.TypeAsync(" y");
+        hold.Release.SetResult();
+        await page.WaitForFunctionAsync("() => document.getElementById('step').dataset.n === '2'", null, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+        var typed = await page.EvaluateAsync<string>("() => document.querySelector('[name=t]').value");
+        await PressAsync(page, 3);
+        var changed = await page.EvaluateAsync<string>("() => [document.querySelector('[name=t]').value, document.activeElement.name].join(' ')");
 
-        Assert.Equal("draft x", kept);
-        Assert.Equal("plain", changed);
+        Assert.Equal("draft", sent);
+        Assert.Equal("draft y", typed);
+        Assert.Equal("plain t", changed);
     }
 
     private static async Task PressAsync(IPage page, int step)
@@ -85,12 +94,13 @@ public sealed class FocusKeptScriptTests
         await page.WaitForFunctionAsync("n => document.getElementById('step').dataset.n === String(n)", step, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
     }
 
-    private static async Task<WebApplication> StartAsync(Site site, Steps steps)
+    private static async Task<WebApplication> StartAsync(Site site, Steps steps, HeldAnswers held)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton(site.Handler).AddSingleton(site.Cache).AddSingleton(site.Options).AddHttpContextAccessor();
         var app = builder.Build();
+        app.Use(held.HoldAsync);
         app.MapAiorosPages([new PageDefinition("/focus", "Pages/focus/Page.axaml", _ => steps, [])]);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;

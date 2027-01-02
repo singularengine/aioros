@@ -59,12 +59,8 @@ public sealed class DesktopNavigator
         _signIn = services.GetService(typeof(SignInClient)) is SignInClient client ? new BuiltInSignIn(client, route => _routes.Match(route).IsMatch) : null;
         _live = new LiveViews(services, window, exception => FailAsync(exception, Current ?? "/"));
         LinkClicks.Attach(window, this);
-        Motion.Reveals.Attach(window);
-        Motion.Sweeps.Attach(window);
-        Motion.Counts.Attach(window, services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System);
-        Motion.Marquees.Attach(window);
-        Motion.Spotlights.Attach(window);
-        Motion.Parallaxes.Attach(window);
+        Motion.WindowMotion.Attach(window, services.GetService(typeof(TimeProvider)) as TimeProvider ?? TimeProvider.System);
+        FollowedEnds.Attach(window, this);
         window.AddHandler(Button.ClickEvent, OnClick, RoutingStrategies.Bubble, handledEventsToo: true);
         MenuCommands.Attach(window, this);
         DropCommands.Attach(window, this);

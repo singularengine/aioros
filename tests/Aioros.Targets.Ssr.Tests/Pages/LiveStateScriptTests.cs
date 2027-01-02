@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Playwright;
 
@@ -93,7 +92,7 @@ public sealed class LiveStateScriptTests
             return model;
         }, [], Live: true);
         var plain = new PageDefinition("/plain", "Pages/plain/Page.axaml", static _ => new Noted(), []);
-        var held = new Held();
+        var held = new HeldAnswers();
         await using var app = await HostAsync(site, [page, plain], held);
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
@@ -184,7 +183,7 @@ public sealed class LiveStateScriptTests
 
     private static Task<WebApplication> HostAsync(Site site, PageDefinition page) => HostAsync(site, [page], null);
 
-    private static async Task<WebApplication> HostAsync(Site site, PageDefinition[] pages, Held? held)
+    private static async Task<WebApplication> HostAsync(Site site, PageDefinition[] pages, HeldAnswers? held)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -198,41 +197,6 @@ public sealed class LiveStateScriptTests
         app.MapAiorosPages(pages);
         await app.StartAsync(TestContext.Current.CancellationToken);
         return app;
-    }
-
-    /// <summary>A post's answer the server holds once it is written, until the test releases it.</summary>
-    private sealed record Hold(TaskCompletionSource Answered, TaskCompletionSource Release);
-
-    /// <summary>Holds the answer of the post that follows each <see cref="Next"/>, letting every other request through.</summary>
-    private sealed class Held
-    {
-        private Hold? _next;
-
-        public Hold Next()
-        {
-            var hold = new Hold(new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
-            Volatile.Write(ref _next, hold);
-            return hold;
-        }
-
-        public async Task HoldAsync(HttpContext http, RequestDelegate next)
-        {
-            if (!HttpMethods.IsPost(http.Request.Method) || Interlocked.Exchange(ref _next, null) is not { } hold)
-            {
-                await next(http);
-                return;
-            }
-
-            var body = http.Response.Body;
-            using var written = new MemoryStream();
-            http.Response.Body = written;
-            await next(http);
-            hold.Answered.SetResult();
-            await hold.Release.Task;
-            http.Response.Body = body;
-            written.Position = 0;
-            await written.CopyToAsync(body, http.RequestAborted);
-        }
     }
 
     private sealed class Noted : IPageModel, INotifyPropertyChanged

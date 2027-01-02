@@ -34,11 +34,30 @@ internal static class StandIns
     public static IDisposable? Fill(ItemsControl items, object?[] list)
     {
         var held = items is SelectingItemsControl selecting ? Selection.Select(property => Hold(selecting, property)).OfType<IDisposable>().ToList() : [];
-        var lease = Plans.LocalBindings.Override(items, ItemsControl.ItemsSourceProperty, list);
-        Realization.Realize(items);
-        TopLevel.GetTopLevel(items)?.UpdateLayout();
-        return new Leases([lease, .. Enumerable.Reverse(held)]);
+        var leases = new Leases([Plans.LocalBindings.Override(items, ItemsControl.ItemsSourceProperty, list), .. Enumerable.Reverse(held)]);
+        try
+        {
+            Realization.Realize(items);
+            TopLevel.GetTopLevel(items)?.UpdateLayout();
+            return leases;
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            leases.Dispose();
+            throw Unlaid(items, list, error);
+        }
     }
+
+    /// <summary>
+    /// Why the plan could not learn the list's item template, as its layout or its writing threw while the list held the
+    /// given stand-ins: their type, what threw, and where the list is in the page.
+    /// </summary>
+    public static Plans.PlanCompileException Unlaid(ItemsControl items, IEnumerable<object?> list, Exception error) =>
+        new($"the {items.GetType().Name} is empty as the page is compiled, so the plan lays it out with a stand-in {string.Join(", ", list.Select(static item => item?.GetType().Name ?? "null").Distinct(StringComparer.Ordinal))} "
+            + $"made of empty values to learn its item template, and that layout threw {Plans.PlanCompileException.Thrown(error)}: a member of the item the template reads may not be null (an empty list or text rather than null), or the list may hold an item when the page is compiled", error)
+        {
+            At = Plans.SourcePositions.Of(items, []),
+        };
 
     /// <summary>A stand-in of the given type, or nothing when none can be made of it.</summary>
     public static object? Make(Type type)
@@ -100,7 +119,7 @@ internal static class StandIns
 
     /// <summary>
     /// An empty list of a collection member's type (an array, an immutable array or list, a list or an observable
-    /// collection), so the stand-in's children are no items, as a model's empty list is, rather than a null or default
+    /// collection, or an interface a list implements: <c>IList&lt;T&gt;</c>, <c>IReadOnlyList&lt;T&gt;</c>, <c>IEnumerable&lt;T&gt;</c>), so the stand-in's children are no items, as a model's empty list is, rather than a null or default
     /// value its getters and bindings would fail on.
     /// </summary>
     private static object? Empty(Type type)
@@ -119,6 +138,7 @@ internal static class StandIns
         return definition == typeof(ImmutableArray<>) ? typeof(ImmutableArray<>).MakeGenericType(element).GetField(nameof(ImmutableArray<int>.Empty))!.GetValue(null)
             : definition == typeof(ImmutableList<>) ? typeof(ImmutableList<>).MakeGenericType(element).GetField(nameof(ImmutableList<int>.Empty))!.GetValue(null)
             : definition == typeof(List<>) || definition == typeof(System.Collections.ObjectModel.ObservableCollection<>) ? Activator.CreateInstance(type)
+            : type.IsInterface && type.IsAssignableFrom(typeof(List<>).MakeGenericType(element)) ? Activator.CreateInstance(typeof(List<>).MakeGenericType(element))
             : null;
     }
 

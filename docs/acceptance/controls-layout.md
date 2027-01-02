@@ -296,6 +296,14 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 *Precedent: `@shadcn/react`'s `MessageScroller`, CSS's `column-reverse` scroll origin.*
 
+### LAYOUT-315: A posting button naming a viewer scrolls it after its answer
+
+- **Given** the viewer of LAYOUT-68, a button with a command marked `a:Web.ScrollsToEnd` naming it (a chat's send button) and a button without a command naming it too
+- **When** the page is rendered
+- **Then** the button with a command carries `data-aioros-scrolls-after` with the viewer's name and no `data-aioros-scrolls`, so the scroll module neither holds its press back nor hides it while the viewer is at its end, and the page's script scrolls the viewer to its end once the post's answer is shown (SSR-1022); the button without a command keeps LAYOUT-68's `data-aioros-scrolls`; the plan writes both as Avalonia's render does.
+
+*Precedent: found in Moontide, whose send button, marked to scroll its transcript, stopped sending (its click was prevented as a scroll-to-end button's is) and vanished while the transcript was at its end; a scroll is what the press leads to, never a replacement of it, as Slack and Discord scroll to the message just sent.*
+
 ### LAYOUT-69: A scroll viewers own template keeps its contents height
 
 - **Given** a `ScrollViewer` 200 px square whose own template is a `Grid` holding its `ScrollContentPresenter` and its bars (Semi.Avalonia's, not framed in a border) over a `UniformGrid` 300 px square

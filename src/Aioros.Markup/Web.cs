@@ -147,18 +147,21 @@ public sealed partial class Web : AvaloniaObject
         AvaloniaProperty.RegisterAttached<Web, Control, double>("Delay", double.NaN);
 
     /// <summary>
-    /// Set on a <c>ScrollViewer</c> (Aioros.Cosmo's message scroller opening at its newest message): on the web it opens at
-    /// its end and keeps its end in view while its content grows there, until the visitor scrolls away, as shadcn/ui's
-    /// <c>MessageScroller</c> follows its transcript (a scroll container whose scroll origin is its end,
-    /// <c>flex-direction:column-reverse</c>). The native targets ignore it: the library's code scrolls there.
+    /// Set on a <c>ScrollViewer</c> (a chat's transcript, Aioros.Cosmo's message scroller opening at its newest message): it
+    /// opens at its end and keeps its end in view while its content grows there, until the user scrolls away, as shadcn/ui's
+    /// <c>MessageScroller</c> follows its transcript (on the web a scroll container whose scroll origin is its end,
+    /// <c>flex-direction:column-reverse</c>); and when the answer to a post of its page, a button's command on the desktop,
+    /// adds to its content, it scrolls to its end wherever it was, as a chat shows the message just sent (Slack, Discord).
     /// </summary>
     public static readonly AttachedProperty<bool> FollowsEndProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, bool>("FollowsEnd");
 
     /// <summary>
-    /// Set on a button: the name of a <c>ScrollViewer</c> in its name scope (a template part such as <c>PART_Viewport</c>)
-    /// that a click scrolls to its end on the web, with no request, the button hidden while that viewer is at its end, as
-    /// shadcn/ui's scroll-to-end button is. The native targets ignore it: the library's code scrolls there.
+    /// Set on a button: the name of a <c>ScrollViewer</c> in its name scope (a template part such as <c>PART_Viewport</c>).
+    /// A button with no command of its own (shadcn/ui's scroll-to-end button) scrolls it to its end on the web with no request,
+    /// hidden while that viewer is at its end; the native targets leave it to the library's code. A button whose press runs a
+    /// command (a chat's send button) is pressed as any other, never hidden, and the viewer scrolls to its end once the
+    /// command's answer is shown, on the web and the desktop.
     /// </summary>
     public static readonly AttachedProperty<string?> ScrollsToEndProperty =
         AvaloniaProperty.RegisterAttached<Web, Control, string?>("ScrollsToEnd");

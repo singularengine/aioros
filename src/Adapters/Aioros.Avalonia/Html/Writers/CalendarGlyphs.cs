@@ -4,6 +4,7 @@ using Aioros.Avalonia.Html.Looks;
 using Aioros.Avalonia.Plans;
 using Aioros.Runtime.Rendering;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
@@ -15,7 +16,9 @@ namespace Aioros.Avalonia.Html.Writers;
 /// and today's day in it, in the button's column at the end of the picker, past the text box. The date input keeps the
 /// browser's picker button, made transparent and laid where the glyph is, so a press on the glyph opens the browser's
 /// calendar; the glyph is written right after the input as a box on it (CSS anchor positioning, as adorners are), which
-/// lets presses through to the input, and its day is today's at each render.
+/// lets presses through to the input, and its day is today's at each render. It takes the picker's direction, so a
+/// right-to-left picker draws it at its left as Avalonia mirrors the template's grid, and the date's text, which the
+/// browser keeps at the input's left, is aligned to its right there, as the text box's left content alignment mirrors.
 /// </summary>
 internal static class CalendarGlyphs
 {
@@ -28,8 +31,8 @@ internal static class CalendarGlyphs
         Button(picker) is { } button ? button.Margin.Left + Side(button) + button.Margin.Right : 0;
 
     /// <summary>
-    /// The class that lays the input's transparent picker button over the glyph, and the anchor the glyph is placed on, a
-    /// popover's mark so each render's input has its own; none where the input is already an anchor.
+    /// The class that lays the input's transparent picker button over the glyph, and the anchor the glyph is placed on,
+    /// an anchor's mark so each render's input has its own; none where the input is already an anchor.
     /// </summary>
     public static (string Class, string Anchor) Input(HtmlContext context, CalendarDatePicker picker, StringBuilder style)
     {
@@ -39,9 +42,11 @@ internal static class CalendarGlyphs
         }
 
         var end = button.Margin.Right - picker.BorderThickness.Right;
-        var name = "cdi" + CssValues.Hash(CssValues.Px(end) + "|" + CssValues.Px(Side(button)));
-        context.Sheet.AddRule(name, $":where(input.{name}){{position:relative}}input.{name}::-webkit-calendar-picker-indicator{{position:absolute;top:0;bottom:0;inset-inline-end:{CssValues.Px(end)};margin:auto 0;padding:0;width:{CssValues.Px(Side(button))};height:{CssValues.Px(Height)};opacity:0;cursor:pointer}}\n");
-        return (name, "--" + context.NextPopover());
+        var start = picker.HorizontalContentAlignment == HorizontalAlignment.Left;
+        var name = "cdi" + CssValues.Hash(CssValues.Px(end) + "|" + CssValues.Px(Side(button)) + "|" + start);
+        var mirrored = start ? $"input.{name}:dir(rtl){{text-align:right}}" : string.Empty;
+        context.Sheet.AddRule(name, $":where(input.{name}){{position:relative}}{mirrored}input.{name}::-webkit-calendar-picker-indicator{{position:absolute;top:0;bottom:0;inset-inline-end:{CssValues.Px(end)};margin:auto 0;padding:0;width:{CssValues.Px(Side(button))};height:{CssValues.Px(Height)};opacity:0;cursor:pointer}}\n");
+        return (name, "--" + PopoverMarks.Anchor(context.Fields.Count));
     }
 
     /// <summary>The glyph, written right after the input it lies on.</summary>
@@ -57,7 +62,7 @@ internal static class CalendarGlyphs
         var name = "cdg" + CssValues.Hash(CssValues.Px(button.Margin.Left) + "|" + CssValues.Px(button.Margin.Right) + "|" + CssValues.Px(Side(button)) + "|" + CssValues.Px(size));
         context.Sheet.AddRule(name, Css(name, button, size));
         var color = RangeParts.Color(day?.Foreground ?? button.Foreground);
-        context.Plan.Literal($"<span aria-hidden=\"true\" class=\"{name}\" style=\"position-anchor:{anchor}\"><span style=\"color:{color}\"><i></i><i></i><i></i><b>");
+        context.Plan.Literal($"<span aria-hidden=\"true\"{HtmlContext.Direction(picker)} class=\"{name}\" style=\"position-anchor:{anchor}\"><span style=\"color:{color}\"><i></i><i></i><i></i><b>");
         if (context.Plan.Planning)
         {
             var today = Slots.Of(new SlotSpec("today"));

@@ -445,13 +445,14 @@ public sealed record SameIdNode(string? Key = null) : IPlanNode
 /// <summary>
 /// Writes the id of a popover (<c>m1</c>, <c>m2</c>...): a new one, numbered in document order on each render as the
 /// writer numbers them in Avalonia's render, so each row of a list gets its own; or, for the popover's other elements
-/// (its button's <c>popovertarget</c>, its anchor), the one reserved last under the same key.
+/// (its button's <c>popovertarget</c>, its anchor), the one reserved last under the same key. A key starting with
+/// <c>a</c> names an anchor instead (<c>a1</c>, <c>a2</c>...), numbered apart.
 /// </summary>
 public sealed record PopoverNode(string Key, bool Reserve) : IPlanNode
 {
     public void Write(ref HtmlOutput output, RenderScope scope)
     {
-        output.WriteUtf8("m"u8);
+        output.WriteUtf8(Key.StartsWith('a') ? "a"u8 : "m"u8);
         output.WriteNumber(Reserve ? output.ReservePopover(Key) : output.RecallPopover(Key));
     }
 }

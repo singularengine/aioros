@@ -1,3 +1,4 @@
+using Aioros.Avalonia.Tests.Controls;
 using Aioros.Avalonia.Tests.Hosting;
 
 namespace Aioros.Avalonia.Tests.Conformance;
@@ -71,4 +72,45 @@ public sealed class DateCaseTests(EngineFixture fixture)
             """{"control":"CalendarDatePicker","parent":"stack-v","width":390,"content":"short","source":"style","sets":["HorizontalAlignment=Stretch","Padding=14,6"]}""",
             """{"control":"CalendarDatePicker","parent":"viewbox","width":1600,"content":"short","source":"local","sets":["ClipToBounds=False","Padding=14,6"]}""",
         ]);
+
+    [Fact]
+    [Trait("AC", "RANGES-192")]
+    public async Task ARightToLeftCalendarDatePickerMirrorsItsGlyphAndItsDateAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="10" Spacing="20" HorizontalAlignment="Left">
+              <CalendarDatePicker Width="220" SelectedDate="2027-01-16" />
+              <CalendarDatePicker Width="220" SelectedDate="2027-01-16" FlowDirection="RightToLeft" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = await fixture.CaptureAsync(Body, width: 260, height: 120);
+        var web = await BrowserLayout.ScreenshotAsync(page, 260, 120);
+
+        foreach (var (top, mirrored) in new[] { (14, false), (68, true) })
+        {
+            var (shown, expected) = (Edges(web, top, mirrored), Edges(desktop, top, mirrored));
+            Assert.True(Math.Abs(shown.Glyph - expected.Glyph) <= 3 && Math.Abs(shown.Date - expected.Date) <= 3, $"row {top}: web {shown}, desktop {expected}");
+        }
+    }
+
+    /// <summary>The left edge of a picker row's glyph and the edge its date is aligned to, from the runs of dark columns inside its border: the glyph's run is the last one and the date's left edge the first's, or, where the row is mirrored, the glyph's the first and the date's right edge the last's.</summary>
+    private static (int Glyph, int Date) Edges(byte[] png, int top, bool mirrored)
+    {
+        var dark = Enumerable.Range(14, 212).Where(x => Enumerable.Range(top, 26).Any(y => Controls.Pixels.At(png, x, y).R < 110)).ToList();
+        var runs = new List<(int First, int Last)>();
+        foreach (var x in dark)
+        {
+            if (runs.Count > 0 && x - runs[^1].Last <= 12)
+            {
+                runs[^1] = (runs[^1].First, x);
+            }
+            else
+            {
+                runs.Add((x, x));
+            }
+        }
+
+        return mirrored ? (runs[0].First, runs[^1].Last) : (runs[^1].First, runs[0].First);
+    }
 }

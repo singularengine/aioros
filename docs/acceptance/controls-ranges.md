@@ -557,3 +557,11 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each picker's box and the glyph's day are where the desktop draws them, within 2 px, and only the date's text is left to its limit.
 
+### RANGES-192: A right-to-left calendar date picker mirrors its glyph and its date
+
+*Precedent: Avalonia mirrors a right-to-left control's template (Avalonia 12.2.1 `src/Avalonia.Base/Visual.cs`, `FlowDirection`), so Fluent's calendar date picker draws its glyph's column at its left and its text box's left content alignment becomes a right one (`src/Avalonia.Themes.Fluent/Controls/CalendarDatePicker.xaml:73`, `:87-126`). The glyph written after the input took its parent's direction, not the picker's, and the browser keeps a date input's text at its left whatever its direction; the glyph now takes the picker's `dir`, and the date is aligned to the right of a right-to-left input.*
+
+- **Given** a calendar date picker 220 px wide with a date, once left to right and once with a `FlowDirection` of `RightToLeft`
+- **When** the page is rendered by Avalonia and by Chromium
+- **Then** in each the glyph's left edge and the edge the date is aligned to (its left edge left to right, its right edge right to left) are the desktop's, within 3 px.
+

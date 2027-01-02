@@ -326,7 +326,7 @@ internal sealed partial class QueryOutputs(HtmlContext context, BrowserFlags fla
     /// its place in the page, which
     /// a popover hidden in one state before it changes, so the comparison leaves it out (LAYOUT-262).
     /// </summary>
-    [System.Text.RegularExpressions.GeneratedRegex("(?<=(?:=\"|--|#))m[0-9]+(?=[\";\\s)])|\u0002[0-9]+\u0003")]
+    [System.Text.RegularExpressions.GeneratedRegex("(?<=(?:=\"|--|#))[ma][0-9]+(?=[\";\\s)])|\u0002a?[0-9]+\u0003")]
     private static partial System.Text.RegularExpressions.Regex Popover();
 
     [System.Text.RegularExpressions.GeneratedRegex("^<div class=\"[^\"\u0004]*\">(\u0002[^\u0002]*\u0002)</div>$")]

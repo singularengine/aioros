@@ -236,4 +236,38 @@ public sealed class PlanCoverageTests(EngineFixture fixture)
         await fixture.PostInOrderAsync(body, engine, fields);
         return (planned, refusal ?? (status is null ? "declined" : null), engine);
     }
+
+    [Fact]
+    [Trait("AC", "ITEMS-406")]
+    public async Task AListBoxWhoseListItsOwnerReplacedKeepsOnlyASelectionTheNewListHoldsAsync()
+    {
+        const string Body = """
+            <StackPanel>
+              <Button Content="Filter" Command="{Binding FilterCommand}" />
+              <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+              <ListBox ItemsSource="{Binding Shown}" SelectedItem="{Binding Picked}" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body, new Nursery());
+        var html = EngineFixture.Body(page, new Nursery());
+        var buttons = Regex.Matches(html, "name=\"_btn\" value=\"([^\"]+)\"").Select(static press => press.Groups[1].Value).ToList();
+        var shape = Regex.Match(html, "name=\"_shape\" value=\"([^\"]*)\"").Groups[1].Value;
+        var presses = buttons.Select(button => System.Collections.Immutable.ImmutableDictionary<string, string>.Empty.Add("_btn", button).Add("_shape", shape)).ToList();
+        var engine = new List<string?>();
+        var planned = new List<string?>();
+        foreach (var press in presses)
+        {
+            var engined = new Nursery();
+            await fixture.PostAsync(Body, engined, [.. press.Select(static field => (field.Key, field.Value))]);
+            engine.Add(engined.Picked);
+            var model = new Nursery();
+            Assert.Equal(PostStatus.Rendered, await PlanForms.ApplyAsync(page.Plan, [model], press, new Plans.AdapterSlotResolver()));
+            planned.Add(model.Picked);
+        }
+
+        Assert.True(page.Reusable, page.Failure);
+        Assert.Equal<string?>([null, "Sid"], engine);
+        Assert.Equal<string?>([null, "Sid"], planned);
+    }
+
 }

@@ -1356,3 +1356,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a read-only data grid over the model's five items with `SelectedIndex="1"` set in the page and its row details shown when selected, beside a check box bound to the model, compiled into a plan
 - **When** a post carries the grid's field as the page wrote it with the check box checked, and another picks the grid's fourth row
 - **Then** the plan describes both posts (no refusal), binds the check box into the model, and its answer to the second marks the fourth row's radio checked, the one whose details the grid's rule shows, and no other, as the engine's answer to the same post does.
+
+## Plan coverage, list selection
+
+### ITEMS-406: A list box whose list its owner replaced keeps only a selection the new list holds
+
+*Precedent: ITEMS-345 follows a list that raises its own changes, and ITEMS-381 a data grid whose owner gives another list, which `DataGrid.OnItemsSourcePropertyChanged` leaves with nothing selected. A `ListBox` the engine posts to (Avalonia 12) behaves otherwise when its owner raises a computed list and gives another instance: it keeps its selected item when the new list holds it, and writes `null` back through the two-way `SelectedItem` binding when it does not. The plan followed neither, so it kept an item a filter took out. Found in the lab's Fern once its posts were answered by its plan (TEXT-250): after "Thirsty only" took out the picked plant, the desktop's detail panel emptied and the web's still showed the plant.*
+
+- **Given** a list box over a computed list `Shown` of three plants, its `SelectedItem` bound two way to `Picked`, the second plant, a button whose command filters that plant out and raises `Shown`, and a button whose command raises `Shown` with every plant, compiled into a plan
+- **When** each button is pressed, to the engine and to the plan
+- **Then** after the filter the model's `Picked` is `null`, and after the refresh it is still the second plant, for the engine and the plan alike.

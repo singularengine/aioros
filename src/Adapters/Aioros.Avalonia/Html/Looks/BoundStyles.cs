@@ -338,7 +338,7 @@ internal static class BoundStyles
 
     /// <summary>A control whose element is its frame, carrying its background, border, padding and corner radius as Avalonia's template does.</summary>
     private static bool Frames(Control control) =>
-        control is (Button or TextBox or ComboBox) and not (CheckBox or RadioButton or ToggleSwitch)
+        control is (Button or TextBox or ComboBox or CalendarDatePicker) and not (CheckBox or RadioButton or ToggleSwitch)
         && ControlWriters.For(control) is { Looks: true };
 
     private static AvaloniaProperty? FramePart(Control control, AvaloniaProperty border, AvaloniaProperty templated) => control switch

@@ -23,13 +23,21 @@ internal static class DateWriters
         }
 
         var look = ThemeLooks.Of(picker, "Background", PickerStates);
-        var height = context.MinHeight(picker) + picker.BorderThickness.Top + picker.BorderThickness.Bottom;
-        WriteInput(context, new Input(picker, parent, look, height, "date", NaturalWidth(picker)), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
+        look = look with { Css = look.Css + Inset(picker) };
+        WriteInput(context, new Input(picker, parent, look, context.MinHeight(picker), "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
         {
             Limit(context, picker, "min", CalendarDatePicker.DisplayDateStartProperty);
             Limit(context, picker, "max", CalendarDatePicker.DisplayDateEndProperty);
         });
     }
+
+    /// <summary>
+    /// The padding of a calendar date picker's input: the picker's own, which Fluent's template gives its text box
+    /// (<c>Padding="{TemplateBinding Padding}"</c> on <c>PART_TextBox</c>), so its text starts past it; a bound one is the
+    /// box's inline slot.
+    /// </summary>
+    private static string Inset(CalendarDatePicker picker) =>
+        LocalBindings.IsBound(picker, TemplatedControl.PaddingProperty) ? string.Empty : CssValues.Padding(picker.Padding);
 
     private static string Limit(string name, DateTime? date) => date is null ? string.Empty : $" {name}=\"{Date(date)}\"";
 
@@ -95,8 +103,8 @@ internal static class DateWriters
         var style = context.Box(control, input.Parent);
         BoxStyles.Font(style, control.FontSize, control.FontWeight, control.Foreground);
         style.Append(input.Look.Css);
-        style.Append(CultureInfo.InvariantCulture, $"min-height:{CssValues.Px(input.Height)};");
-        style.Append(double.IsNaN(control.Width) && (control.HorizontalAlignment != HorizontalAlignment.Stretch || !double.IsNaN(input.Intrinsic)) ? "width:auto;" : string.Empty);
+        style.Append(Least(control, input.Height));
+        style.Append(double.IsNaN(control.Width) && (control.HorizontalAlignment != HorizontalAlignment.Stretch || input.Parent == ParentKind.Wrap || !double.IsNaN(input.Intrinsic)) ? "width:auto;" : string.Empty);
         style.Append(double.IsNaN(control.Width) && !double.IsNaN(input.Intrinsic) ? IntrinsicWidths.Of(input.Intrinsic) : string.Empty);
         var states = context.Sheet.States(input.Look);
         context.Plan.Literal($"<input type=\"{input.Type}\" name=\"f");
@@ -107,6 +115,22 @@ internal static class DateWriters
         bound?.Invoke();
         context.Root(control, states, style);
         context.Plan.Literal($"{RangeParts.Disabled(control)}>");
+    }
+
+    /// <summary>
+    /// The least height of a picker's input: the height its template's parts give it, no more than its <c>MaxHeight</c> and
+    /// no less than its <c>MinHeight</c>, as <c>Layoutable.MeasureCore</c> clamps a desired height; none where a height of its
+    /// own, set or bound, sizes it instead.
+    /// </summary>
+    private static string Least(Control control, double natural)
+    {
+        if (!double.IsNaN(control.Height) || LocalBindings.IsBound(control, Layoutable.HeightProperty))
+        {
+            return string.Empty;
+        }
+
+        var held = LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) ? natural : Math.Min(natural, control.MaxHeight);
+        return $"min-height:{CssValues.Px(LocalBindings.IsBound(control, Layoutable.MinHeightProperty) ? held : Math.Max(held, control.MinHeight))};";
     }
 
     private static Look FlyoutLook(TemplatedControl picker)
@@ -131,7 +155,7 @@ internal static class DateWriters
         return new Look(css.ToString(), [new LookState("hover", hover)]);
     }
 
-    /// <summary>The width Avalonia measures a calendar date picker at with unbounded room, where its text is the page's own: a date the model gives would make the page's style follow the model, and a native date input is as wide for every date.</summary>
+    /// <summary>The width Avalonia measures a calendar date picker at with unbounded room (less its padding, which the input's box adds), where its text is the page's own: a date the model gives would make the page's style follow the model, and a native date input is as wide for every date.</summary>
     private static double NaturalWidth(CalendarDatePicker picker) =>
         LocalBindings.IsBound(picker, CalendarDatePicker.SelectedDateProperty) || LocalBindings.IsBound(picker, CalendarDatePicker.TextProperty)
             ? double.NaN

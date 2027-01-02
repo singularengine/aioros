@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
@@ -20,7 +21,8 @@ namespace Aioros.Avalonia.Html.Writers;
 /// one holding the hidden field that names its index, then one <c>role="tabpanel"</c> per tab, all but the selected one
 /// <c>hidden</c>. The framework's keyboard module selects a tab on a click or with the keys, without a request. The list
 /// takes its items panel's spacing as its gap and its items presenter's margin once, around it (NAVIGATION-153), and the panels take the content host's margin, whatever panel the template
-/// lays them in.
+/// lays them in, clipped where the panel holding the content host clips it (Fluent's <c>Panel ClipToBounds="True"</c>, so a
+/// strip taller than the control leaves its content no room and shows none of it).
 /// </summary>
 internal static class TabWriters
 {
@@ -41,8 +43,10 @@ internal static class TabWriters
         var style = context.Box(tabs, parent);
         BoxStyles.Font(style, tabs.FontSize, tabs.FontWeight, tabs.Foreground);
         var paddings = Paddings(tabs, strip);
-        BoxStyles.Fill(style, tabs.Background, tabs.BorderBrush, tabs.BorderThickness, tabs.CornerRadius, paddings.Around);
-        style.Append(tabs.TabStripPlacement switch
+        var root = Aligned(tabs);
+        var inner = root is null ? style : new StringBuilder(Placement(root));
+        BoxStyles.Fill(inner, tabs.Background, tabs.BorderBrush, tabs.BorderThickness, tabs.CornerRadius, paddings.Around);
+        inner.Append(tabs.TabStripPlacement switch
         {
             Dock.Left => "flex-direction:row;",
             Dock.Right => "flex-direction:row-reverse;",
@@ -50,20 +54,48 @@ internal static class TabWriters
             _ => "flex-direction:column;",
         });
         var spacing = strip?.GetVisualParent() is StackPanel stack ? stack.Spacing : 0;
-        style.Append(spacing > 0 ? $"gap:{CssValues.Px(spacing)};" : string.Empty);
+        inner.Append(spacing > 0 ? $"gap:{CssValues.Px(spacing)};" : string.Empty);
         context.Sheet.AddRule("tph", "[role=tabpanel][hidden],[role=tab][hidden]{display:none!important}\n");
         context.Plan.Literal($"<div data-aioros-tabs class=\"{context.Classes(tabs, "c", style)}\">");
+        context.Plan.Literal(root is null ? string.Empty : $"<div class=\"{context.Sheet.Class("c", inner)}\">");
         context.Fields.Add(tabs);
         var (items, headers) = ItemParts.Bodies(context, tabs, containers, container => WriteHeader(context, container));
         var (selected, selection) = ItemParts.Selection(context, tabs, items is not null);
         var choices = new TabChoices(items, headers, selected, selection);
         WriteList(context, tabs, strip, containers, choices, paddings.List);
         WritePanels(context, tabs, containers, choices, paddings.Panel);
-        context.Plan.Literal("</div>");
+        context.Plan.Literal(root is null ? "</div>" : "</div></div>");
     }
 
+    /// <summary>
+    /// The template's root border when it is not stretched, as Fluent's takes the tab control's own alignments
+    /// (<c>HorizontalAlignment="{TemplateBinding HorizontalAlignment}"</c>): Avalonia arranges it at its desired size where
+    /// they place it inside the control's box (<c>Layoutable.ArrangeCore</c>), so a control wider or taller than its tabs
+    /// and content draws its fill only around them (ITEMS-402); null when it fills the box.
+    /// </summary>
+    private static Border? Aligned(TabControl tabs) =>
+        tabs.GetVisualChildren().FirstOrDefault() is Border root && ReferenceEquals(root.TemplatedParent, tabs)
+        && (root.HorizontalAlignment != HorizontalAlignment.Stretch || root.VerticalAlignment != VerticalAlignment.Stretch)
+            ? root
+            : null;
+
+    private static string Placement(Border root) =>
+        (root.HorizontalAlignment switch
+        {
+            HorizontalAlignment.Left => "align-self:flex-start;",
+            HorizontalAlignment.Center => "align-self:center;",
+            HorizontalAlignment.Right => "align-self:flex-end;",
+            _ => string.Empty,
+        }) + (root.VerticalAlignment switch
+        {
+            VerticalAlignment.Center => "margin-top:auto;margin-bottom:auto;",
+            VerticalAlignment.Bottom => "margin-top:auto;",
+            VerticalAlignment.Stretch => "flex:1 1 auto;",
+            _ => string.Empty,
+        }) + "max-width:100%;max-height:100%;";
+
     private static void WriteHeader(HtmlContext context, Control container) =>
-        ItemStates.WriteTab(context, container, () => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Row, ListWriters.Looked(container)));
+        ItemStates.WriteTab(context, container, () => TabHeaders.Write(context, container));
 
     private static void WriteList(HtmlContext context, TabControl tabs, Border? strip, IReadOnlyList<Control> containers, TabChoices choices, Thickness padding)
     {
@@ -82,7 +114,8 @@ internal static class TabWriters
         box.Append(vertical ? "flex:none;max-width:100%;" : string.Empty);
         var orientation = vertical ? " aria-orientation=\"vertical\"" : string.Empty;
         context.Plan.Literal($"<div role=\"tablist\"{orientation}{ItemParts.PostsChange(tabs)} class=\"{context.Sheet.Class(uniform ? null : "c", box)}\">");
-        var each = containers.Select(container => Tab(context, container)).ToImmutableArray();
+        var bounded = !vertical && ItemLooks.Part<ItemsPresenter>(tabs, "PART_ItemsPresenter")?.Panel is WrapPanel { Orientation: global::Avalonia.Layout.Orientation.Horizontal };
+        var each = containers.Select(container => Tab(context, container, bounded)).ToImmutableArray();
         var markup = each.FirstOrDefault() ?? Tab("button type=\"button\"", null, string.Empty);
         WriteHeaders(context, tabs, containers, choices, (markup, each));
         context.Plan.Literal("</div>");
@@ -102,6 +135,7 @@ internal static class TabWriters
         var margin = new Thickness(padding.Left + host.Left, padding.Top + host.Top, padding.Right + host.Right, padding.Bottom + host.Bottom);
         panel.Append(margin != default ? CssValues.Margin(margin) : string.Empty);
         panel.Append(tabs.TabStripPlacement is Dock.Left or Dock.Right ? "flex:1 1 auto;min-width:0;" : "flex:1 1 auto;min-height:0;");
+        panel.Append(content?.GetVisualParent() is Panel { ClipToBounds: true } ? "overflow:clip;" : string.Empty);
         var name = content is null ? context.Sheet.Class("c", panel) : Hosted(context, content, panel);
         if (HidesEmpty(tabs))
         {
@@ -158,11 +192,16 @@ internal static class TabWriters
             return (ListWriters.Flow(panel), true);
         }
 
-        var flow = vertical ? "flex-direction:column;" : bare ? "flex-direction:row;flex-wrap:wrap;" : "flex-direction:row;align-items:center;";
+        if (panel is WrapPanel && bare && !vertical)
+        {
+            return (ListWriters.Flow(panel), false);
+        }
+
+        var flow = vertical ? "flex-direction:column;" : bare ? "flex-direction:row;flex-wrap:wrap;align-content:flex-start;" : "flex-direction:row;align-items:center;";
         return (flow + (panel is StackPanel { Spacing: > 0 } items ? $"gap:{CssValues.Px(items.Spacing)};" : string.Empty), false);
     }
 
-    private static ChoiceMarkup Tab(HtmlContext context, Control container)
+    private static ChoiceMarkup Tab(HtmlContext context, Control container, bool bounded)
     {
         var shown = container.IsVisible || context.Flags.ShownInOther(container);
         if (shown)
@@ -176,8 +215,8 @@ internal static class TabWriters
 
         var hidden = shown ? null : " hidden";
         return Holds(container)
-            ? Tab("div", (container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"") + hidden, ListWriters.TabClass(context, container, SelectedLook))
-            : Tab("button type=\"button\"", (container.IsEffectivelyEnabled ? null : " disabled") + hidden, ListWriters.TabClass(context, container, SelectedLook));
+            ? Tab("div", (container.IsEffectivelyEnabled ? null : " aria-disabled=\"true\"") + hidden, TabHeaders.Class(context, container, SelectedLook, bounded))
+            : Tab("button type=\"button\"", (container.IsEffectivelyEnabled ? null : " disabled") + hidden, TabHeaders.Class(context, container, SelectedLook, bounded));
     }
 
     private static ChoiceMarkup Tab(string element, string? disabled, string name) =>

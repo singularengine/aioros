@@ -41,18 +41,18 @@ internal static class CalendarWriters
 
         var header = RangeParts.Part<Button>(item, "PART_HeaderButton");
         var style = context.Box(calendar, parent);
-        BoxStyles.Fill(style, calendar.Background, calendar.BorderBrush, calendar.BorderThickness, calendar.CornerRadius, calendar.Padding);
-        var classes = CssValues.Join(CalendarClass(context.Sheet, calendar, item, month, header?.IsEffectivelyEnabled ?? true), context.Extra(calendar));
+        var classes = context.Classes(calendar, CalendarClass(context.Sheet, calendar, item, month, header?.IsEffectivelyEnabled ?? true), style);
+        var layer = Layer(context, calendar);
         if (context.Plan.Planning && (LocalBindings.IsBound(calendar, Calendar.SelectedDateProperty) || LocalBindings.IsBound(calendar, Calendar.DisplayDateProperty)))
         {
-            FluentCalendarPlans.Write(context, calendar, item, (days, year), context.Sheet.Class(classes, style));
+            FluentCalendarPlans.Write(context, calendar, item, (days, year), (classes, layer));
             return;
         }
 
         var state = Forms.CalendarPosts.State(calendar);
-        context.Plan.Literal($"<div data-aioros-calendar class=\"{context.Sheet.Class(classes, style)}\"><input type=\"hidden\" name=\"f");
+        context.Plan.Literal($"<div data-aioros-calendar class=\"{classes}\"><input type=\"hidden\" name=\"f");
         FluentCalendarPlans.State(context, calendar, new SlotSpec(Runtime.Slots.FluentCalendarFields.StateKind) { Values = [state] });
-        context.Plan.Literal($"\" value=\"{CssValues.Encode(state)}\"><div class=\"ch\">");
+        context.Plan.Literal($"\" value=\"{CssValues.Encode(state)}\">{layer}<div class=\"ch\">");
         Navigation(context, header, "hb", CssValues.Encode(header?.Content?.ToString()));
         context.Plan.Literal("<span class=\"cn\">");
         Navigation(context, RangeParts.Part<Button>(item, "PART_PreviousButton"), "nb", Up);
@@ -60,7 +60,25 @@ internal static class CalendarWriters
         context.Plan.Literal("</span></div>");
         View(context, days, month, true);
         View(context, year, !month, false);
-        context.Plan.Literal("</div>");
+        context.Plan.Literal(Layered);
+    }
+
+    /// <summary>The end of the calendar item's box and of its grid opened by <see cref="Layer"/>, then of the calendar's.</summary>
+    internal const string Layered = "</div></div></div>";
+
+    /// <summary>
+    /// Opens the calendar item's box, with the fill the template binds to it, and its grid, as Fluent lays them out
+    /// (<c>Calendar.xaml</c>, <c>CalendarItem.xaml</c>): the template's root stack panel is centered in the calendar and
+    /// clips it, so the item is no wider than the calendar and no wider than its content, centered when the calendar is
+    /// wider; the item's grid is 294 px wide at least, and Avalonia arranges a stretched element whose minimum exceeds its
+    /// slot centered over the slot (<c>Layoutable.ArrangeCore</c>), so in a narrower calendar the grid overflows on both
+    /// sides and the root clips it.
+    /// </summary>
+    internal static string Layer(HtmlContext context, Calendar calendar)
+    {
+        var fill = new StringBuilder();
+        BoxStyles.Fill(fill, calendar.Background, calendar.BorderBrush, calendar.BorderThickness, calendar.CornerRadius, default);
+        return $"<div class=\"{context.Sheet.Class("ci", fill)}\"><div class=\"cg\">";
     }
 
     internal static void Navigation(HtmlContext context, Button? button, string name, string content, SlotSpec? press = null, IPlanNode? disabled = null)
@@ -171,7 +189,7 @@ internal static class CalendarWriters
         var header = headerEnabled ? foreground : Resource("CalendarViewWeekDayForegroundDisabled", foreground);
         var layer = RangeParts.Color(RangeParts.Part<Border>(item, "BackgroundLayer")?.Background);
         var css = new StringBuilder();
-        css.Append(CultureInfo.InvariantCulture, $"{{color:{foreground}}}$ .ch{{display:flex;align-items:center;height:40px;padding-left:12px;font-size:{size};color:{header}}}");
+        css.Append(CultureInfo.InvariantCulture, $"{{color:{foreground};display:flex;flex-direction:column;align-items:center;overflow:clip}}$>.ci{{display:flex;flex-direction:column;max-width:100%}}$ .cg{{align-self:center;flex:none;width:100%;min-width:294px}}$ .ch{{display:flex;align-items:center;height:40px;padding-left:12px;font-size:{size};color:{header}}}");
         css.Append("$ button{all:unset;box-sizing:border-box}$ button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}$ .hb{flex:1;align-self:stretch;display:flex;align-items:center}$ .hb:disabled{cursor:default}");
         css.Append("$ .cn{display:flex;opacity:.8}$ .nb{display:flex}$ table{border-collapse:collapse;border-spacing:0;table-layout:fixed}$ td button{display:flex;align-items:center;justify-content:center;width:100%;height:100%}");
         css.Append(CultureInfo.InvariantCulture, $"$ td button:hover{{box-shadow:inset 0 0 0 2px {Resource("CalendarViewHoverBorderBrush", foreground)}}}$ td button:active{{box-shadow:inset 0 0 0 2px {Resource("CalendarViewPressedBorderBrush", foreground)}}}");

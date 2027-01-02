@@ -1312,3 +1312,37 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a 300 px data grid with two frozen columns, the first sized by its content, its page compiled with short names and rendered with a row whose name is far longer, and the grid module
 - **When** it is scrolled 120 px sideways in Chromium
 - **Then** the second column's header and cells stay at the first column's width from the grid's left, within 1 px.
+
+## Conformance, tabs
+
+### ITEMS-399: A tab strip's wrapped lines start at its top
+
+*Precedent: Fluent's tab strip lays its tabs out in a `WrapPanel` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TabStrip.xaml:27-30`), which arranges each line at the height of its tallest item from the panel's top, one under the other, and leaves the rest of a taller panel empty (`src/Avalonia.Controls/WrapPanel.cs:284-330`). The web's strip wrapped its flex lines with the default `align-content:normal`, which stretches them over a taller strip, so a strip in a 120 px cell drew its tabs 36 px lower; `align-content:flex-start`, and the items panel's own flow when the theme gives another, keeps the lines at the top.*
+
+- **Given** the matrix's tab strip in a grid cell, a horizontal stack and a dock at 1600 px, stretched or aligned, from a local value, a style, a binding, a container query and a theme
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each tab's text is where the desktop draws it, at the top of the strip, within 2 px.
+
+### ITEMS-400: A tab's text stays on one line within its strip
+
+*Precedent: a tab strip item and a tab item show their header in a content presenter, whose text is a `TextBlock` that does not wrap and clips at its bounds (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TabStripItem.xaml:51-60`, `TabItem.xaml`, `src/Avalonia.Controls/Presenters/ContentPresenter.cs:646-668`, as LAYOUT-307); the wrap panel measures each tab at the panel's width (`src/Avalonia.Controls/WrapPanel.cs:215-260`), so a long header is cut at the strip's width. The web let the tab grow to its text's width past a narrow strip; the header as a one-line text and the tab held to `max-width:100%` with `min-width:0` cut it where the desktop does.*
+
+- **Given** the matrix's tab strip and tab control with a long header, in a grid, a vertical and a horizontal stack, a dock and a wrap panel, narrowed by a width, a maximum or the parent
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each header is on one line, as wide as the desktop draws it within 2 px.
+
+### ITEMS-401: A tab control's content is clipped at its panel
+
+*Precedent: Fluent's tab control holds its selected content hosts in a `Panel` with `ClipToBounds="True"` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TabControl.xaml:38-48`), so a content taller or wider than the room left under the tabs is cut at that panel. The web let it overflow and drew the text below the control; the panel writes `overflow:clip` when the template's panel clips.*
+
+- **Given** the matrix's tab control with a long header and a text content, held to 24 px high, in a horizontal stack, a canvas and a scroll viewer
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the content is hidden where the desktop hides it and shown where it shows it.
+
+### ITEMS-402: A tab control larger than its tabs draws its frame where its template's root is arranged
+
+*Precedent: Fluent's tab control template is a border that takes the control's own `HorizontalAlignment` and `VerticalAlignment` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TabControl.xaml:28-33`); inside a control whose minimum width or height exceeds its tabs and content, `Layoutable.ArrangeCore` arranges that border at its desired size where those alignments put it (`src/Avalonia.Base/Layout/Layoutable.cs:690-740`), so a right-aligned control 260 px wide draws its tabs and content 110 px from its left edge. The web filled the control's whole box; an inner element placed as the root border, with the fill and the tabs, does what the template does.*
+
+- **Given** a tab control 150 px wide with a `MinWidth` of 260, aligned to the right, the center and the left, in a grid and a vertical stack, from a binding, a local value, a style and a theme
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** its tabs' texts and its content are where the desktop draws them, within 2 px.

@@ -1710,3 +1710,20 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** the separator's box is where the desktop draws it within 2 px and its line's color at its left, top and center is the desktop's.
 
+## Conformance, alignment
+
+### LAYOUT-310: A bottom-aligned control with a bound margin in a scroll viewer sits at the bottom of its viewport
+
+*Precedent: a scroll viewer's presenter arranges its child over the viewport, or over the extent when the child is larger (Avalonia 12.2.1 `src/Avalonia.Controls/Presenters/ScrollContentPresenter.cs`), and `Layoutable.ArrangeCore` puts a bottom-aligned child at the bottom of that slot less its margin (`src/Avalonia.Base/Layout/Layoutable.cs:690-740`), so a 70 px button with a margin of 10,4 in a 120 px viewport starts 46 px down. The web placed such a child with `margin-top:auto`, which a bound margin written inline replaces, so it stayed at the top; a child with a bound margin takes the bottom mark that places it with `align-self` instead, `safe flex-end` in a scroll viewer so it grows the extent rather than overhanging its top.*
+
+- **Given** the matrix's button, check box, group box, label, scroll viewer and toggle switch aligned to the bottom of a scroll viewer at 390 px, their margin bound
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control's box and text are where the desktop draws them, within 2 px.
+
+### LAYOUT-311: An aligned control is arranged no taller than its parent's room
+
+*Precedent: `Layoutable.MeasureCore` clamps a control's desired size, margins included, to the size its parent makes available (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:609-613`), and `ArrangeCore` arranges a control that is not stretched at the smaller of that and its slot (`Layoutable.cs:702-710`), its content running past; so a toggle switch, a calendar or a tab control in a 64 px border is at most 50 px high however tall its content. The web let the aligned box grow to its content; an aligned control with no height of its own is held to its parent's room less its margins, and to the smaller of that and its `MaxHeight`, as `max-height`.*
+
+- **Given** the matrix's toggle switch, calendar and tab control aligned inside a border at 390 and 1600 px, from a style, a local value and a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control's box is the desktop's within 2 px.

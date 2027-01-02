@@ -17,7 +17,15 @@ internal static class BoxOverhangs
     [
         ("--aioros-overhang:center;", "ohc", "center"),
         ("--aioros-overhang:end;", "ohe", "flex-end"),
+        ("--aioros-overhang:safe-end;", "ohs", "safe flex-end"),
     ];
+
+    /// <summary>
+    /// The mark of an only child aligned at its column's bottom whose margin is bound, so its inline margin overrides the
+    /// <c>margin-top:auto</c> that would place it: its parent ends its margin box instead, at its top when it is taller in
+    /// a scroll viewer, whose extent grows to hold it (LAYOUT-310).
+    /// </summary>
+    public static string Bottom(bool scrolled) => scrolled ? Hangs[2].Mark : Hangs[1].Mark;
 
     /// <summary>
     /// The mark of an only child that may be taller than its parent's room, which <see cref="Aligned"/> turns into the

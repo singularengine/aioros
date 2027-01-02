@@ -39,7 +39,7 @@ internal static class ThemedCalendarWriters
     /// <summary>A month's or a year's states, its focused one the year view's <c>:btnfocused</c>.</summary>
     private static readonly (string Pseudo, string Selector)[] CellStates = [(":pointerover", "hover"), (":pressed", "active"), (":btnfocused", "focus-visible")];
 
-    public static bool Writes(Calendar calendar) => !FluentThemes.Owns(calendar, typeof(Calendar)) && Item(calendar) is not null;
+    public static bool Writes(Calendar calendar) => !ThemeLooks.FromFluent(calendar, typeof(Calendar)) && Item(calendar) is not null;
 
     public static void Write(HtmlContext context, Calendar calendar, ParentKind parent)
     {

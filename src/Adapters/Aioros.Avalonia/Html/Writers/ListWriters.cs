@@ -94,11 +94,12 @@ internal static class ListWriters
         var containers = ItemParts.Containers(strip);
         var style = context.Box(strip, parent);
         BoxStyles.Fill(style, strip.Background, strip.BorderBrush, strip.BorderThickness, strip.CornerRadius, strip.Padding);
-        style.Append("flex-direction:row;flex-wrap:wrap;");
+        var panel = ItemLooks.Part<ItemsPresenter>(strip, "PART_ItemsPresenter")?.Panel;
+        style.Append(panel is WrapPanel ? Flow(panel) : "flex-direction:row;flex-wrap:wrap;align-content:flex-start;");
         context.Plan.Literal($"<div role=\"radiogroup\"{ItemParts.PostsChange(strip)} class=\"{context.Classes(strip, "c", style)}\">");
-        var tab = containers.Count > 0 ? TabClass(context, containers[0]) : string.Empty;
+        var tab = containers.Count > 0 ? TabHeaders.Class(context, containers[0], bounded: panel is WrapPanel { Orientation: Orientation.Horizontal }) : string.Empty;
         var markup = new ChoiceMarkup($"<label class=\"{tab}\">", $"<label class=\"{tab}\">", ItemParts.Input(context, multiple: false), "</label>");
-        WriteChoices(context, strip, containers, markup, container => ItemParts.Content(context, ItemParts.Presenter(container, "PART_ContentPresenter"), ParentKind.Row, Looked(container)));
+        WriteChoices(context, strip, containers, markup, container => TabHeaders.Write(context, container));
         context.Plan.Literal("</div>");
     }
 
@@ -301,49 +302,5 @@ internal static class ListWriters
             ToggleWriters.AddHidden(context);
             context.Plan.Literal($"<span class=\"vh\">{CssValues.Encode(name)}</span>");
         }
-    }
-
-    /// <summary>A tab's own size and minimum height, and the line height its header presenter sets.</summary>
-    private static void Sizing(StringBuilder style, TemplatedControl item)
-    {
-        style.Append(item.MinHeight > 0 ? $"min-height:{CssValues.Px(item.MinHeight)};" : string.Empty);
-        BoxStyles.Size(style, item);
-        var line = ItemLooks.Part<ContentPresenter>(item, "PART_ContentPresenter")?.GetValue(TextBlock.LineHeightProperty) ?? double.NaN;
-        style.Append(double.IsFinite(line) && line > 0 ? $"line-height:{CssValues.Px(line)};" : string.Empty);
-    }
-
-    public static string TabClass(HtmlContext context, Control container, string selected = ItemLooks.Checked)
-    {
-        var button = selected != ItemLooks.Checked;
-        var style = new StringBuilder("position:relative;display:flex;flex-direction:row;align-items:center;cursor:pointer;white-space:nowrap;");
-        if (container is not TemplatedControl item || ItemLooks.Part<Border>(container, "PART_LayoutRoot") is not { } root)
-        {
-            return context.Classes(container, null, style);
-        }
-
-        BoxStyles.Font(style, item.FontSize, item.FontWeight, null);
-        var padding = item.Padding + (ItemLooks.Part<ContentPresenter>(item, "PART_ContentPresenter")?.Margin ?? default);
-        style.Append(padding != default ? CssValues.Padding(padding) : button ? "padding:0;" : string.Empty);
-        Sizing(style, item);
-        style.Append(item.Margin != default ? CssValues.Margin(item.Margin) : string.Empty);
-        style.Append(root.CornerRadius != default ? $"border-radius:{CssValues.Px(root.CornerRadius.TopLeft)};" : string.Empty);
-        style.Append(root.BorderThickness != default ? $"border-width:{BoxStyles.Edges(root.BorderThickness)};border-style:solid;" : button ? "border-width:0;" : string.Empty);
-        style.Append(!item.IsEffectivelyEnabled && item.Opacity < 1 ? $"opacity:{CssValues.Num(item.Opacity)};" : string.Empty);
-        var look = ItemLooks.Class(context, item, root, root, selected);
-        if (item is HeaderedContentControl { HorizontalContentAlignment: HorizontalAlignment.Stretch, Header: Control { HorizontalAlignment: HorizontalAlignment.Stretch } header } && double.IsNaN(header.Width))
-        {
-            context.Sheet.AddRule("tbs", $"{ItemLooks.Through(".tbs>:last-child")}{{flex:1 1 auto;min-width:0}}\n");
-            look = CssValues.Join(look, "tbs");
-        }
-
-        var pipe = ItemLooks.Pipe(container);
-        if (pipe.Length > 0)
-        {
-            var name = "tb" + CssValues.Hash(pipe);
-            context.Sheet.AddRule(name, string.Create(CultureInfo.InvariantCulture, $".{name}::after{{content:\"\";position:absolute;display:none;{pipe}}}.{name}{selected}::after{{display:block}}\n"));
-            look = CssValues.Join(look, name);
-        }
-
-        return context.Classes(container, look, style);
     }
 }

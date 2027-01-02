@@ -103,6 +103,26 @@ internal static class SelfAlignment
     };
 
     /// <summary>
+    /// The most height of an aligned only child without a height of its own: no taller than its parent's room less its
+    /// margins, as <c>Layoutable.MeasureCore</c> clamps a desired size to the room it is measured in and <c>ArrangeCore</c>
+    /// arranges an aligned control at the smaller of that and its slot (LAYOUT-311), its content running past; a child a
+    /// scroll viewer or a viewbox measures with infinite room, one that stretches, or one whose height or margins are bound
+    /// is not held.
+    /// </summary>
+    public static string Within(Control control, VerticalAlignment placed, bool scrolled)
+    {
+        if (placed == VerticalAlignment.Stretch || scrolled || Fitted(control) || !double.IsNaN(control.Height) || LocalBindings.IsBound(control, Layoutable.HeightProperty)
+            || LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) || BoundStyles.Margin(control) || control.Parent is global::Avalonia.Controls.TopLevel)
+        {
+            return string.Empty;
+        }
+
+        var sides = control.Margin.Top + control.Margin.Bottom;
+        var room = sides == 0 ? "100%" : $"calc(100% - {CssValues.Px(sides)})";
+        return double.IsFinite(control.MaxHeight) ? $"max-height:min({room}, {CssValues.Px(control.MaxHeight)});" : $"max-height:{room};";
+    }
+
+    /// <summary>
     /// The place of a stretched only child its <c>MaxHeight</c> holds below its slot: centered, as <c>ArrangeCore</c>
     /// centers a stretched control in its slot, where a growing flex item stays at the top (LAYOUT-306).
     /// </summary>

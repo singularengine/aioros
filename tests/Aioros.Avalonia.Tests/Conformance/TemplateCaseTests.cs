@@ -2,7 +2,7 @@ using Aioros.Avalonia.Tests.Hosting;
 
 namespace Aioros.Avalonia.Tests.Conformance;
 
-/// <summary>Controls compared with Avalonia's render where their Fluent template decides the layout: one-line presenter texts, group boxes, separators and expanders.</summary>
+/// <summary>Controls compared with Avalonia's render where their Fluent template decides the layout: one-line presenter texts, group boxes, separators and expanders, pinned or not.</summary>
 public sealed class TemplateCaseTests(EngineFixture fixture)
 {
     [Fact]
@@ -51,5 +51,17 @@ public sealed class TemplateCaseTests(EngineFixture fixture)
             """{"control":"Expander","parent":"wrap","width":1600,"content":"short","source":"bound","sets":["HorizontalAlignment=Right","VerticalAlignment=Center","ClipToBounds=False","HorizontalContentAlignment=Center","VerticalContentAlignment=Top","Padding=0"]}""",
             """{"control":"Expander","parent":"scroll","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Left","VerticalAlignment=Top","ClipToBounds=True","HorizontalContentAlignment=Left","Padding=0"]}""",
             """{"control":"Expander","parent":"stack-h","width":1600,"content":"short","source":"bound","sets":["MaxWidth=90","HorizontalAlignment=Center","VerticalAlignment=Center","ClipToBounds=True","HorizontalContentAlignment=Left","Padding=0"]}""",
+        ]);
+
+    [Fact]
+    [Trait("AC", "NAVIGATION-161")]
+    public Task AnExpanderWhoseHeightIsPinnedKeepsItsContentWhereFluentsTemplateArrangesItAsync() =>
+        CaseHolds.HoldsAsync(fixture, [
+            """{"control":"Expander","parent":"grid","width":390,"content":"long","source":"style","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Top","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Left","VerticalContentAlignment=Top","Padding=0"]}""",
+            """{"control":"Expander","parent":"grid-auto","width":390,"content":"short","source":"theme","sets":["Width=150","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Top","HorizontalContentAlignment=Left","VerticalContentAlignment=Center"]}""",
+            """{"control":"Expander","parent":"grid-auto","width":1600,"content":"short","source":"local","sets":["Width=150","Height=40","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","ClipToBounds=False","VerticalContentAlignment=Top","Padding=0"]}""",
+            """{"control":"Expander","parent":"stack-v","width":1600,"content":"short","source":"bound","sets":["Height=40","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Top","ClipToBounds=False","HorizontalContentAlignment=Center","VerticalContentAlignment=Bottom"]}""",
+            """{"control":"Expander","parent":"stack-h","width":390,"content":"long","source":"style","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Stretch","Margin=10,4","ClipToBounds=False","HorizontalContentAlignment=Center","Padding=14,6"]}""",
+            """{"control":"Expander","parent":"border","width":1600,"content":"short","source":"local","sets":["HorizontalAlignment=Right","VerticalAlignment=Bottom","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Center","Padding=0"]}""",
         ]);
 }

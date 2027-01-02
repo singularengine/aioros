@@ -500,3 +500,43 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Given** a slider 40 px high with a `MaxWidth` of 90 and a `MaxHeight` of 24 centered in a vertical stack at 390 px, the same aligned right in a scroll viewer from a style, and a centered slider with a `MinHeight` of 70 in a grid cell at 1600 px, each from the matrix's cases
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each slider's box and the colors at its left, top and middle are the desktop's: the page's background where the desktop draws no track or thumb, the track's fill where it does.
+
+### RANGES-185: A calendar's table is centered over a slot narrower than it
+
+*Precedent: Fluent's calendar lays its month out in a stack panel centered in the control and clipped to it (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/Calendar.xaml:22-30`), holding a calendar item whose grid has a `MinWidth` of 294 (`CalendarItem.xaml:76-85`); a child larger than its slot is centered over it and overflows both sides (`src/Avalonia.Base/Layout/Layoutable.cs:690-740`), so a calendar held to 260 px draws its header 17 px further left than a table starting at the box's left. The web started the table at the box's left and drew the fill on the box; the calendar is now a column that centers a layer holding the fill and a grid of at least 294 px, clipped at the box.*
+
+- **Given** the matrix's calendar narrowed to 260 px or less in a grid, a vertical and a horizontal stack, a dock, a scroll viewer, a border and an automatic column, from a style, a binding, a local value and a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the month's caption is where the desktop draws it within 2 px.
+
+### RANGES-186: A calendar theme based on Fluent's keeps Fluent's layout
+
+*Precedent: a control theme `BasedOn` Fluent's takes its template and setters unless it sets its own (Avalonia 12.2.1 `src/Avalonia.Base/Styling/ControlTheme.cs:32`), so the matrix's theme, which only sets the case's values, lays a calendar and a calendar date picker out as Fluent does. The web took such a theme for another theme and wrote it through its template's writer, which drew a calendar 2 px wide; the Fluent writer is kept when the theme's chain reaches Fluent's.*
+
+- **Given** the matrix's calendar and calendar date picker from a theme based on Fluent's, in a left-aligned stack, a wrap panel and a canvas
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control's box and its parent's box are the desktop's within 2 px, the native fields' text within its shipped limit.
+
+### RANGES-187: A date, time or calendar date picker's height follows its minimum and maximum heights
+
+*Precedent: a date or time picker has no height of its own in Fluent's theme but its presenter's (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/DatePicker.xaml:82-97`, `TimePicker.xaml`), and `Layoutable.MeasureCore` clamps its desired height between its `MinHeight` and its `MaxHeight`, the minimum winning (`src/Avalonia.Base/Layout/Layoutable.cs:560-613`), so a picker with a `MinHeight` of 70 is 70 px high and one held by a `MaxHeight` of 24 is 24 px. The web's picker carried a fixed `min-height` of 28 px that overrode both; its least height is now its natural height held by its maximum and raised by its minimum, and none when its height is set or bound. A calendar date picker's least height counted its border twice, as its `MinHeight` already holds it (the input is sized with `box-sizing:border-box`), which a viewbox's scale made 3 px.*
+
+- **Given** the matrix's date and time pickers with a `MinHeight` of 70, a `MaxHeight` of 24, or both, in a grid, an automatic column, a vertical and a horizontal stack, from a style, a binding and a theme, and a calendar date picker with a `MinHeight` of 70 in a viewbox
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each picker's box is the desktop's within 2 px, the native fields' text within its shipped limit.
+
+### RANGES-188: A stretched date or time picker in a wrap panel keeps its own width
+
+*Precedent: a wrap panel measures its children with an infinite width along its lines (Avalonia 12.2.1 `src/Avalonia.Controls/WrapPanel.cs:215-260`), so a stretched picker there is its desired width, Fluent's `MinWidth` of 296 for a date picker and 242 for a time picker (`src/Avalonia.Themes.Fluent/Controls/DatePicker.xaml:34-35`), not its `MaxWidth` of 456. The web stretched it to its maximum; the input is `width:auto` in a wrap panel.*
+
+- **Given** a stretched date picker and time picker in a wrap panel at 1600 px, from a local value
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each picker is as wide as the desktop draws it, within 2 px.
+
+### RANGES-189: A calendar date picker's padding insets its text
+
+*Precedent: Fluent's calendar date picker passes its `Padding` to its text box (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/CalendarDatePicker.xaml:75-95`), which insets the text and keeps the box's own color at its edge; the control measures to its text box and its button. The web's input dropped the padding, so the text sat at the box's edge; the input now carries the padding, a bound one as a slot, and its intrinsic width is its natural width less the padding so the box stays as wide.*
+
+- **Given** the matrix's calendar date picker with a `Padding` of 14,6 in an automatic column, a vertical stack, a left-aligned stack, a dock, a canvas and a grid, from a binding, a style, a local value and a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each picker's box and the color at its left are the desktop's, the native fields' text within its shipped limit.

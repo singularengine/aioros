@@ -346,7 +346,7 @@ internal static class ToggleWriters
     private static void WriteListedRadio(HtmlContext context, RadioButton radio, bool led, string key)
     {
         var fixedId = led ? null : context.Fields.Add(radio);
-        context.Plan.Add(new IdNode { Field = Forms.FieldSpecs.Of(context.Plan, radio), Key = key, Shared = true, Fixed = fixedId, Optional = Forms.FieldSpecs.Optional(radio), Overlaid = context.Opener is not null });
+        context.Plan.Add(new IdNode { Field = Forms.FieldSpecs.Of(context.Plan, radio), Key = key, Shared = true, Fixed = fixedId, Optional = Forms.FieldSpecs.Optional(radio), Overlaid = context.Opener is not null, Overlay = context.Plan.Overlay });
         context.Plan.Literal("\" value=\"");
         context.Plan.Add(new GroupPositionNode(key));
         context.Plan.Literal("\"");

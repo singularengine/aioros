@@ -301,6 +301,7 @@ internal sealed class PostAnswers(PageHandler handler, IPageEngine engine, PlanC
     private async ValueTask<(PostStatus? Status, CachedPage? Cached)> PlanAsync(HttpContext http, PageDefinition page, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, ImmutableArray<PostedFile> files, string theme)
     {
         var engineThread = engine.RunsCommands && form.ContainsKey(PlanForms.ButtonField);
+        OffPlanLog.Posted(http, form);
         if (Declined(page, form, files) is { } declined)
         {
             PlanMisses.Record(http, page, "post", declined);

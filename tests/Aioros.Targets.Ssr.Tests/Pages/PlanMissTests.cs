@@ -182,9 +182,38 @@ public sealed class PlanMissTests
         File.Delete(path);
 
         Assert.Equal(
-            ["/inbox\tGET\tengine\tnot-precompiled\t0.0\t200", "/inbox\tGET\tplan\t-\t0.0\t200", "/inbox\tPOST\tengine\tundescribed-field\t0.0\t200"],
+            ["/inbox\tGET\tengine\tnot-precompiled\t0.0\t200", "/inbox\tGET\tplan\t-\t0.0\t200", "/inbox\tPOST\tengine\tundescribed-field\t0.0\t200\tf1"],
             lines);
         Assert.Equal(Environment.GetEnvironmentVariable("AIOROS_OFFPLAN_LOG"), new SsrOptions().OffPlanLog);
+    }
+
+    [Fact]
+    [Trait("AC", "SSR-1017")]
+    public async Task TheOffPlanLogNamesWhatOfARequestLeftThePlanAsync()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "aioros-offplan-" + Guid.NewGuid().ToString("N") + ".tsv");
+        var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(new Microsoft.Extensions.Time.Testing.FakeTimeProvider())
+            .AddAiorosPages(new SsrOptions { OffPlanLog = path })
+            .BuildServiceProvider();
+        var site = new Site(fields: new FakeFields());
+        var plan = new RenderPlan([], [.. Learned.Body, IdNode.Instance], []);
+        site.Engine.PlanFor = _ => site.Engine.Renders.Count == 1 ? plan : Engine;
+
+        await site.Handler.GetAsync(With(Get(), services), Site.Page(() => new Model("Known")));
+        await site.Handler.GetAsync(With(Get(), services), Site.Page(() => new Model("Other")));
+        await site.Handler.PostAsync(With(Posted("f0=Saved&f1=x"), services), Site.Page(() => new Model("Known")));
+        await site.Handler.PostAsync(With(Posted("f0=Saved&f1=x&f9%09engine%0A%3Cb%3E=y&_chg=1&_btn=3%7Cgo"), services), Site.Page(() => new Model("Known")));
+        await services.DisposeAsync();
+        var lines = await File.ReadAllLinesAsync(path, TestContext.Current.CancellationToken);
+        File.Delete(path);
+
+        Assert.Equal(
+            [
+                "/inbox\tGET\tengine\tnot-precompiled\t0.0\t200", "/inbox\tGET\tengine\tplan-miss\t0.0\t200\tPage.axaml(4,8)",
+                "/inbox\tPOST\tengine\tundescribed-field\t0.0\t200\tf1", "/inbox\tPOST\tengine\tundescribed-field\t0.0\t200\tf1 3|",
+            ],
+            lines);
     }
 
     [Fact]

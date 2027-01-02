@@ -1513,7 +1513,7 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 
 - **Given** an app whose `SsrOptions.OffPlanLog` names a file (by default the `AIOROS_OFFPLAN_LOG` environment variable), on a fake `TimeProvider`
 - **When** a page is requested twice, its plan compiled by the first, then posted with a field the plan does not describe, and the app stops
-- **Then** the file holds one tab-separated line per request, in order: the page's route template, method, `engine` or `plan`, the reason (`-` for the plan), elapsed milliseconds (`0.0`) and status: `/inbox GET engine not-precompiled`, `/inbox GET plan -`, `/inbox POST engine undescribed-field`; the lines are written by one reader of a bounded channel (4096 lines, the newest dropped when full), never by the requests, and an app with no file writes none.
+- **Then** the file holds one tab-separated line per request, in order: the page's route template, method, `engine` or `plan`, the reason (`-` for the plan), elapsed milliseconds (`0.0`) and status: `/inbox GET engine not-precompiled`, `/inbox GET plan -`, `/inbox POST engine undescribed-field f1` (the field SSR-1017 names); the lines are written by one reader of a bounded channel (4096 lines, the newest dropped when full), never by the requests, and an app with no file writes none.
 
 ### SSR-492: An off-plan log that cannot be written warns once and writes nothing
 
@@ -1526,6 +1526,14 @@ The SSR target (`src/Targets/Aioros.Targets.Ssr`): it turns a request into the p
 - **Given** an app with an off-plan log and a page whose route is `/posts/{slug}`
 - **When** the page is requested at a path whose decoded value holds a newline and tabs (`/posts/x%0A/admin%09POST%09engine`)
 - **Then** the file holds exactly one line, whose first column is the route template `/posts/{slug}`, so neither a visitor's characters nor a route parameter that is a capability (`/reset/{token}`) reach the file; where the system has Unix file modes the file is created readable and writable by its owner only (`0600`) (finding L2).
+
+### SSR-1017: The off-plan log names what of a request left the plan
+
+*Precedent: Next.js names the page and the dynamic API that made it leave static rendering, and the plan's own miss warning names the XAML place (SSR-445); the off-plan crawl of the 0.1.0-preview.19 release counted 415 posts answered by the engine by reason alone, and finding which field of which page each reason stood for took a bisection per page. As SSR-493 keeps a visitor's characters out of the file, the names are made of field ids, button numbers and XAML places only.*
+
+- **Given** an app with an off-plan log, a page whose plan misses for one model at `Pages/inbox/Page.axaml(4,8)` and describes its first field but not its second (`f1`)
+- **When** the page is requested for the model it learned, then for the other model, then posted with the second field, then posted with it named as the field that changed (`_chg=1`), a made-up field whose name holds a tab, a newline and `<b>`, and the press of a button posted as `3|go`
+- **Then** each engine line carries a seventh column naming what left the plan: `Page.axaml(4,8)` for the miss, `f1` for the undescribed field, and `f1 3|` for the last post, the refused field and the pressed button's number and no character of the made-up name; the names are only field ids, button numbers and XAML places, at most eight; the plan's line and a line with nothing to name keep their six columns.
 
 ### SSR-482: A visitor who leaves mid-answer gets no byte past its length
 

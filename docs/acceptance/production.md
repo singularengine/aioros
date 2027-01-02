@@ -270,3 +270,13 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 - **Given** a published app, not precompiled, whose page shows a `TextBlock`, mapping `MapHealthChecks("/health")`, started in `Production` with fontconfig given a configuration with no font folder
 - **When** its page and `/health` are requested
 - **Then** the page answers `200` with its text, and `/health` answers `200` (`Healthy`), where the server answered every page `500` ("Default font family name can't be null or empty.") while its health answered `200`.
+
+## Plan coverage gate
+
+### PRODUCTION-46: A sample's crawl stays on its plans
+
+*Precedent: the compatibility bench's ratchet (`bench/compat/baselines`), which fails a page that falls below its recorded baseline, and the off-plan crawl (`bench/offplan`, SSR-481), which the release ran by hand. The 0.1.0-preview.19 release found that crawl answering 44.7% of its requests from plans where 0.1.0-preview.18 answered 98.6%, from five changes the suite and the lab let through: they count plans as pages are precompiled, never whether posts and the answers of a served app stay on them. The test crawls as `bench/offplan/drive.py` does, so a floor the suite checks is the release's measure.*
+
+- **Given** the Gallery and Showcase samples published in Release and precompiled, each served in `Production` with its off-plan log on until its warm-up finished, and the floor `bench/offplan/floor.json` records for each the page requests its crawl makes, the share of them its plans answer and the most the engine answers
+- **When** each is crawled as `bench/offplan/drive.py` crawls it (sixty pages from `/`, one post per input up to thirty and per enabled button up to twenty) and stopped
+- **Then** the precompilation plans every page (it exits `0`), and the log holds at least the floor's requests, a share answered by the plans at least the floor's and at most the floor's engine answers; a drop fails naming every request the engine answered, grouped by route, method, reason and what left the plan (SSR-1017).

@@ -14,7 +14,9 @@ namespace Aioros.Runtime.Slots;
 /// clears the selection, then the view's <c>ResetCurrencyValues</c> makes current the selected item if the view still
 /// holds it, or else its first item, and the grid selects the current item, all inside the code that refreshed the view
 /// (ITEMS-350). A grid whose list's owner raises the list and gives another instance builds a view of the new list and
-/// selects nothing (<c>DataGrid.OnItemsSourcePropertyChanged</c>), so the row's path is written <c>null</c> (ITEMS-381).
+/// selects nothing (<c>DataGrid.OnItemsSourcePropertyChanged</c>), so the row's path is written <c>null</c> (ITEMS-381). A list
+/// box whose list's owner raises the list and gives another instance keeps its selected item when the new list holds it and
+/// writes <c>null</c> otherwise, as the engine does (ITEMS-406).
 /// </summary>
 internal sealed class FollowedSelections : IDisposable
 {
@@ -30,7 +32,7 @@ internal sealed class FollowedSelections : IDisposable
     private FollowedSelections(object? scope, (ValueGetter Selected, Action<object?, object?> Select, bool Rows) selection, (ValueGetter List, object? Owner, string Member) source)
     {
         (_scope, (_selected, _select, _rows), (_list, _, _member)) = (scope, selection, source);
-        _owner = _rows ? source.Owner as INotifyPropertyChanged : null;
+        _owner = source.Owner as INotifyPropertyChanged;
         Watch(_list(scope));
         if (_owner is not null)
         {
@@ -49,7 +51,7 @@ internal sealed class FollowedSelections : IDisposable
         var rows = field.Kind == "row-item";
         var dot = items.LastIndexOf('.');
         var owner = dot < 0 ? scope : paths.Getter(items[..dot])(scope);
-        return list(scope) is INotifyCollectionChanged || (rows && owner is INotifyPropertyChanged)
+        return list(scope) is INotifyCollectionChanged || owner is INotifyPropertyChanged
             ? new FollowedSelections(scope, (paths.Getter(path), paths.Setter(path), rows), (list, owner, items[(dot + 1)..]))
             : null;
     }
@@ -85,7 +87,10 @@ internal sealed class FollowedSelections : IDisposable
         }
 
         Watch(list);
-        _select(_scope, null);
+        if (_rows || _selected(_scope) is not { } selected || list is not IEnumerable items || !items.Cast<object?>().Contains(selected))
+        {
+            _select(_scope, null);
+        }
     }
 
     private void Changed(object? sender, NotifyCollectionChangedEventArgs change)

@@ -177,7 +177,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>The popover id reserved last under the key.</summary>
     public readonly int RecallPopover(string key) => _popoverIds is not null && _popoverIds.TryGetValue(key, out var id) ? id : _popovers;
 
-    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null, bool optional = false, bool overlaid = false)
+    public int ReserveField(SlotSpec? field, object? scope, bool rendered = false, int? fixedId = null, bool optional = false, bool overlaid = false, string? overlay = null)
     {
         var id = fixedId ?? ReserveId();
         if (fixedId is { } kept)
@@ -191,7 +191,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
             _firstListed = id;
         }
 
-        fields?.Record(id, field, scope, _view, _item, rendered, itemKey: ItemKey, listed: _listDepth > 0, optional: optional, overlaid: overlaid);
+        fields?.Record(id, field, scope, _view, _item, rendered, itemKey: ItemKey, listed: _listDepth > 0, optional: optional, overlaid: overlaid, overlay: overlay);
         return id;
     }
 
@@ -199,7 +199,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// Reserves the id of a button (anything a post names in <c>_btn</c>), numbered apart from the fields, so the fields'
     /// names stay the same however many buttons a render writes before them.
     /// </summary>
-    public int ReserveButton(SlotSpec? field, object? scope, bool rendered = false, uint command = 0, int? fixedId = null, bool overlaid = false)
+    public int ReserveButton(SlotSpec? field, object? scope, bool rendered = false, uint command = 0, int? fixedId = null, bool overlaid = false, string? overlay = null)
     {
         var id = fixedId ?? _nextButton++;
         _fixedCount += fixedId is null ? 0 : 1;
@@ -208,7 +208,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
             _shape = ItemKeys.MixCommand(_shape, command);
         }
 
-        fields?.Record(id, field, scope, _view, _item, rendered, button: true, itemKey: ItemKey, listed: _listDepth > 0, overlaid: overlaid);
+        fields?.Record(id, field, scope, _view, _item, rendered, button: true, itemKey: ItemKey, listed: _listDepth > 0, overlaid: overlaid, overlay: overlay);
         return id;
     }
 

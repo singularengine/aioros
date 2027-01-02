@@ -144,6 +144,12 @@ internal static class MediaWriters
     /// <summary>The height of an image's bitmap in device-independent pixels, the <c>height</c> of its <c>&lt;img&gt;</c>.</summary>
     public static string Height(object? value) => value is Bitmap bitmap ? CssValues.Num(bitmap.Size.Height) : "0";
 
+    /// <summary>
+    /// Whether a library's attached property is one this writer writes itself: AsyncImageLoader's <c>ImageLoader.Source</c>,
+    /// an image's address, which its <c>&lt;img&gt;</c> writes as an encoded slot for any value (MEDIA-09, MEDIA-297).
+    /// </summary>
+    public static bool Writes(AvaloniaProperty property) => property == AsyncImageLoader.ImageLoader.SourceProperty;
+
     private static void WriteRemoteImage(HtmlContext context, Image image, ParentKind parent)
     {
         var style = context.Box(image, parent);

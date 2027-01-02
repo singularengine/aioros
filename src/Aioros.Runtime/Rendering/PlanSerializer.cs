@@ -53,6 +53,7 @@ public static partial class PlanSerializer
             StateNode state => State(writer, state),
             StateValueNode value => StateValue(writer, value),
             SameIdNode same => SameId(writer, same),
+            KeptOpenNode kept => KeptOpen(writer, kept),
             GroupPositionNode position => GroupPositionNode.Serialize(writer, position),
             AfterFirstNode after => AfterFirstNode.Serialize(writer, after),
             MembersRestartNode restart => MembersRestartNode.Serialize(writer, restart),
@@ -218,6 +219,13 @@ public static partial class PlanSerializer
         return null;
     }
 
+    private static string? KeptOpen(Utf8JsonWriter writer, KeptOpenNode kept)
+    {
+        writer.WriteString("t", "kept-open");
+        writer.WriteString("k", kept.Key);
+        return null;
+    }
+
     private static string? SameId(Utf8JsonWriter writer, SameIdNode same)
     {
         writer.WriteString("t", "same-id");
@@ -260,6 +268,11 @@ public static partial class PlanSerializer
         Flag(writer, "b", id.Button);
         Flag(writer, "op", id.Optional);
         Flag(writer, "ov", id.Overlaid);
+        if (id.Overlay is { } overlay)
+        {
+            writer.WriteString("oy", overlay);
+        }
+
         Flag(writer, "sh", id.Shared);
         Flag(writer, "rs", id.Reserved);
         if (id.Command != 0)

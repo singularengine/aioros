@@ -89,7 +89,7 @@ Notes on earlier and finer measurements:
 
 ## Off-plan posts
 
-A precompiled page answers a post from its plan when it can, and the engine answers when the plan cannot: a page without a plan, a command not proven to run off Avalonia's thread, a field or button the plan does not describe, fields left to the engine. `AIOROS_OFFPLAN_LOG=<file>` writes one line per page request (path, method, `plan` or `engine`, the reason, milliseconds, status), and production counts the same reasons on the `aioros.page.plan_miss` metric.
+A precompiled page answers a post from its plan when it can, and the engine answers when the plan cannot: a page without a plan, a command not proven to run off Avalonia's thread, a field or button the plan does not describe, fields left to the engine. `AIOROS_OFFPLAN_LOG=<file>` writes one line per page request (path, method, `plan` or `engine`, the reason, milliseconds, status, and for an engine line what left the plan where it is known: the fields and buttons a refusal names, the field a post changed and the button it pressed, or the XAML place of the slot that missed, SSR-1017), and production counts the same reasons on the `aioros.page.plan_miss` metric.
 
 The crawl publishes seven samples (Gallery, Lumen, AdvancedToDoList, Showcase, ControlCatalog, Kartova, ReactiveRouting) in Release from a commit, precompiles their plans and serves each in Production with the log on. Once the warm-up has finished it visits up to 60 pages per app from `/`, following links, and posts each form once per input (a changed text, a toggled box, the next option or radio, a stepped number) and once per enabled button, timing every request.
 
@@ -99,6 +99,8 @@ bench/offplan/compare.sh v0.1.0-preview.11 HEAD     # two commits, app by app, t
 python3 -I bench/offplan/summary.py artifacts/offplan/base artifacts/offplan/head
 python3 -I bench/offplan/summary.py --json artifacts/offplan/head   # the figures bench/history.json keeps
 ```
+
+The suite runs the same crawl on the Gallery and Showcase (PRODUCTION-46, in `Aioros.Cli.Tests`, about a minute and a half), its crawler a port of `drive.py`, and fails when a sample's page requests, its share answered by the plans or the engine's answers fall past the floor in `bench/offplan/floor.json`, naming every request the engine answered by route, method, reason and what left the plan. A change that moves a request onto the plans tightens the floor in the same change; one that moves a request off them loosens it only with the reason in its pull request. The floor came from the 0.1.0-preview.19 release, whose crawl the suite did not run and which found 415 of 749 requests answered by the engine where 0.1.0-preview.18's plans answered all but 10.
 
 `APPS`, `PORT`, `PAGES` and `OUT` change the samples, the first port, the page limit and the output folder; extra `NAME=value` arguments go to every server's environment. Each app leaves its `offplan.tsv`, the crawler's `drive.json`, `mem.txt` (peak and final RSS) and the server's log. A version's figures go into `bench/history.json`, and `python3 -I bench/history-chart.py` draws the chart above from it.
 

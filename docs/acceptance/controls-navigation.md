@@ -323,8 +323,8 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Then** the popover is written closed.
 - **When** a post presses a button in the flyout whose command hides the part of the page holding the flyout's button
 - **Then** the answer writes the flyout open on its own, and is written as the engine rendered it, never revalidated through the page's plan, as an answer only its own render holds (ENGINE-601), as Avalonia's flyout stays open while its target is hidden: it closes when it is dismissed or its target leaves the visual tree (Avalonia 12.2.1 `src/Avalonia.Controls/Flyouts/PopupFlyoutBase.cs:312` and `:336`), never when the target is hidden. Found in the lab's Claim (control batch 8), whose "Yes, hand it over" hid the panel the flyout's button stood in: the engine's answer skipped the hidden panel and the flyout with it.
-- **When** the page's compiled plan meets a post pressing a button inside a flyout
-- **Then** it refuses it with "it presses a button inside a flyout, which its answer writes open" and the button's `_btn` value, and leaves it to the engine, as it leaves a change inside a flyout (ENGINE-972): a plan writes the flyout's popover closed, and not at all under the part of the page the command hid.
+- **When** the page's compiled plan meets a post pressing that button inside the flyout, whose target's panel has a bound `IsVisible`
+- **Then** it refuses it with "it presses a button inside a flyout, which its answer writes open" and the button's `_btn` value, and leaves it to the engine, as it leaves a change inside a listed flyout (ENGINE-972): the plan writes no flyout under the part of the page the command hid; a flyout no binding can hide is the plan's (ENGINE-1004).
 
 *Precedent: Radix's `Popover` (it stays open while its content is used) and Aioros's own date picker, whose popup a post from its month buttons keeps open (RANGES-24).*
 

@@ -80,6 +80,9 @@ public sealed record PlannedField(int Id, SlotSpec? Field, object? Scope)
     /// <summary>Whether the field is written inside a flyout's content (<see cref="IdNode.Overlaid"/>).</summary>
     public bool Overlaid { get; init; }
 
+    /// <summary>The flyout whose popover the plan writes open when a post comes from the field (<see cref="IdNode.Overlay"/>), or nothing.</summary>
+    public string? Overlay { get; init; }
+
     public UInt128? ItemKey { get; init; }
 
     /// <summary>What names the field in the form: its id, prefixed by its view's slot inside a view (<c>2.0</c>) and its item inside a repeated one (<c>2-7.0</c>), followed by its list item's key (<c>1~1a2b3c4d</c>).</summary>
@@ -168,9 +171,9 @@ public sealed class FieldLog
     /// <summary>The mark of a region's lists, or nothing when it wrote none.</summary>
     public string? ShapeOf(ViewTarget target) => _shapes.GetValueOrDefault(target);
 
-    public void Record(int id, SlotSpec? field, object? scope, int view = -1, string? item = null, bool rendered = false, bool button = false, UInt128? itemKey = null, bool listed = false, bool optional = false, bool overlaid = false)
+    public void Record(int id, SlotSpec? field, object? scope, int view = -1, string? item = null, bool rendered = false, bool button = false, UInt128? itemKey = null, bool listed = false, bool optional = false, bool overlaid = false, string? overlay = null)
     {
-        _fields.Add(new PlannedField(id, field, scope) { Outer = OuterScopes.Current, View = view, Item = item, Rendered = rendered, Button = button, ItemKey = itemKey, Listed = listed, Optional = optional, Overlaid = overlaid });
+        _fields.Add(new PlannedField(id, field, scope) { Outer = OuterScopes.Current, View = view, Item = item, Rendered = rendered, Button = button, ItemKey = itemKey, Listed = listed, Optional = optional, Overlaid = overlaid, Overlay = overlay });
         if (!button && _lastOption.Id == id && _lastOption.View == view && _lastOption.Item == item)
         {
             _lastOption = (-1, -1, null, -1);
@@ -279,10 +282,9 @@ public static class PlanForms
     }
 
     /// <summary>
-    /// Writes the post's values of the page's local inputs (<see cref="Slots.LocalPaths"/>) into the request's own state, as
-    /// the engine's controls take them, for the plan to render an answer the engine gave; nothing else is written, and
-    /// nothing at all when the plan cannot describe the page for these models (a value it never learned): false then, and
-    /// the engine renders the answer.
+    /// Writes the post's values of the page's local inputs (<see cref="Slots.LocalPaths"/>) into the request's own state, as the engine's controls take them, and
+    /// keeps open the flyout the post came from (ENGINE-1004), for the plan to render an answer the engine gave; nothing else, and nothing at all when the plan
+    /// cannot describe the page for these models (a value it never learned) or keep that flyout open (ENGINE-972): false then, and the engine renders the answer.
     /// </summary>
     public static bool BindLocals(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver)
     {
@@ -295,8 +297,9 @@ public static class PlanForms
         try
         {
             var settled = SettledFields.Of(plan, models, form, resolver);
-            Bind(SettledFields.Posted(settled, resolver), target, SettledFields.Form(settled, form), static _ => true);
-            return true;
+            var kept = OverlaidFields.Keep(settled, form);
+            Bind(SettledFields.Posted(settled, resolver), target, SettledFields.Form(settled, form), _ => kept);
+            return kept;
         }
         catch (PlanMissException)
         {
@@ -525,6 +528,7 @@ public static class PlanForms
             return PostStatus.BadRequest;
         }
 
+        _ = OverlaidFields.Keep(fields, form);
         if (await ListItemPosts.HoldsItemsAsync(plan, models, form, resolver, (fields, bindings, target)) is not { } held)
         {
             undoStates?.Invoke();
@@ -586,9 +590,8 @@ public static class PlanForms
     }
 
     /// <summary>
-    /// Looks for a button the render before binding did not write in the render of the post with its view's slot renderer
-    /// fields bound (the page the browser showed), and runs it; those fields are put back when it is not there either
-    /// (<c>409</c>) or must run on the engine (nothing).
+    /// Looks for a button the render before binding did not write in the render of the post with its view's slot renderer fields bound
+    /// (the page the browser showed), and runs it; those fields are put back when it is not there either (<c>409</c>) or must run on the engine (nothing).
     /// </summary>
     private static async ValueTask<PostStatus?> PressedAfterBindingAsync(RenderPlan plan, ImmutableArray<object?> models, ImmutableDictionary<string, string> form, IFieldResolver resolver, Func<SlotSpec, bool> runs,
         (FieldLog Fields, List<(PlannedField Field, FieldBinding? Binding)> Bindings, ViewTarget Target, (ViewTarget Target, int Id) Button, string Posted) post)

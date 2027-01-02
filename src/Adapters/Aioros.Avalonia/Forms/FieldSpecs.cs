@@ -16,7 +16,8 @@ namespace Aioros.Avalonia.Forms;
 
 internal static class FieldSpecs
 {
-    public static SlotSpec? Of(PlanRecorder plan, Control control) => plan.Planning ? Pressable(control, Lockable(plan, control, Describe(plan, control))) : null;
+    public static SlotSpec? Of(PlanRecorder plan, Control control) =>
+        !plan.Planning ? null : control is ButtonSpinner ? NumberFields.Spinner(plan, control) : Pressable(control, Lockable(plan, control, Describe(plan, control)));
 
     /// <summary>
     /// A choice, range, date, time or color input's field bound to the model: locked when the control is written disabled, so
@@ -136,11 +137,6 @@ internal static class FieldSpecs
             ? new SlotSpec("check", path, Enabled(check)) { Values = [check.IsThreeState ? "three" : "two"] }
             : null;
 
-    private static SlotSpec? Number(PlanRecorder plan, NumericUpDown number) =>
-        !Html.Writers.NumberTexts.Typed(number) && Written(plan, number, NumericUpDown.ValueProperty) is { } path
-            ? new SlotSpec("number", path) { Values = [Invariant(number.Minimum), Invariant(number.Maximum), number.ClipValueToMinMax ? "clip" : "keep"] }
-            : null;
-
     private static SlotSpec? Slider(PlanRecorder plan, Slider slider) => Range(plan, slider);
 
     /// <summary>A slider's value, or an app's own range control's (RANGES-65), as the plan binds a range input's post.</summary>
@@ -213,7 +209,7 @@ internal static class FieldSpecs
         MaskedTextBox masked => Masked(plan, masked),
         TextBox box => Text(plan, box, TextBox.TextProperty) ?? Kept(box, TextBox.TextProperty),
         AutoCompleteBox box => Text(plan, box, AutoCompleteBox.TextProperty) ?? Kept(box, AutoCompleteBox.TextProperty),
-        NumericUpDown number => Number(plan, number) ?? Kept(number, NumericUpDown.ValueProperty),
+        NumericUpDown number => NumberFields.Number(plan, number) ?? Kept(number, NumericUpDown.ValueProperty),
         _ => null,
     };
 
@@ -376,5 +372,5 @@ internal static class FieldSpecs
 
     private static string Enabled(Control control) => control.IsEffectivelyEnabled ? "on" : "off";
 
-    private static string Invariant(IFormattable number) => number.ToString(null, CultureInfo.InvariantCulture);
+    private static string Invariant(double number) => number.ToString(null, CultureInfo.InvariantCulture);
 }

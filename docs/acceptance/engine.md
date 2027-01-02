@@ -3055,13 +3055,13 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **When** the page is written
 - **Then** the chevron's own class carries no `transform`, the `xfc` rule turns it while the expander is open, and no part of the summary is lifted with a `z-index`.
 
-### ENGINE-972: A post that changes a field inside a flyout is left to the engine
+### ENGINE-972: A post from a flyout in a list's item is left to the engine
 
-*Precedent: a post from a flyout's content keeps the flyout open (NAVIGATION-98), as Radix's popover stays open while its content is used; the engine notes it while it binds the post, and a plan writes the flyout's popover as a literal, closed, whether it binds the post or writes the answer of a post the engine ran. Found in the lab's Crux once its page was answered by its plan: picking "Second go" in the "Log a send" flyout closed it, so its Save could not be pressed. As a theme switch's change is left to the engine (ENGINE-887), so is a change inside a flyout, which a post makes only while the browser shows it.*
+*Precedent: a post from a flyout's content keeps the flyout open (NAVIGATION-98), as Radix's popover stays open while its content is used; the engine notes it while it binds the post. Found in the lab's Crux once its page was answered by its plan: picking "Second go" in the "Log a send" flyout closed it, so its Save could not be pressed. The plan now writes a flyout it knows open for such a post (ENGINE-1004); a flyout in a list's item is written once for every item from one template, and the plan keeps no item's open, so the engine answers posts from it, whether or not the plan tracks the list's items: the lab's Fern, a `ListBox` whose items have no identity, showed another item's flyout open after its "Log watering", as the plan rendered the engine's answer for the browser holding the page's template and kept the flyout of every item open.*
 
-- **Given** a button whose `Flyout` holds three radio buttons of one `GroupName`, each bound to one of the model's flags, beside a check box outside it bound to another, and the page's compiled plan
-- **When** a post picks the third radio, naming its field as the change (`_chg`)
-- **Then** the plan refuses it with "it changes a field inside a flyout, which its answer writes open" and the field's name, the engine answers it with its own render, the flyout's popover written open (`data-aioros-open`), also where the plan would write the engine's answer, and a post that changes the check box is answered by the plan.
+- **Given** a check box bound to the model's `Red`, beside a list (an `ItemsControl`, or a `ListBox` whose items have no identity) of two items each with a button whose `Flyout` holds a number box bound to the item's `Dose` with the format `0 ml` and a button running the page's command for the item, and the page's compiled plan, with the request's own state in effect
+- **When** a post types a dose into the first item's box, naming its field as the change (`_chg`), or presses the first item's button
+- **Then** the plan refuses the first with "it changes a field inside a flyout, which its answer writes open" and the second with "it presses a button inside a flyout, which its answer writes open" and answers neither, the plan does not render the engine's answer to the second (`PlanForms.BindLocals` is false), which would write every item's flyout open, the engine answers the first with its own render, the flyout's popover written open (`data-aioros-open`), and a post that changes the check box outside the list is not refused.
 
 ### ENGINE-973: A brush a converter keeps is learned for any value that gives one of the learned brushes
 
@@ -3244,4 +3244,14 @@ A development answer after an edit of a page's own XAML swaps only the changed p
 - **Given** the platform's default family and its installed families
 - **When** the engines decide whether to fall back to Inter
 - **Then** they fall back when the default has no name and there is no family (fontconfig with no font), or the first family has no name (Skia without fontconfig on a host with no font), and keep the platform's choice when the default has a name or the first family does (`DejaVu Serif` among others on a host without fontconfig).
+
+## Plan coverage, flyouts
+
+### ENGINE-1004: A post from a flyout the plan knows is answered by the plan with the flyout open
+
+*Precedent: the engine writes a flyout a post came from open (NAVIGATION-98), and ENGINE-972 and NAVIGATION-98 first left every such post to the engine, since the plan wrote the popover as a literal, closed. The off-plan crawl of the 0.1.0-preview.19 release found AdvancedToDoList's three filter boxes and the Gallery's flyout button answered by the engine since, all on plan in 0.1.0-preview.18 (whose answers closed the flyout). As a page's own state is held per request (decision "Guaranteed scope, closed per control type"), the plan notes for the request the flyout a post came from and writes its popover open, as React keeps a popover's `open` state in the component and Radix's `Popover` leaves it open while its content is used. A flyout in a list's item (ENGINE-972), or whose target or an ancestor of it has a bound `IsVisible`, where the engine writes a flyout a post hid on its own (NAVIGATION-98), stays the engine's.*
+
+- **Given** the page of NAVIGATION-98: a `Button` whose `Flyout` holds a `ComboBox` bound to `Sort`, an `Apply` button with a command and a `Step` button without one, beside an `Outside` button with the same command, compiled, its page written with the popover closed
+- **When** with the request's own state in effect, posts are applied by the plan that change the combo box (`_chg`), press `Step`, press `Apply` and press `Outside`
+- **Then** the plan answers each (`Rendered`) and leaves the model as the engine's answers do (`Title` chosen, `Apply` run once by each press of a button with the command), its answers write the flyout's popover open (`data-aioros-open`) for the three posts from the flyout and closed for the one from outside, as the engine's answers do, and the popover element the plan writes is the engine's.
 

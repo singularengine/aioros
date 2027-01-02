@@ -20,7 +20,7 @@ namespace Aioros.Avalonia.Html.Writers;
 internal static class ThemedDatePickerWriters
 {
     public static bool Writes(CalendarDatePicker picker) =>
-        !FluentThemes.Owns(picker, typeof(CalendarDatePicker)) && Part<Popup>(picker, "PART_Popup") is { Child: not null } && Part<Button>(picker, "PART_Button") is not null;
+        !ThemeLooks.FromFluent(picker, typeof(CalendarDatePicker)) && Part<Popup>(picker, "PART_Popup") is { Child: not null } && Part<Button>(picker, "PART_Button") is not null;
 
     public static void Write(HtmlContext context, CalendarDatePicker picker, ParentKind parent)
     {

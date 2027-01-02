@@ -782,3 +782,10 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** the expander's box, its header and its content are where the desktop draws them, within 2 px.
 
+### NAVIGATION-161: An expander whose height is pinned keeps its content where Fluent's template arranges it
+
+*Precedent: Fluent's expander is a dock panel of its header and a content border, both with the expander's `MinHeight` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/Expander.xaml:218-253`); when its own height, a maximum, a stretch or its parent's room pins it below what they ask, the dock panel gives the content border the room left after the header, which may be negative, and `Layoutable.ArrangeCore` centers the border over it (`src/Avalonia.Base/Layout/Layoutable.cs:690-740`), so its content is drawn over the header's lower half and past the expander's edges. The web's open details clipped its content (`::details-content` is `overflow:hidden` in Chromium) and started it below the header; the pinned expander's content slot is a flex column that centers it in the room left, lets it overflow, and never shrinks it.*
+
+- **Given** the matrix's expander held to 24 px high, or by its parent's room, in a grid, an automatic column, a vertical and a horizontal stack, and a border, with its content alignments set by a style, a theme, a binding and a local value
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the content is shown where the desktop shows it and its box is where the desktop draws it, within 2 px.

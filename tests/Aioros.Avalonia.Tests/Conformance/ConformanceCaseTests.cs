@@ -350,6 +350,28 @@ public sealed class ConformanceCaseTests(EngineFixture fixture)
             """{"control":"Image","parent":"scroll","width":390,"sets":["MaxHeight=24","Margin=10,4"]}""",
             """{"control":"Border","parent":"scroll","width":390,"sets":["MaxHeight=24"]}""");
 
+    [Fact]
+    [Trait("AC", "LAYOUT-310")]
+    public Task ABottomAlignedControlWithABoundMarginInAScrollViewerSitsAtTheBottomOfItsViewportAsync() =>
+        HoldsAsync(
+            """{"control":"Button","parent":"scroll","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Bottom","Padding=0"]}""",
+            """{"control":"CheckBox","parent":"scroll","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Bottom","Padding=0"]}""",
+            """{"control":"GroupBox","parent":"scroll","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Bottom","Padding=0"]}""",
+            """{"control":"Label","parent":"scroll","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Bottom","Padding=0"]}""",
+            """{"control":"ScrollViewer","parent":"scroll","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Bottom","Padding=0"]}""",
+            """{"control":"ToggleSwitch","parent":"scroll","width":390,"content":"long","source":"bound","sets":["Width=150","Height=40","MinWidth=260","MaxWidth=90","MinHeight=70","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","Margin=10,4","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Bottom","Padding=0"]}""");
+
+    [Fact]
+    [Trait("AC", "LAYOUT-311")]
+    public Task AnAlignedControlIsArrangedNoTallerThanItsParentsRoomAsync() =>
+        HoldsAsync(
+            """{"control":"ToggleSwitch","parent":"border","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Left","VerticalAlignment=Top","ClipToBounds=False","HorizontalContentAlignment=Left","Padding=14,6"]}""",
+            """{"control":"ToggleSwitch","parent":"border","width":1600,"content":"short","source":"local","sets":["HorizontalAlignment=Right","VerticalAlignment=Bottom","ClipToBounds=True","HorizontalContentAlignment=Right","VerticalContentAlignment=Center","Padding=0"]}""",
+            """{"control":"ToggleSwitch","parent":"border","width":1600,"content":"short","source":"query","sets":["VerticalContentAlignment=Stretch"]}""",
+            """{"control":"Calendar","parent":"border","width":390,"content":"short","source":"query","sets":["HorizontalAlignment=Stretch","VerticalAlignment=Bottom"]}""",
+            """{"control":"Calendar","parent":"border","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Left","VerticalAlignment=Center","ClipToBounds=False"]}""",
+            """{"control":"TabControl","parent":"border","width":1600,"content":"short","source":"style","sets":["HorizontalAlignment=Left","VerticalAlignment=Bottom","ClipToBounds=False","Padding=14,6"]}""");
+
     private Task HoldsAsync(params string[] cases) => HoldsAsync([], cases);
 
     private async Task HoldsAsync(ImmutableArray<Limit> limits, string[] cases)

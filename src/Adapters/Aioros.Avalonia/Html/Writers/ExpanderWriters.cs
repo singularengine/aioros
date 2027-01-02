@@ -86,7 +86,8 @@ internal static class ExpanderWriters
         summary.Append(double.IsNaN(toggle.Height) ? string.Empty : $"height:{CssValues.Px(toggle.Height)};");
         summary.Append(top is Border && toggle.MinHeight > 0 ? $"display:grid;min-height:{CssValues.Px(toggle.MinHeight)};" : string.Empty);
         summary.Append(Fits(toggle.HorizontalAlignment));
-        context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}{Fade(context, expander)}\"");
+        var held = style.ToString().Contains("max-height:", StringComparison.Ordinal);
+        context.Plan.Literal($"<details class=\"{context.Classes(expander, "c", style)}{Fade(context, expander)}{Slotted(context, expander, held)}\"");
         Open(context, expander);
         context.Plan.Literal($"{Marks(context, expander)}><summary class=\"{context.Sheet.Class(CssValues.Join(context.Sheet.States(look), FluentCorners(context, expander)), summary)}\">");
         OpenLooks(context, expander, toggle);
@@ -109,6 +110,28 @@ internal static class ExpanderWriters
         WriteField(context, expander);
         WriteContent(context, expander, toggle.GetVisualParent() is StackPanel { Spacing: > 0 } stack ? stack.Spacing : 0);
         context.Plan.Literal("</details>");
+    }
+
+    /// <summary>
+    /// The class of a Fluent expander whose height its own length, limit or stretch, or its parent's room (<paramref name="held"/>,
+    /// a maximum on its box), gives rather than its content: the
+    /// template's dock panel gives the content's border what the header leaves, and Avalonia's <c>Layoutable.ArrangeCore</c>
+    /// arranges that stretched border at least as tall as its <c>MinHeight</c>, centered over its slot, so a header that
+    /// takes the whole height leaves it centered over the header's lower half (NAVIGATION-161): the open details' content is a
+    /// column filling what the summary leaves, centering the content's box over it, unclipped; nothing for another expander,
+    /// whose content keeps the default slide.
+    /// </summary>
+    private static string Slotted(HtmlContext context, Expander expander, bool held)
+    {
+        var pinned = !double.IsNaN(expander.Height) || double.IsFinite(expander.MaxHeight) || expander.VerticalAlignment == VerticalAlignment.Stretch || held
+            || Plans.LocalBindings.IsBound(expander, Layoutable.HeightProperty) || Plans.LocalBindings.IsBound(expander, Layoutable.MaxHeightProperty);
+        if (!pinned || !Fluent(expander) || expander.ExpandDirection != ExpandDirection.Down)
+        {
+            return string.Empty;
+        }
+
+        context.Sheet.AddRule("xh", ".xh[open]::details-content{display:flex;flex-direction:column;justify-content:center;flex:1 1 0%;min-height:0;overflow:visible}.xh>:not(summary){flex:1 0 auto}\n");
+        return " xh";
     }
 
     /// <summary>The look each named part of a toggle's panel takes under the toggle's states (a ghost button's fill), written for the summary in those states.</summary>

@@ -28,6 +28,8 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     private int _firstListed = -1;
     private int _popovers;
 
+    private int _anchors;
+
     /// <summary>The tree whose items are being written, for their branches and indents.</summary>
     public TreeFrame? Tree { readonly get; set; }
     private Dictionary<string, int>? _popoverIds;
@@ -167,7 +169,7 @@ public ref struct HtmlOutput(IBufferWriter<byte> writer, FieldLog? fields = null
     /// <summary>Numbers the next popover of the page, from 1 in document order, and remembers it under its key.</summary>
     public int ReservePopover(string key)
     {
-        var id = ++_popovers;
+        var id = key.StartsWith('a') ? ++_anchors : ++_popovers;
         (_popoverIds ??= new Dictionary<string, int>(StringComparer.Ordinal))[key] = id;
         return id;
     }

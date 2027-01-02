@@ -17,7 +17,8 @@
     "id": "native-date-fields-calendardatepicker",
     "control": "CalendarDatePicker",
     "path": "text.missing",
-    "reason": "A DatePicker, TimePicker or CalendarDatePicker is a native date or time input on the web, which draws its day, month, hour and minute segments in the browser's own shadow tree, so the page has no text node for them to measure; the value is shown, in the visitor's locale.",
-    "doc": "docs/parity.md#known-differences"
+    "reason": "A CalendarDatePicker is a native date input on the web, which draws the date's month, day and year segments in the browser's own shadow tree, so the page has no text node for the date to measure; the value is shown, in the visitor's locale. Its calendar glyph and today's day are the page's own (RANGES-191).",
+    "doc": "docs/parity.md#known-differences",
+    "element": "/"
   }
 ]

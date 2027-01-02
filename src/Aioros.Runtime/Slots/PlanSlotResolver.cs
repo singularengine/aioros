@@ -55,6 +55,7 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
             "replaced" => Replaced(spec.Path!),
             "reset" => Reset(spec.Path!),
             "spin-top" or "spin-bottom" => SpinEnd(spec),
+            "today" => static _ => DateTime.Today.Day,
             _ => Resolved(spec),
         };
     }

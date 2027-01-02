@@ -577,11 +577,11 @@ internal static class BoxStyles
             VerticalAlignment.Stretch when double.IsNaN(control.Height) => (ScrolledOn(control, across: false) ? Grows : Fills) + SelfAlignment.Held(control, Scrolled(control)),
             VerticalAlignment.Top => string.Empty,
             _ when SelfAlignment.Fitted(control) => string.Empty,
-            VerticalAlignment.Bottom => "margin-top:auto;",
+            VerticalAlignment.Bottom => BoundStyles.Margin(control) ? BoxOverhangs.Bottom(Scrolled(control)) : "margin-top:auto;",
             _ when Scrolled(control) && (control.Margin.Top != 0 || control.Margin.Bottom != 0 || BoundStyles.Margin(control)) => CenteredMark,
             _ when Math.Abs(control.Margin.Top - control.Margin.Bottom) > 0 && !BoundStyles.Margin(control) => $"margin-top:auto;margin-bottom:auto;position:relative;top:{CssValues.Px((control.Margin.Top - control.Margin.Bottom) / 2)};",
             _ => "margin-top:auto;margin-bottom:auto;",
-        }).Append(BoxOverhangs.Down(control, Placed(control), Scrolled(control) || ScrolledOn(control, across: false)));
+        }).Append(BoxOverhangs.Down(control, Placed(control), Scrolled(control) || ScrolledOn(control, across: false))).Append(SelfAlignment.Within(control, Placed(control), ScrolledOn(control, across: false)));
     }
 
     /// <summary>

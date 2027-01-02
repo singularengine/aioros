@@ -153,8 +153,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
 
         Assert.Matches(
             "<div data-aioros-tabs class=\"c [^\"]+\"><div role=\"tablist\" data-change class=\"[^\"]+\">" +
-            "<button type=\"button\" role=\"tab\" aria-selected=\"true\" tabindex=\"0\" class=\"(?<tab>[^\"]+)\"><input type=\"hidden\" name=\"f0\" value=\"0\">Mail</button>" +
-            "<button type=\"button\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" class=\"\\k<tab>\">Files</button></div>" +
+            "<button type=\"button\" role=\"tab\" aria-selected=\"true\" tabindex=\"0\" class=\"(?<tab>[^\"]+)\"><input type=\"hidden\" name=\"f0\" value=\"0\"><span class=\"olt\">Mail</span></button>" +
+            "<button type=\"button\" role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" class=\"\\k<tab>\"><span class=\"olt\">Files</span></button></div>" +
             "<div role=\"tabpanel\" class=\"[^\"]*\"><div[^>]*>Inbox</div></div><div role=\"tabpanel\" hidden class=\"[^\"]*\"><div[^>]*>Documents</div></div></div>",
             html);
         Assert.Matches("\\.tb[0-9a-f]+\\[aria-selected=\"true\"\\]::after\\{display:block\\}", page.Css);
@@ -177,8 +177,8 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var html = ControlHarness.OrdinalBody(page, tabs);
         await fixture.PostInOrderAsync(Body, tabs, ("f0", "0"));
 
-        Assert.Matches($"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"(?: data-aioros-autoscroll)?><label class=\"(?<tab>[^\"]+)\">{Radio} name=\"f0\" value=\"0\">Day</label><label class=\"\\k<tab>\">{Radio} name=\"f0\" value=\"1\" checked>Week</label></div>", html);
-        Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:row;align-items:center;cursor:pointer;white-space:nowrap;font-size:24px;", page.Css);
+        Assert.Matches($"<div role=\"radiogroup\" data-change class=\"c [^\"]+\"(?: data-aioros-autoscroll)?><label class=\"(?<tab>[^\"]+)\">{Radio} name=\"f0\" value=\"0\"><span class=\"olt\">Day</span></label><label class=\"\\k<tab>\">{Radio} name=\"f0\" value=\"1\" checked><span class=\"olt\">Week</span></label></div>", html);
+        Assert.Matches("\\.k[0-9a-f]+\\{position:relative;display:flex;flex-direction:row;align-items:center;cursor:pointer;white-space:nowrap;min-width:0;max-width:100%;font-size:24px;", page.Css);
         Assert.True(page.Reusable, page.Failure);
         Assert.Equal(0, tabs.Tab);
     }
@@ -809,7 +809,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
     public async Task ATabsContentFillsTheTabControlAsync()
     {
         const string Body = """
-            <TabControl Height="400" Width="300" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <TabControl Height="400" Width="300">
               <TabItem Header="One"><TextBox Text="hello" AcceptsReturn="True" Background="#00ff00" BorderThickness="0" /></TabItem>
               <TabItem Header="Two"><TextBlock Text="two" /></TabItem>
             </TabControl>
@@ -819,6 +819,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
         var desktop = await fixture.CaptureAsync(Body, width: 320, height: 420);
 
         Assert.Equal(255, Pixels.At(desktop, 150, 390).G);
+        Assert.Equal(0, Pixels.At(desktop, 150, 390).R);
         Assert.Equal(255, Pixels.At(web, 150, 390).G);
         Assert.Equal(0, Pixels.At(web, 150, 390).R);
     }
@@ -931,7 +932,7 @@ public sealed class ItemsControlsTests(EngineFixture fixture)
 
         Assert.Single(Regex.Matches(html, ">Inbox<"));
         Assert.Single(Regex.Matches(html, ">Documents<"));
-        Assert.Matches("<input type=\"hidden\" name=\"f0\" value=\"0\">Mail</button>", html);
+        Assert.Matches("<input type=\"hidden\" name=\"f0\" value=\"0\"><span class=\"olt\">Mail</span></button>", html);
     }
 
     [Fact]

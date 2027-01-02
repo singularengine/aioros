@@ -18,7 +18,7 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class FluentCalendarPlans
 {
-    public static void Write(HtmlContext context, Calendar calendar, CalendarItem item, (Grid Days, Grid Year) views, string classes)
+    public static void Write(HtmlContext context, Calendar calendar, CalendarItem item, (Grid Days, Grid Year) views, (string Classes, string Layer) look)
     {
         var cells = views.Days.Children.OfType<CalendarDayButton>().OrderBy(Grid.GetRow).ThenBy(Grid.GetColumn).ToList();
         if (Spec(context, calendar, cells) is not { } spec)
@@ -26,11 +26,11 @@ internal static class FluentCalendarPlans
             return;
         }
 
-        context.Plan.Literal($"<div data-aioros-calendar class=\"{classes}\"><input type=\"hidden\" name=\"f");
+        context.Plan.Literal($"<div data-aioros-calendar class=\"{look.Classes}\"><input type=\"hidden\" name=\"f");
         State(context, calendar, spec with { Kind = Runtime.Slots.FluentCalendarFields.StateKind });
         context.Plan.Literal("\" value=\"");
         context.Plan.Add(Value(spec));
-        context.Plan.Literal("\"><div class=\"ch\">");
+        context.Plan.Literal($"\">{look.Layer}<div class=\"ch\">");
         var day = Day(context, calendar, spec);
         Header(context, item, spec, day);
         context.Plan.Literal("<table>");
@@ -39,7 +39,7 @@ internal static class FluentCalendarPlans
         Weeks(context, cells, spec, day);
         context.Plan.Literal("</tbody></table>");
         CalendarWriters.View(context, views.Year, false, false);
-        context.Plan.Literal("</div>");
+        context.Plan.Literal(CalendarWriters.Layered);
     }
 
     /// <summary>The slot of the calendar's month, or nothing when the plan cannot follow it, which then fails with its reason.</summary>

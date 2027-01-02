@@ -15,6 +15,12 @@ internal static class PopoverMarks
 
     public static string Of(int number) => Open + number.ToString(CultureInfo.InvariantCulture) + Close;
 
+    /// <summary>
+    /// The mark of an anchor's name (<c>a1</c>, <c>a2</c>...), numbered on each render apart from the popovers, so an
+    /// element anchored on another (a calendar date picker's glyph on its input) leaves the popovers' ids as they were.
+    /// </summary>
+    public static string Anchor(int number) => Open + "a" + number.ToString(CultureInfo.InvariantCulture) + Close;
+
     /// <summary>Whether the text is a popover's mark (<see cref="Of"/>), which a themed picker hands its button as the popover it opens.</summary>
     public static bool Is(string text) => text.Length > 2 && text[0] == Open && text[^1] == Close && text.AsSpan(1, text.Length - 2).IndexOfAnyExceptInRange('0', '9') < 0;
 }

@@ -579,6 +579,19 @@ Selection works without JavaScript: a list whose selection posts is a group of v
 - **When** it is clicked twice quickly and the answer to the first of those posts is held until the strip has scrolled past slide 2
 - **Then** the last post names slide 3, the model and the strip end on slide 3, and no move is posted twice: an answer that arrives while the strip is still scrolling selects the slide the scroll is going to, not the one it is passing.
 
+### ITEMS-409: A scrollend before the strip reaches its slide keeps the slide it is going to
+
+- **Given** the carousel of ITEMS-124
+- **When** its next button is clicked twice quickly and, while the strip is still scrolling past slide 2 toward slide 3 and the answer to the first post is held, the strip gets a `scrollend` (as an engine fires one for a smooth scroll another one superseded, Firefox's bug 1932985)
+- **Then** the posts name slide 2 and then slide 3, once each, and the model and the strip end on slide 3: a `scrollend` selects the slide the strip rests at only once the strip has reached the slide it was sent to, where it selected slide 2 as the strip passed it and posted it again after the held answer
+- **Given** the same carousel with its four slides half the strip wide, so the strip cannot bring its last slide to its start
+- **When** its next button is clicked once, then twice quickly
+- **Then** the posts name slides 1, 2 and 3, once each, and slide 3 stays selected where the strip rests, at its end, rather than slide 2, whose start is there
+- **When** the visitor then turns the mouse wheel over the strip toward its first slide
+- **Then** the visitor's scroll wins: once the strip rests at its start, slide 0 is selected and posted and the model ends on it, since a wheel, a touch or a press on the strip drops the slide a button sent it to.
+
+*Precedent: CSSOM View leaves open when a superseded smooth scroll ends (csswg-drafts #8396), and Firefox fired `scrollend` for one (bug 1932985); Swiper and Embla select the slide a move goes to when it starts, not the slides its scroll passes; found in CI, where ITEMS-124 once saw a third post after the held answer.*
+
 ### ITEMS-160: A carousel follows the slide a command selects
 
 - **Given** a bound carousel at its first slide and a submit button whose command moves the model's index to the next slide (Haven's photo arrows, `PhotoIndex = (PhotoIndex + 1) % 3`)

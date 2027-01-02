@@ -9,13 +9,21 @@ public sealed class EventBus : IEventBus
 {
     private ImmutableArray<ChannelWriter<object>> _subscribers = [];
 
-    public async ValueTask PublishAsync<TEvent>(TEvent message, CancellationToken cancellationToken)
+    public ValueTask PublishAsync<TEvent>(TEvent message, CancellationToken cancellationToken)
         where TEvent : notnull
     {
-        foreach (var subscriber in _subscribers)
+        var subscribers = _subscribers;
+        if (!subscribers.IsEmpty && cancellationToken.IsCancellationRequested)
         {
-            await subscriber.WriteAsync(message, cancellationToken);
+            return ValueTask.FromCanceled(cancellationToken);
         }
+
+        foreach (var subscriber in subscribers)
+        {
+            subscriber.TryWrite(message);
+        }
+
+        return ValueTask.CompletedTask;
     }
 
     public IAsyncEnumerable<TEvent> SubscribeAsync<TEvent>(CancellationToken cancellationToken)

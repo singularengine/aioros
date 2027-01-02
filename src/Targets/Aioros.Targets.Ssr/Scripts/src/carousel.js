@@ -88,12 +88,20 @@ doc.addEventListener("scrollend", e => {
   const c = e.target.closest?.(carouselSelector);
   if (c && stripOf(c) == e.target) {
     if (c._d == 2) release(c);
-    if (!c._d) {
+    const n = nearestIndex(c);
+    if (!c._d && (c._t == null || c._t == n)) {
       c._t = null;
-      markSelected(c, nearestIndex(c));
+      markSelected(c, n);
     }
   }
 }, true);
+["wheel", "touchstart", "pointerdown"].forEach(n => doc.addEventListener(n, e => {
+  const c = e.target.closest?.(carouselSelector);
+  if (c && stripOf(c).contains(e.target)) c._t = null;
+}, {
+  capture: true,
+  passive: true
+}));
 let pressed = null;
 const pointerAxis = (e, v) => v ? e.clientY : e.clientX,
   release = c => {

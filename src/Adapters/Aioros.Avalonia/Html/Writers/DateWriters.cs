@@ -23,8 +23,10 @@ internal static class DateWriters
         }
 
         var look = ThemeLooks.Of(picker, "Background", PickerStates);
-        look = look with { Css = look.Css + Inset(picker) };
-        WriteInput(context, new Input(picker, parent, look, TextHeight(context, picker), "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
+        var end = CalendarGlyphs.End(picker);
+        look = look with { Css = look.Css + Inset(picker, end) };
+        var input = new Input(picker, parent, look, TextHeight(context, picker), "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right - picker.BorderThickness.Left - picker.BorderThickness.Right - (LocalBindings.IsBound(picker, TemplatedControl.PaddingProperty) ? 0 : end)) { Glyph = end > 0 };
+        WriteInput(context, input, CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
         {
             Limit(context, picker, "min", CalendarDatePicker.DisplayDateStartProperty);
             Limit(context, picker, "max", CalendarDatePicker.DisplayDateEndProperty);
@@ -45,10 +47,12 @@ internal static class DateWriters
     /// <summary>
     /// The padding of a calendar date picker's input: the picker's own, which Fluent's template gives its text box
     /// (<c>Padding="{TemplateBinding Padding}"</c> on <c>PART_TextBox</c>), so its text starts past it; a bound one is the
-    /// box's inline slot.
+    /// box's inline slot; past its end, the room of the calendar glyph's button (<see cref="CalendarGlyphs"/>).
     /// </summary>
-    private static string Inset(CalendarDatePicker picker) =>
-        LocalBindings.IsBound(picker, TemplatedControl.PaddingProperty) ? string.Empty : CssValues.Padding(picker.Padding);
+    private static string Inset(CalendarDatePicker picker, double end) =>
+        LocalBindings.IsBound(picker, TemplatedControl.PaddingProperty)
+            ? string.Empty
+            : CssValues.Padding(picker.Padding) + $"padding-inline-end:{CssValues.Px(picker.Padding.Right + end)};";
 
     private static string Limit(string name, DateTime? date) => date is null ? string.Empty : $" {name}=\"{Date(date)}\"";
 
@@ -118,14 +122,19 @@ internal static class DateWriters
         style.Append(double.IsNaN(control.Width) && (control.HorizontalAlignment != HorizontalAlignment.Stretch || input.Parent == ParentKind.Wrap || !double.IsNaN(input.Intrinsic)) ? "width:auto;" : string.Empty);
         style.Append(double.IsNaN(control.Width) && !double.IsNaN(input.Intrinsic) ? IntrinsicWidths.Of(input.Intrinsic) : string.Empty);
         var states = context.Sheet.States(input.Look);
+        var glyph = input.Glyph && control is CalendarDatePicker picker ? CalendarGlyphs.Input(context, picker, style) : (Class: string.Empty, Anchor: string.Empty);
         context.Plan.Literal($"<input type=\"{input.Type}\" name=\"f");
         context.Field(control);
         context.Plan.Literal("\" value=\"");
         RangeParts.Slot(context, control, property, format);
         context.Plan.Literal($"\"{attributes}{ChangedFields.Checked(control, property)}");
         bound?.Invoke();
-        context.Root(control, states, style);
+        context.Root(control, CssValues.Join(states, glyph.Class), style, glyph.Anchor.Length > 0 ? $"anchor-name:{glyph.Anchor}" : null);
         context.Plan.Literal($"{RangeParts.Disabled(control)}>");
+        if (glyph.Anchor.Length > 0)
+        {
+            CalendarGlyphs.Write(context, (CalendarDatePicker)control, glyph.Anchor);
+        }
     }
 
     /// <summary>
@@ -166,7 +175,7 @@ internal static class DateWriters
         return new Look(css.ToString(), [new LookState("hover", hover)]);
     }
 
-    /// <summary>The width Avalonia measures a calendar date picker at with unbounded room (less its padding, which the input's box adds), where its text is the page's own: a date the model gives would make the page's style follow the model, and a native date input is as wide for every date.</summary>
+    /// <summary>The width Avalonia measures a calendar date picker at with unbounded room (less its padding and border, which the input's box adds), where its text is the page's own: a date the model gives would make the page's style follow the model, and a native date input is as wide for every date.</summary>
     private static double NaturalWidth(CalendarDatePicker picker) =>
         LocalBindings.IsBound(picker, CalendarDatePicker.SelectedDateProperty) || LocalBindings.IsBound(picker, CalendarDatePicker.TextProperty)
             ? double.NaN
@@ -180,5 +189,8 @@ internal static class DateWriters
     /// room, a calendar date picker's text box and button (Fluent's <c>CalendarDatePicker.xaml</c>), which is the date
     /// input's width where its parent sizes it by its content (<see cref="IntrinsicWidths"/>), NaN to keep the browser's.
     /// </summary>
-    private readonly record struct Input(TemplatedControl Control, ParentKind Parent, Look Look, double Height, string Type, double Intrinsic = double.NaN);
+    private readonly record struct Input(TemplatedControl Control, ParentKind Parent, Look Look, double Height, string Type, double Intrinsic = double.NaN)
+    {
+        public bool Glyph { get; init; }
+    }
 }

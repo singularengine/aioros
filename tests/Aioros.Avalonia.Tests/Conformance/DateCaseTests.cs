@@ -61,4 +61,14 @@ public sealed class DateCaseTests(EngineFixture fixture)
             """{"control":"CalendarDatePicker","parent":"canvas","width":1600,"content":"short","source":"local","sets":["HorizontalAlignment=Stretch","ClipToBounds=True","Padding=14,6"]}""",
             """{"control":"CalendarDatePicker","parent":"grid","width":390,"content":"short","source":"bound","sets":["Height=40","MaxWidth=90","MaxHeight=24","HorizontalAlignment=Right","VerticalAlignment=Bottom","ClipToBounds=False","Padding=14,6"]}""",
         ]);
+
+    [Fact]
+    [Trait("AC", "RANGES-191")]
+    public Task ACalendarDatePickerDrawsFluentsCalendarGlyphWithTodaysDayAsync() =>
+        CaseHolds.HoldsWithinLimitsAsync(fixture, [
+            """{"control":"CalendarDatePicker","parent":"grid","width":1600,"content":"short","source":"local","sets":["HorizontalAlignment=Left","VerticalAlignment=Top"]}""",
+            """{"control":"CalendarDatePicker","parent":"grid-auto","width":1600,"content":"short","source":"bound","sets":["Width=150","MinHeight=70","HorizontalAlignment=Left","VerticalAlignment=Bottom","Margin=10,4","Padding=14,6"]}""",
+            """{"control":"CalendarDatePicker","parent":"stack-v","width":390,"content":"short","source":"style","sets":["HorizontalAlignment=Stretch","Padding=14,6"]}""",
+            """{"control":"CalendarDatePicker","parent":"viewbox","width":1600,"content":"short","source":"local","sets":["ClipToBounds=False","Padding=14,6"]}""",
+        ]);
 }

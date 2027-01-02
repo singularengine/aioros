@@ -162,7 +162,7 @@ public sealed class RangeControlsTests(EngineFixture fixture)
             new Schedule());
 
         Assert.Null(page.Failure);
-        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" data-change min=\"2024-01-01\" max=\"2024-12-31\" class=\"[^\"]+\">$", ControlHarness.OrdinalBody(page, new Schedule()));
+        Assert.Matches("^<input type=\"date\" name=\"f0\" value=\"2024-03-14\" data-change min=\"2024-01-01\" max=\"2024-12-31\" class=\"[^\"]+\" style=\"anchor-name:(?<a>--[^\"]+)\"><span aria-hidden=\"true\" class=\"cdg[0-9a-f]+\" style=\"position-anchor:\\k<a>\"><span style=\"color:[^\"]+\"><i></i><i></i><i></i><b>[0-9]{1,2}</b></span></span>$", ControlHarness.OrdinalBody(page, new Schedule()));
         Assert.Contains("value=\"\"", ControlHarness.OrdinalBody(page, new Schedule { Day = null }), StringComparison.Ordinal);
     }
 

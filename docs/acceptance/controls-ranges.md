@@ -548,3 +548,12 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Given** a calendar date picker with Fluent's heights and one with a `MinHeight` of 70 in a vertical stack
 - **When** each is rendered by Avalonia and by Chromium
 - **Then** the rows of each picker's top and bottom borders are the desktop's.
+
+### RANGES-191: A calendar date picker draws Fluent's calendar glyph with today's day
+
+*Precedent: Fluent's calendar date picker draws its drop-down button as a calendar glyph, a 20 by 24 grid with a bordered header row, a dot and a body holding today's day (`{Binding Source={x:Static sys:DateTime.Today}, Path=Day}`), in the button's column at the end of the box with margins of 2 and 4 (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/CalendarDatePicker.xaml:14-61`, `:123-126`). The web showed the browser's own picker icon, and the conformance matrix's native date field limit covered the missing day as if it were one of the input's segments. The glyph is now written over the input's end, its day today's at each render, and the browser's picker button, transparent, lies under it so a press on the glyph opens the browser's calendar; the limit covers the date's own text only. The input's intrinsic width is the desktop's natural width less the padding, the glyph's room and the border, which the input's box adds back; it had kept the border, 2 px too wide and 7 px under a viewbox's scale.*
+
+- **Given** the matrix's calendar date picker with Fluent's values and with a `Padding` of 14,6, in a grid, an automatic column, a vertical stack and a viewbox, from a local value, a style and a binding
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each picker's box and the glyph's day are where the desktop draws them, within 2 px, and only the date's text is left to its limit.
+

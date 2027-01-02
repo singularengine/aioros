@@ -64,7 +64,7 @@ internal static class OneLineTexts
     /// <summary>The class of an element that keeps its text on one line, clipped at its own bounds (<see cref="Write"/>).</summary>
     public static string Class(HtmlContext context)
     {
-        context.Sheet.AddRule("olt", ".olt{white-space:pre;overflow:clip;min-width:0;max-width:100%;text-align:start}\n");
+        context.Sheet.AddRule("olt", ".olt{white-space:pre;overflow:clip;min-width:0;max-width:100%;text-align:start;outline:none}\n");
         return "olt";
     }
 

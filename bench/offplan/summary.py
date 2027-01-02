@@ -74,6 +74,11 @@ def main(crawls):
         reasons = collections.Counter((app, row[3]) for app, row in server_rows(crawl) if row[1] == 'POST' and row[2] == 'engine')
         print(f'- {os.path.basename(crawl)}: ' + (', '.join(f'{app} {reason} {count}' for (app, reason), count in sorted(reasons.items())) or 'none'))
 
+    print('\n## Where the engine answered (route, method, reason and what left the plan, where the log names it)\n')
+    for crawl in crawls:
+        places = collections.Counter((app, row[0], row[1], row[3], row[6] if len(row) > 6 else '-') for app, row in server_rows(crawl) if row[2] == 'engine')
+        print(f'- {os.path.basename(crawl)}: ' + ('; '.join(f'{app} {route} {method} {reason} {names} x{count}' for (app, route, method, reason, names), count in sorted(places.items())) or 'none'))
+
     print('\n## GETs the engine answered (server side)\n')
     for crawl in crawls:
         gets = [f'{app} {row[0]} {row[3]} {row[4]} ms' for app, row in server_rows(crawl) if row[1] == 'GET' and row[2] == 'engine']

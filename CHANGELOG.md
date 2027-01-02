@@ -17,6 +17,9 @@ Every notable change to Aioros, its packages and its templates. The format follo
   - a text box's and a number box's text follows its content alignment;
   - a one-line text box that wraps its text grows a line at a time, as a text area that takes no line break and submits on Enter;
   - a progress bar's padding insets its value, a shape is stretched to its slot, and a stretched control under a bound maximum height is centered.
+- A live page's stream no longer ends abruptly when the app stops: as the development channel's subscription ended, the stream's closing event could still be published to it, the event bus threw `ChannelClosedException`, and Kestrel cut the stream's response short ("the response ended prematurely"). A publish now drops the event for a subscription that ended meanwhile (EVENTS-03).
+- A bound carousel no longer posts a move twice or lets go of the slide a button sent it to: a `scrollend` selected the slide the strip rested at even when the strip had not reached the slide it was sent to, so a `scrollend` fired while it was still on its way (as an engine fires for a smooth scroll another one superseded) selected and posted the slide it was passing, then the one it went to, and a strip with slides narrower than itself, whose last slide it cannot bring to its start, moved the selection from that slide back to the one before. The selection now waits for the strip to reach its slide; a wheel, a touch or a press on the strip hands it to the visitor (ITEMS-409).
+- The reason a plan's compile failed names the same method whatever the JIT did: it named the first library method the exception passed through (``AvaloniaList`1..ctor``), which the optimizing JIT inlines after many layouts, so the same page's reason named `Polyline.CreateDefiningGeometry` later in a run. It now names the first method of a control or of code outside Avalonia and .NET (ENGINE-1011, ENGINE-1012).
 
 ## [0.1.0-preview.19] - 2027-01-02
 

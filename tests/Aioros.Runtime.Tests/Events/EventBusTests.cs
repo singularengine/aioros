@@ -1,3 +1,4 @@
+using System.Reflection;
 using Aioros.Runtime.Events;
 
 namespace Aioros.Runtime.Tests.Events;
@@ -39,4 +40,25 @@ public sealed class EventBusTests
         Assert.Equal(new Saved("page.axaml"), await first.FirstAsync(token));
         Assert.Equal(new Saved("page.axaml"), await second.FirstAsync(token));
     }
+
+    [Fact]
+    [Trait("AC", "EVENTS-03")]
+    public async Task APublishSkipsASubscriptionThatEndedMeanwhileAsync()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bus = new EventBus();
+        var reading = bus.SubscribeAsync<Saved>(token);
+        using var ending = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var ended = bus.SubscribeAsync<Saved>(ending.Token);
+        var taken = Subscribers.GetValue(bus);
+        await ending.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await ended.FirstAsync(token));
+        Subscribers.SetValue(bus, taken);
+
+        await bus.PublishAsync(new Saved("page.axaml"), token);
+
+        Assert.Equal(new Saved("page.axaml"), await reading.FirstAsync(token));
+    }
+
+    private static FieldInfo Subscribers { get; } = typeof(EventBus).GetField("_subscribers", BindingFlags.Instance | BindingFlags.NonPublic)!;
 }

@@ -286,9 +286,17 @@ The Avalonia page engine (`src/Adapters/Aioros.Avalonia/Hosting`): it builds a p
 
 - **Given** the list of ENGINE-1010 whose record takes Avalonia's `Points`, which no stand-in value is made of
 - **When** the page is compiled
-- **Then** the plan is not reusable and its reason says that the `ItemsControl` is empty as the page is compiled, that the plan lays it out with a stand-in `RawTrace` made of empty values to learn its item template, and that this layout, or the writing of its template, threw `ArgumentNullException` in ``AvaloniaList`1..ctor`` (the first method outside .NET's own libraries and throw helpers it passed through) with its message `Value cannot be null. (Parameter 'collection')`, and what the app can do (a member the template reads not null, or an item in the list when the page is compiled), at the list's place in the XAML when it is known; the list is left as it was, so Avalonia's render writes it empty; any other exception a plan's compile throws is named by its type, that method and its message, never by its message alone.
+- **Then** the plan is not reusable and its reason says that the `ItemsControl` is empty as the page is compiled, that the plan lays it out with a stand-in `RawTrace` made of empty values to learn its item template, and that this layout, or the writing of its template, threw `ArgumentNullException` in `Polyline.CreateDefiningGeometry` (the method ENGINE-1012 names) with its message `Value cannot be null. (Parameter 'collection')`, and what the app can do (a member the template reads not null, or an item in the list when the page is compiled), at the list's place in the XAML when it is known; the list is left as it was, so Avalonia's render writes it empty; any other exception a plan's compile throws is named by its type, that method and its message, never by its message alone.
 
 *Precedent: Next.js names the component and the reason a static render bailed out; found in Moontide, whose warm-up said only "Object reference not set to an instance of an object".*
+
+### ENGINE-1012: The method a compile's failure names does not depend on the JIT
+
+- **Given** the methods the `ArgumentNullException` of ENGINE-1011 passed through as Avalonia's `Polyline` built its geometry: .NET's ``List`1..ctor``, Avalonia's ``AvaloniaList`1..ctor``, `Points..ctor` and `PolylineGeometry..ctor`, then `Polyline.CreateDefiningGeometry`, `Shape.MeasureOverride` and the layout above them
+- **When** the reason names what threw, once from those methods as the JIT leaves them before it optimizes, once with the three Avalonia constructors inlined into `Polyline.CreateDefiningGeometry`, as the optimizing JIT compiles them after many layouts (they are then missing from the stack), and once from a stack of .NET's and Avalonia's collections alone
+- **Then** the first two name `Polyline.CreateDefiningGeometry`: the first method of an Avalonia control (a `Visual`) or of code outside Avalonia and .NET it passed through, past the library plumbing the JIT may inline into it; the third, with no such method, names ``AvaloniaList`1..ctor``, the first method outside .NET's own libraries and throw helpers, and a stack with none of those names the method that threw.
+
+*Precedent: Sentry groups an exception by its first in-app frame, past library frames; .NET documents that a `StackTrace` may report fewer calls than expected as the JIT optimizes; found in full runs of the Avalonia suite, where ENGINE-1011's reason named ``AvaloniaList`1..ctor`` alone and `Polyline.CreateDefiningGeometry` after the JIT had optimized Avalonia's constructors (always with `DOTNET_TieredCompilation=0`, never with `DOTNET_JitNoInline=1`).*
 
 ## Selected tag
 

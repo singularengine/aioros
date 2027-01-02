@@ -19,63 +19,34 @@ public sealed class BoundCarouselScriptTests
     [Trait("AC", "ITEMS-124")]
     public async Task ABoundCarouselPostsEachMoveOnceAsync()
     {
-        var model = new Slides();
-        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var site = new Site();
-        site.Engine.Command = async _ =>
-        {
-            if (site.Engine.Posted?.TryGetValue("f0", out var posted) == true)
-            {
-                model.Index = int.Parse(posted, CultureInfo.InvariantCulture);
-                if (posted == "2")
-                {
-                    await held.Task;
-                }
-            }
-        };
-        site.Engine.Plan = new RenderPlan([], [
-            new LiteralNode("<style>.st{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:200px;scrollbar-width:none}.cs{flex:0 0 100%;scroll-snap-align:start;height:50px}</style>"
-                + "<div id=\"c\" data-aioros-carousel data-change role=\"region\" aria-roledescription=\"carousel\"><div id=\"s\" data-aioros-strip class=\"st\">"),
-            .. Enumerable.Range(0, 4).SelectMany(Slide),
-            new LiteralNode("</div><button type=\"button\" id=\"n\" data-aioros-slide=\"1\">N</button></div>"),
-        ], []);
-        await using var app = await HostAsync(site, model);
-        using var playwright = await Playwright.CreateAsync();
-        await using var browser = await playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
-        var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
-        var module = page.WaitForResponseAsync(response => response.Url.Contains(CarouselScript.Prefix, StringComparison.Ordinal));
-        await page.GotoAsync(Address(app) + "/slides");
-        await module.WaitAsync(TestContext.Current.CancellationToken);
-        await page.EvaluateAsync("u => import(u).then(() => 0)", CarouselScript.Path);
-        await page.EvaluateAsync("() => { window.ends = 0; document.getElementById('s').addEventListener('scrollend', () => window.ends++) }");
-        var posts = new List<string>();
-        page.Request += (_, request) =>
-        {
-            if (request.Method == "POST")
-            {
-                posts.Add(System.Web.HttpUtility.ParseQueryString(request.PostData ?? string.Empty)["f0"] ?? "-");
-            }
-        };
-        async Task SettledAsync(int index, int ends)
-        {
-            await page.WaitForFunctionAsync("([i, e]) => window.ends >= e && Math.round(document.getElementById('s').scrollLeft) === i * 200 && !document.querySelector('form').hasAttribute('aria-busy')", new[] { index, ends }, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
-        }
+        await using var carousel = await BoundCarousel.OpenAsync();
 
-        const string Selected = "() => [...document.getElementById('s').children].findIndex(x => x.classList.contains('sel')) + ':' + document.querySelector('#s input').value";
-
-        await page.ClickAsync("#n");
-        await SettledAsync(1, 1);
-        var once = (string.Join(',', posts), await page.EvaluateAsync<string>(Selected), model.Index);
-        posts.Clear();
-        await page.ClickAsync("#n");
-        await page.ClickAsync("#n");
-        await page.WaitForFunctionAsync("() => document.getElementById('s').scrollLeft > 410").WaitAsync(TestContext.Current.CancellationToken);
-        held.SetResult();
-        await SettledAsync(3, 2);
-        var twice = (posts.LastOrDefault(), await page.EvaluateAsync<string>(Selected), model.Index, posts.Count);
+        var once = await carousel.MovesAsync(1, 1);
+        var twice = await carousel.MovesAsync(2, 2, static _ => Task.CompletedTask);
 
         Assert.Equal(("1", "1:1", 1), once);
-        Assert.Equal(("3", "3:3", 3, 2), twice);
+        Assert.Equal(("2,3", "3:3", 3), twice);
+    }
+
+    [Fact]
+    [Trait("AC", "ITEMS-409")]
+    public async Task AScrollendBeforeTheStripReachesItsSlideKeepsTheSlideItIsGoingToAsync()
+    {
+        await using var carousel = await BoundCarousel.OpenAsync();
+        await carousel.MovesAsync(1, 1);
+        await using var narrow = await BoundCarousel.OpenAsync(50);
+
+        var superseded = await carousel.MovesAsync(2, 3, static page => page.EvaluateAsync("() => document.getElementById('s').dispatchEvent(new Event('scrollend'))"));
+        var last = await narrow.SettledAsync(static page => page.ClickAsync("#n"), static async page =>
+        {
+            await page.ClickAsync("#n");
+            await page.ClickAsync("#n");
+        });
+        var wheeled = await narrow.SettledAsync(static page => page.Mouse.WheelAsync(-400, 0));
+
+        Assert.Equal(("2,3", "3:3", 3), superseded);
+        Assert.Equal(("1,2,3", "3:3", 3), last);
+        Assert.Equal(("0", "0:0", 0), wheeled);
     }
 
     [Fact]
@@ -158,5 +129,115 @@ public sealed class BoundCarouselScriptTests
         public string Title => "Slides";
 
         public int Index { get; set; }
+    }
+
+    private sealed class BoundCarousel : IAsyncDisposable
+    {
+        private const string Selection = "() => [...document.getElementById('s').children].findIndex(x => x.classList.contains('sel')) + ':' + document.querySelector('#s input').value";
+
+        private readonly Slides _model = new();
+        private readonly TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _width = 100;
+        private readonly List<string> _posts = [];
+        private WebApplication? _app;
+        private IPlaywright? _playwright;
+        private IBrowser? _browser;
+        private IPage? _page;
+
+        private IPage Page => _page!;
+
+        public static async Task<BoundCarousel> OpenAsync(int width = 100)
+        {
+            var carousel = new BoundCarousel { _width = width };
+            await carousel.StartAsync();
+            return carousel;
+        }
+
+        public async Task<(string Posts, string Selected, int Model)> MovesAsync(int clicks, int ends, Func<IPage, Task>? whileScrolling = null)
+        {
+            _posts.Clear();
+            var index = Math.Min(_model.Index + clicks, 3);
+            for (var i = 0; i < clicks; i++)
+            {
+                await Page.ClickAsync("#n");
+            }
+
+            if (whileScrolling is not null)
+            {
+                await Page.WaitForFunctionAsync("() => document.getElementById('s').scrollLeft > 410").WaitAsync(TestContext.Current.CancellationToken);
+                await whileScrolling(Page);
+                _held.SetResult();
+            }
+
+            await Page.WaitForFunctionAsync("([i, e]) => window.ends >= e && Math.round(document.getElementById('s').scrollLeft) === i * 200 && !document.querySelector('form').hasAttribute('aria-busy')", new[] { index, ends }, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+            return (string.Join(',', _posts), await Page.EvaluateAsync<string>(Selection), _model.Index);
+        }
+
+        public async Task<(string Posts, string Selected, int Model)> SettledAsync(params Func<IPage, Task>[] steps)
+        {
+            _posts.Clear();
+            var strip = (await Page.Locator("#s").BoundingBoxAsync())!;
+            foreach (var step in steps)
+            {
+                var ends = await Page.EvaluateAsync<int>("() => window.ends");
+                await Page.Mouse.MoveAsync(strip.X + (strip.Width / 2), strip.Y + (strip.Height / 2));
+                await step(Page);
+                await Page.WaitForFunctionAsync("e => window.ends > e && !document.querySelector('form').hasAttribute('aria-busy')", ends, new() { PollingInterval = 20 }).WaitAsync(TestContext.Current.CancellationToken);
+            }
+
+            return (string.Join(',', _posts), await Page.EvaluateAsync<string>(Selection), _model.Index);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_browser is not null)
+            {
+                await _browser.DisposeAsync();
+            }
+
+            _playwright?.Dispose();
+            if (_app is not null)
+            {
+                await _app.DisposeAsync();
+            }
+        }
+
+        private async Task StartAsync()
+        {
+            var site = new Site();
+            site.Engine.Command = async _ =>
+            {
+                if (site.Engine.Posted?.TryGetValue("f0", out var posted) == true)
+                {
+                    _model.Index = int.Parse(posted, CultureInfo.InvariantCulture);
+                    if (posted == "2" && _width == 100)
+                    {
+                        await _held.Task;
+                    }
+                }
+            };
+            site.Engine.Plan = new RenderPlan([], [
+                new LiteralNode("<style>.st{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:200px;scrollbar-width:none}.cs{flex:0 0 " + _width + "%;scroll-snap-align:start;height:50px}</style>"
+                    + "<div id=\"c\" data-aioros-carousel data-change role=\"region\" aria-roledescription=\"carousel\"><div id=\"s\" data-aioros-strip class=\"st\">"),
+                .. Enumerable.Range(0, 4).SelectMany(Slide),
+                new LiteralNode("</div><button type=\"button\" id=\"n\" data-aioros-slide=\"1\">N</button></div>"),
+            ], []);
+            _app = await HostAsync(site, _model);
+            _playwright = await Playwright.CreateAsync();
+            _browser = await _playwright.Chromium.LaunchAsync(new() { ExecutablePath = Environment.GetEnvironmentVariable("AIOROS_CHROMIUM") ?? "/usr/bin/chromium", Args = ["--no-sandbox"] });
+            _page = await _browser.NewPageAsync(new() { ViewportSize = new() { Width = 800, Height = 600 } });
+            var module = _page.WaitForResponseAsync(response => response.Url.Contains(CarouselScript.Prefix, StringComparison.Ordinal));
+            await _page.GotoAsync(Address(_app) + "/slides");
+            await module.WaitAsync(TestContext.Current.CancellationToken);
+            await _page.EvaluateAsync("u => import(u).then(() => 0)", CarouselScript.Path);
+            await _page.EvaluateAsync("() => { window.ends = 0; document.getElementById('s').addEventListener('scrollend', () => window.ends++) }");
+            _page.Request += (_, request) =>
+            {
+                if (request.Method == "POST")
+                {
+                    _posts.Add(System.Web.HttpUtility.ParseQueryString(request.PostData ?? string.Empty)["f0"] ?? "-");
+                }
+            };
+        }
     }
 }

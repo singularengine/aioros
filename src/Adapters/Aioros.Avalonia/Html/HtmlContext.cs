@@ -220,7 +220,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
     {
         var style = new StringBuilder();
         var animated = MotionStyles.Append(control, style, Sheet);
-        return BoxStyles.FocusLayer(style.Append(BoxStyles.Outer(control, parent, animated)).Append(InPlaceClip(control)), Sheet);
+        return BoxStyles.FocusLayer(style.Append(BoxStyles.Outer(control, parent, animated, Sheet)).Append(InPlaceClip(control)), Sheet);
     }
 
     /// <summary>The controls written in place of a clipping wrapper that adds no element, whose own element carries the wrapper's clip (<see cref="ContainerWriter.PassThrough"/>).</summary>
@@ -239,7 +239,7 @@ internal sealed class HtmlContext(PlanRecorder plan, StyleSheet sheet, Immutable
         if (!Wrapped.Contains(control))
         {
             var animated = Sheet.Begin(control, MotionStyles.Append(control, style, Sheet));
-            BoxStyles.FocusLayer(style.Append(BoxStyles.Box(control, parent, animated, size)).Append(InPlaceClip(control)), Sheet);
+            BoxStyles.FocusLayer(style.Append(BoxStyles.Box(control, parent, animated, Sheet, size)).Append(InPlaceClip(control)), Sheet);
         }
 
         FontFaces.Append(style.Append(Sheet.Aligned(control)), control, Sheet);

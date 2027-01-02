@@ -406,6 +406,14 @@ Panels, borders and wrappers (`src/Adapters/Aioros.Avalonia/Html/Families/Layout
 
 *Precedent: CSS 2.1 Appendix E (a transformed element paints with the positioned descendants, after the in-flow blocks), CSS Grid and Flexbox (`z-index` applies to an item without `position`), Avalonia's `Visual.ZIndex` (children painted in order within one `ZIndex`).*
 
+### LAYOUT-312: A panel weighs lifting its children once per write
+
+- **Given** a `StackPanel` holding 40 `Border` children, and the same panel holding 160, none with a render transform, a layer or an effect
+- **When** the engine writes each page, after writing it once already
+- **Then** the write of 160 children allocates less than eight times what the write of 40 allocates, as the answer to whether the panel lifts its children (LAYOUT-104) is the panel's and is taken once for all of them in a write, where asking it again for every child walked every sibling against every style in scope (the app's and the theme's), growing with the square of the children's count: 14 MB of the 24 MB the engine's writes allocated on the Showcase crawl; neither page lifts a child.
+
+*Precedent: Avalonia keeps on the parent, not on each child, whether its children paint out of their order (`Visual.HasNonUniformZIndexChildren`, updated when a child's `ZIndex` changes, read once when its children are sorted, `SortByZIndex`); the work is counted by what the write allocates rather than timed, as RENDERING-25 counts it, since a test may not wait on time (AGENTS.md).*
+
 ### LAYOUT-105: A focused control's ring is not covered by a later sibling
 
 - **Given** a row holding a `Button` with `RenderTransform="scale(1)"` (Motion Lab's primary button) and, right after it, a lime `Border` as tall as the row that overlaps the button's last 6 px (`Margin="-6,0,0,0"`)

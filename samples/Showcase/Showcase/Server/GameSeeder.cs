@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Showcase.Games;
 
 /// <summary>
-/// Creates the store on first start: the schema, the <c>admin</c> account, then players, games, reviews and sales
+/// Creates the store on first start: the schema before the server answers (in <see cref="StartAsync"/>, as the host
+/// starts every hosted service before its server), then the <c>admin</c> account, players, games, reviews and sales
 /// written by several workers at once, each with its own <see cref="GamesDb"/>, while the store is already browsable.
 /// </summary>
 public sealed class GameSeeder(IDbContextFactory<GamesDb> factory, IServiceScopeFactory scopes, SeedProgress progress, GamesOptions options, ILogger<GameSeeder> logger) : BackgroundService
@@ -14,6 +15,20 @@ public sealed class GameSeeder(IDbContextFactory<GamesDb> factory, IServiceScope
     public const int PlayerCount = 20_000;
     private const int ChunkSize = 50;
     private static readonly DateTime Now = new(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
+
+    public override async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await using (var db = await factory.CreateDbContextAsync(cancellationToken))
+        {
+            await db.Database.EnsureCreatedAsync(cancellationToken);
+            if (db.Database.IsSqlite())
+            {
+                await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
+            }
+        }
+
+        await base.StartAsync(cancellationToken);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -32,15 +47,6 @@ public sealed class GameSeeder(IDbContextFactory<GamesDb> factory, IServiceScope
 
     private async Task SeedAsync(CancellationToken cancellationToken)
     {
-        await using (var db = await factory.CreateDbContextAsync(cancellationToken))
-        {
-            await db.Database.EnsureCreatedAsync(cancellationToken);
-            if (db.Database.IsSqlite())
-            {
-                await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);
-            }
-        }
-
         await AdminAsync();
         await using (var db = await factory.CreateDbContextAsync(cancellationToken))
         {

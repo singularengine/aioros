@@ -205,6 +205,16 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 *Precedent: the generic host's `IHostApplicationLifetime.ApplicationStarted`, triggered once every hosted service's `StartAsync` has completed, the point after which ASP.NET Core's server answers requests; `Host.StartAsync` links its start token to `ApplicationStopping`, so a stop requested during start cancels the services still starting.*
 
+
+### PRODUCTION-47: A warm-up renders the pages once the app has started
+
+- **Given** an app served in `Production`, whose hosted service, registered after Aioros, is still starting (its `StartAsync` awaits a signal, as one creating its database's schema does)
+- **When** the server starts
+- **Then**
+  - The warm-up logs `The warm-up waits for the app's hosted services to start` and has logged no `Warm-up finished` while that service is starting, so no page's loader runs against a store the app has not made ready.
+  - Once the service finishes starting, the warm-up renders the pages and logs `Warm-up finished`.
+
+*Precedent: PRODUCTION-42, the plan export waiting for `IHostApplicationLifetime.ApplicationStarted`, the point after which ASP.NET Core's server answers requests; the warm-up is a `BackgroundService` whose work began inside its own `StartAsync`, before the hosted services registered after it had started. Found by PRODUCTION-46 failing under load with `no such table: Games`: the Showcase's warm-up read its store while the store's seeder was creating the schema.*
 ### PRODUCTION-38: A fixture app's kept page state survives posts in production
 
 - **Given** the fixture app `tests/Apps/Dispatch` (ENGINE-520), published in Release and precompiled, none of its six pages naming its UI state (no `a:Web.Keep`: the framework carries its view models' state), and the off-plan log on (`AIOROS_OFFPLAN_LOG`)
@@ -275,8 +285,8 @@ Plans compiled at build time and served without Avalonia (`src/Aioros.Runtime/Re
 
 ### PRODUCTION-46: A sample's crawl stays on its plans
 
-*Precedent: the compatibility bench's ratchet (`bench/compat/baselines`), which fails a page that falls below its recorded baseline, and the off-plan crawl (`bench/offplan`, SSR-481), which the release ran by hand. The 0.1.0-preview.19 release found that crawl answering 44.7% of its requests from plans where 0.1.0-preview.18 answered 98.6%, from five changes the suite and the lab let through: they count plans as pages are precompiled, never whether posts and the answers of a served app stay on them. The test crawls as `bench/offplan/drive.py` does, so a floor the suite checks is the release's measure.*
+*Precedent: the compatibility bench's ratchet (`bench/compat/baselines`), which fails a page that falls below its recorded baseline, and the off-plan crawl (`bench/offplan`, SSR-481), which the release ran by hand. The 0.1.0-preview.19 release found that crawl answering 44.7% of its requests from plans where 0.1.0-preview.18 answered 98.6%, from five changes the suite and the lab let through: they count plans as pages are precompiled, never whether posts and the answers of a served app stay on them. The test crawls as `bench/offplan/drive.py` does, so a floor the suite checks is the release's measure. The same release found the Showcase's peak memory 20% above 0.1.0-preview.18's on that crawl, which nothing checked either; the bench's `mem.txt` reads the same `VmHWM`.*
 
-- **Given** the Gallery and Showcase samples published in Release and precompiled, each served in `Production` with its off-plan log on until its warm-up finished, and the floor `bench/offplan/floor.json` records for each the page requests its crawl makes, the share of them its plans answer and the most the engine answers
+- **Given** the Gallery and Showcase samples published in Release and precompiled, each served in `Production` with its off-plan log on until its warm-up finished, and the floor `bench/offplan/floor.json` records for each the page requests its crawl makes, the share of them its plans answer, the most the engine answers and the most resident memory its server may reach (`peakMB`)
 - **When** each is crawled as `bench/offplan/drive.py` crawls it (sixty pages from `/`, one post per input up to thirty and per enabled button up to twenty) and stopped
-- **Then** the precompilation plans every page (it exits `0`), and the log holds at least the floor's requests, a share answered by the plans at least the floor's and at most the floor's engine answers; a drop fails naming every request the engine answered, grouped by route, method, reason and what left the plan (SSR-1017).
+- **Then** the precompilation plans every page (it exits `0`), and the log holds at least the floor's requests, a share answered by the plans at least the floor's and at most the floor's engine answers, and the server's peak resident memory, read before it is stopped (`Process.PeakWorkingSet64`, the kernel's `VmHWM`), is at most the floor's `peakMB`; a drop fails naming every request the engine answered, grouped by route, method, reason and what left the plan (SSR-1017).

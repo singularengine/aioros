@@ -27,6 +27,9 @@ internal sealed class StyleSheet
     /// <summary>The bounds of a content its presenter aligns without stretching it (<see cref="AlignedContents.Of"/>).</summary>
     public string Aligned(global::Avalonia.Controls.Control control) => _aligned.Of(control);
 
+    /// <summary>Which panels of the write lift their children, each answered once (LAYOUT-312).</summary>
+    public LiftedChildren Lifted { get; } = new();
+
     /// <summary>The translucent control whose state rules are being written, which carry the custom properties its spread opacity reads (<see cref="Opacities"/>).</summary>
     public Opacities? Spreading { get; set; }
 

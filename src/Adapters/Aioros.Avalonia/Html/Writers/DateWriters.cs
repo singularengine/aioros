@@ -24,12 +24,22 @@ internal static class DateWriters
 
         var look = ThemeLooks.Of(picker, "Background", PickerStates);
         look = look with { Css = look.Css + Inset(picker) };
-        var framed = context.Wrapped.Contains(picker) ? picker.BorderThickness.Top + picker.BorderThickness.Bottom : 0;
-        WriteInput(context, new Input(picker, parent, look, context.MinHeight(picker) + framed, "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
+        WriteInput(context, new Input(picker, parent, look, TextHeight(context, picker), "date", NaturalWidth(picker) - picker.Padding.Left - picker.Padding.Right), CalendarDatePicker.SelectedDateProperty, Slots.FormatOf("date"), string.Empty, () =>
         {
             Limit(context, picker, "min", CalendarDatePicker.DisplayDateStartProperty);
             Limit(context, picker, "max", CalendarDatePicker.DisplayDateEndProperty);
         });
+    }
+
+    /// <summary>
+    /// The height Fluent's template gives a calendar date picker: its text box's minimum height, or its field's where
+    /// validation messages wrap it, with the border the text box takes as its margin (<c>Margin="{TemplateBinding BorderThickness}"</c>).
+    /// </summary>
+    private static double TextHeight(HtmlContext context, CalendarDatePicker picker)
+    {
+        ThemeLooks.ExpandTemplates(picker);
+        var text = context.Wrapped.Contains(picker) ? context.MinHeight(picker) : RangeParts.Part<TextBox>(picker, "PART_TextBox")?.MinHeight ?? 0;
+        return text + picker.BorderThickness.Top + picker.BorderThickness.Bottom;
     }
 
     /// <summary>

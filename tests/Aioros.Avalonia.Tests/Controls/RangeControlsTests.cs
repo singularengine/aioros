@@ -539,6 +539,25 @@ public sealed class RangeControlsTests(EngineFixture fixture)
         Assert.Equal("start", ltr);
     }
 
+    [Fact]
+    [Trait("AC", "RANGES-190")]
+    public async Task ACalendarDatePickerIsAsHighAsItsTextBoxAndItsBorderAsync()
+    {
+        const string Body = """
+            <StackPanel Margin="10" Spacing="20" HorizontalAlignment="Left">
+              <CalendarDatePicker Width="200" />
+              <CalendarDatePicker Width="200" MinHeight="70" />
+            </StackPanel>
+            """;
+        var page = await fixture.CompileAsync(Body);
+        var desktop = await fixture.CaptureAsync(Body, width: 240, height: 160);
+        var web = await BrowserLayout.ScreenshotAsync(page, 240, 160);
+
+        Assert.Equal(Borders(desktop), Borders(web));
+    }
+
+    private static int[] Borders(byte[] png) => [.. Enumerable.Range(0, 160).Where(y => Pixels.At(png, 150, y).R < 200)];
+
     private static string Edge(byte[] png, double[] box)
     {
         var (left, right, middle) = ((int)box[0] + 4, (int)box[1] - 4, (int)box[2]);

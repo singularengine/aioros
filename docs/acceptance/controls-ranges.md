@@ -519,7 +519,7 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 
 ### RANGES-187: A date, time or calendar date picker's height follows its minimum and maximum heights
 
-*Precedent: a date or time picker has no height of its own in Fluent's theme but its presenter's (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/DatePicker.xaml:82-97`, `TimePicker.xaml`), and `Layoutable.MeasureCore` clamps its desired height between its `MinHeight` and its `MaxHeight`, the minimum winning (`src/Avalonia.Base/Layout/Layoutable.cs:560-613`), so a picker with a `MinHeight` of 70 is 70 px high and one held by a `MaxHeight` of 24 is 24 px. The web's picker carried a fixed `min-height` of 28 px that overrode both; its least height is now its natural height held by its maximum and raised by its minimum, and none when its height is set or bound. A calendar date picker's least height counted its border twice, as its `MinHeight` already holds it (the input is sized with `box-sizing:border-box`), which a viewbox's scale made 3 px.*
+*Precedent: a date or time picker has no height of its own in Fluent's theme but its presenter's (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/DatePicker.xaml:82-97`, `TimePicker.xaml`), and `Layoutable.MeasureCore` clamps its desired height between its `MinHeight` and its `MaxHeight`, the minimum winning (`src/Avalonia.Base/Layout/Layoutable.cs:560-613`), so a picker with a `MinHeight` of 70 is 70 px high and one held by a `MaxHeight` of 24 is 24 px. The web's picker carried a fixed `min-height` of 28 px that overrode both; its least height is now its natural height held by its maximum and raised by its minimum, and none when its height is set or bound. A calendar date picker's least height counted its border on top of its own `MinHeight`, which a viewbox's scale made 3 px; it is now the height its text box gives it, held by its `MinHeight` (RANGES-190).*
 
 - **Given** the matrix's date and time pickers with a `MinHeight` of 70, a `MaxHeight` of 24, or both, in a grid, an automatic column, a vertical and a horizontal stack, from a style, a binding and a theme, and a calendar date picker with a `MinHeight` of 70 in a viewbox
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
@@ -540,3 +540,11 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Given** the matrix's calendar date picker with a `Padding` of 14,6 in an automatic column, a vertical stack, a left-aligned stack, a dock, a canvas and a grid, from a binding, a style, a local value and a container query
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each picker's box and the color at its left are the desktop's, the native fields' text within its shipped limit.
+
+### RANGES-190: A calendar date picker is as high as its text box and its border
+
+*Precedent: Fluent's calendar date picker draws its text box inside its border, with the border's thickness as the text box's margin (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/CalendarDatePicker.xaml:82-95`), and the text box's `MinHeight` of 32 (`src/Avalonia.Themes.Fluent/Controls/TextBox.xaml:105`, `Accents/BaseResources.xaml:99`) makes the picker 34 px high, above its own `MinHeight` of 32; a larger `MinHeight` wins, as `Layoutable.MeasureCore` clamps the desired height (`src/Avalonia.Base/Layout/Layoutable.cs:560-613`). The web's input took only the picker's `MinHeight`, 2 px short of the desktop's, which the lab's Calendar app showed in a stretched picker.*
+
+- **Given** a calendar date picker with Fluent's heights and one with a `MinHeight` of 70 in a vertical stack
+- **When** each is rendered by Avalonia and by Chromium
+- **Then** the rows of each picker's top and bottom borders are the desktop's.

@@ -34,16 +34,19 @@ public sealed partial class ProductionAppTests
             using var handler = new HttpClientHandler { CookieContainer = new CookieContainer() };
             using var client = new HttpClient(handler) { BaseAddress = new Uri(origin), Timeout = Timeout.InfiniteTimeSpan };
             var (pages, posts) = await OffPlanCrawl.RunAsync(client, CrawledPages, cancellation);
+            server.Refresh();
+            var peak = server.PeakWorkingSet64 / (1024 * 1024);
             await StopAsync(server);
             var lines = (await File.ReadAllLinesAsync(log, cancellation)).Select(static line => line.Split('\t')).ToList();
             var engine = lines.Where(static line => line[2] == "engine").ToList();
             var share = lines.Count == 0 ? 0 : 100.0 * (lines.Count - engine.Count) / lines.Count;
-            var report = $"{app}: {pages} pages, {posts} posts, {lines.Count} page requests, {share.ToString("0.0", CultureInfo.InvariantCulture)}% on the plan, {engine.Count} answered by the engine:\n"
+            var report = $"{app}: {pages} pages, {posts} posts, {lines.Count} page requests, {share.ToString("0.0", CultureInfo.InvariantCulture)}% on the plan, {engine.Count} answered by the engine, {peak} MB at the server's peak:\n"
                 + string.Join('\n', engine.GroupBy(static line => string.Join(' ', line[0], line[1], line[3], line.ElementAtOrDefault(6) ?? "-"), StringComparer.Ordinal).OrderBy(static group => group.Key, StringComparer.Ordinal).Select(static group => $"  {group.Count()} x {group.Key}"));
 
             Assert.True(lines.Count >= floor.GetProperty("requests").GetInt32(), report);
             Assert.True(share >= floor.GetProperty("planPercent").GetDouble(), report);
             Assert.True(engine.Count <= floor.GetProperty("engine").GetInt32(), report);
+            Assert.True(peak <= floor.GetProperty("peakMB").GetInt32(), report);
         }
         finally
         {

@@ -1,4 +1,4 @@
 {
-  "Gallery": { "requests": 110, "planPercent": 94.5, "engine": 6 },
-  "Showcase": { "requests": 532, "planPercent": 99.6, "engine": 2 }
+  "Gallery": { "requests": 110, "planPercent": 94.5, "engine": 6, "peakMB": 0 },
+  "Showcase": { "requests": 532, "planPercent": 99.6, "engine": 2, "peakMB": 0 }
 }

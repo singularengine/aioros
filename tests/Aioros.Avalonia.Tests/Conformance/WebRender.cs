@@ -70,11 +70,12 @@ internal sealed class WebRender : IAsyncDisposable
             return r > l && b > t ? [l, t, r - l, b - t] : [0, 0, 0, 0]
           }
           const lines = e => {
+            const s = getComputedStyle(e), bottom = s.overflowY === 'visible' ? Infinity : e.getBoundingClientRect().bottom - parseFloat(s.borderBottomWidth)
             const tops = new Set(), walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
             for (let n = walker.nextNode(); n; n = walker.nextNode()) {
               if (!n.textContent.trim()) continue
               const range = document.createRange(); range.selectNodeContents(n)
-              for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) tops.add(Math.round(r.top))
+              for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0 && r.top < bottom - 0.5) tops.add(Math.round(r.top))
             }
             return tops.size
           }
@@ -91,8 +92,11 @@ internal sealed class WebRender : IAsyncDisposable
           const texts = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
           for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             if (!n.textContent.trim() || !n.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
-            const range = document.createRange(); range.selectNodeContents(n)
-            const rects = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0)
+            const own = getComputedStyle(n.parentElement), drawn = own.overflowY === 'visible' ? Infinity : n.parentElement.getBoundingClientRect().bottom - parseFloat(own.borderBottomWidth)
+            const rects = [...n.textContent.matchAll(/\S+/g)].flatMap(word => {
+              const range = document.createRange(); range.setStart(n, word.index); range.setEnd(n, word.index + word[0].length)
+              return [...range.getClientRects()]
+            }).filter(r => r.width > 0 && r.height > 0 && r.top < drawn - 0.5)
             if (!rects.length) continue
             const l = Math.min(...rects.map(r => r.left)), t = Math.min(...rects.map(r => r.top))
             const seen = visible(n.parentElement, [l, t, Math.max(...rects.map(r => r.right)) - l, Math.max(...rects.map(r => r.bottom)) - t], null)
@@ -104,6 +108,22 @@ internal sealed class WebRender : IAsyncDisposable
             const pseudo = '::-webkit-textfield-decoration-container'
             const rule = all(rules).find(r => r.selectorText?.endsWith(pseudo) && r.style.alignItems && f.matches(r.selectorText.slice(0, -pseudo.length)))
             return rule ? rule.style.alignItems : 'center'
+          }
+          const wrapped = (f, s, value, x0, y0, sx, sy) => {
+            const m = document.createElement('div'), t = document.createElement('span')
+            m.style.setProperty('all', 'initial'); t.style.setProperty('all', 'initial'); m.style.display = 'block'; t.style.font = 'inherit'; t.style.letterSpacing = t.style.whiteSpace = t.style.overflowWrap = t.style.wordBreak = t.style.lineHeight = 'inherit'
+            for (const p of ['font', 'letterSpacing', 'lineHeight', 'whiteSpace', 'overflowWrap', 'wordBreak', 'textAlign', 'direction', 'tabSize']) m.style[p] = s[p]
+            m.style.position = 'absolute'; m.style.visibility = 'hidden'; m.style.left = m.style.top = '0'; m.style.padding = m.style.border = '0'; m.style.boxSizing = 'content-box'
+            m.style.width = (f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)) + 'px'
+            t.textContent = value; m.append(t); document.body.append(m)
+            const o = m.getBoundingClientRect(), rs = [...value.matchAll(/\S+/g)].flatMap(word => {
+              const range = document.createRange(); range.setStart(t.firstChild, word.index); range.setEnd(t.firstChild, word.index + word[0].length)
+              return [...range.getClientRects()]
+            }).filter(r => r.width > 0)
+            m.remove()
+            if (!rs.length) return [x0, y0, 0, 0]
+            const [l, tp] = [Math.min(...rs.map(r => r.left)), Math.min(...rs.map(r => r.top))], [r, b] = [Math.max(...rs.map(r => r.right)), Math.max(...rs.map(r => r.bottom))]
+            return [x0 + (l - o.left) * sx, y0 + (tp - o.top) * sy, (r - l) * sx, (b - tp) * sy]
           }
           const canvas = document.createElement('canvas').getContext('2d')
           for (const f of document.querySelectorAll('input:not([type]),input[type=text],input[type=number],input[type=search],input[type=email],input[type=password],textarea,select')) {
@@ -121,7 +141,7 @@ internal sealed class WebRender : IAsyncDisposable
             const left = align === 'center' ? (x0 + x1 - width) / 2 : align === 'right' ? x1 - width : x0
             const field = f.tagName === 'SELECT' ? (CSS.supports('appearance', 'base-select') ? ({ start: 'flex-start', 'flow-start': 'flex-start', 'flex-start': 'flex-start', end: 'flex-end', 'flow-end': 'flex-end', 'flex-end': 'flex-end' }[s.alignItems.replace('safe ', '')] ?? 'center') : 'center') : fielded(f)
             const top = f.tagName === 'TEXTAREA' || field === 'flex-start' ? y0 : field === 'flex-end' ? y1 - line : (y0 + y1 - line) / 2
-            const seen = visible(f, [left, top, width, line], null)
+            const seen = visible(f, f.tagName === 'TEXTAREA' ? wrapped(f, s, value.trim(), x0, y0, sx, sy) : [left, top, width, line], null)
             if (seen[2] > 0 && seen[3] > 0) texts.push({ text: value.trim(), box: seen })
           }
           const html = {}

@@ -46,6 +46,7 @@ internal static class ShapeWriters
         var style = context.Box(shape, parent, size: false);
         style.Append("flex-shrink:0;");
         style.Append(stretched ? Across(shape) : Unscaled(style));
+        style.Append(Arranged(shape, parent, stretched || laidOut is not null));
         if (!stretched && laidOut is null && shape.StrokeThickness > 0)
         {
             (view, width, height) = Thin(style, view, width, height);
@@ -407,6 +408,28 @@ internal static class ShapeWriters
     public static string Across(Shape shape) =>
         !double.IsNaN(shape.Width) || shape.HorizontalAlignment != HorizontalAlignment.Stretch ? string.Empty
         : shape.Stretch == Stretch.Fill || !double.IsNaN(shape.Height) ? $"width:{BoxStyles.Slot(shape)};" : $"width:{BoxStyles.Slot(shape)};height:auto;";
+
+    /// <summary>
+    /// The box of an unstretched shape on each axis it stretches on in a bounded slot: Avalonia arranges it at the slot inside
+    /// its margin (<c>Layoutable.ArrangeCore</c>) while its geometry keeps its own coordinates, so its box is the slot's and
+    /// its drawing stays at its corner, where an SVG keeps the size of its attributes.
+    /// </summary>
+    private static string Arranged(Shape shape, ParentKind parent, bool sized)
+    {
+        if (sized)
+        {
+            return string.Empty;
+        }
+
+        var across = shape.HorizontalAlignment == HorizontalAlignment.Stretch && double.IsNaN(shape.Width)
+            && parent is ParentKind.Column or ParentKind.Single or ParentKind.Overlay or ParentKind.Dock or ParentKind.Grid or ParentKind.Uniform
+            && !MeasureRoom.Unbounded(shape, horizontal: true);
+        var down = shape.VerticalAlignment == VerticalAlignment.Stretch && double.IsNaN(shape.Height)
+            && parent is ParentKind.Row or ParentKind.Single or ParentKind.Overlay or ParentKind.Dock or ParentKind.Grid or ParentKind.Uniform
+            && !MeasureRoom.Unbounded(shape, horizontal: false);
+        var sides = BoundStyles.Margin(shape) ? 0 : shape.Margin.Top + shape.Margin.Bottom;
+        return (across ? $"width:{BoxStyles.Slot(shape)};" : string.Empty) + (down ? $"height:{(sides == 0 ? "100%" : $"calc(100% - {CssValues.Px(sides)})")};" : string.Empty);
+    }
 
     /// <summary>A stretched view box with no extent on an axis (a flat series) given one, so it draws as Avalonia scales it to nothing at the box's edge instead of disabling the SVG.</summary>
     private static Rect Flat(Rect view) => new(view.X, view.Y, view.Width > 0 ? view.Width : 1, view.Height > 0 ? view.Height : 1);

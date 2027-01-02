@@ -51,7 +51,7 @@ internal static partial class FieldLooks
         var minHeight = context.Wrapped.Contains(owner) ? context.MinHeight(owner) : Math.Max(owner.MinHeight, field.MinHeight);
         style.Append(minHeight > 0 ? $"min-height:{CssValues.Px(minHeight)};" : string.Empty);
         style.Append(PartMinWidth(owner, field));
-        style.Append(Aligned(field.TextAlignment));
+        style.Append(TextPlace(owner, field));
         var rules = StateRules(context, look, normal.Thickness, framed);
         return (CssValues.Join(baseClass, framed ? rules : CssValues.Join(rules, TextClass(context, field))), style);
     }
@@ -68,6 +68,29 @@ internal static partial class FieldLooks
 
     private static string StateRules(HtmlContext context, StateLook? look, Thickness thickness, bool framed) =>
         look is null ? string.Empty : context.Sheet.Rules(Rules(look, thickness).Select(rule => framed ? (Framing(rule.Selector), rule.Rule) : rule));
+
+    /// <summary>
+    /// Where a one-line field's text sits by its content alignment: Fluent's template aligns its <c>TextPresenter</c> by
+    /// the box's <c>HorizontalContentAlignment</c> (<c>TextBox.xaml:180</c>), and the scroll viewer arranges its content no
+    /// narrower than its viewport, so a centered or right aligned text is drawn there whatever its <c>TextAlignment</c>.
+    /// </summary>
+    private static string TextPlace(Control owner, TextBox field) => (Spun(owner) ? null : Placed(field)) ?? Aligned(field.TextAlignment);
+
+    /// <summary>
+    /// Whether a number box is as wide as its text and its spinner: not stretched across a bounded room and no wider at
+    /// least than its spinner panel, two <c>RepeatButton</c>s of <c>MinWidth="34"</c> (<c>ButtonSpinner.xaml:95-127</c>),
+    /// so its text has no room to be placed in.
+    /// </summary>
+    private static bool Spun(Control owner) =>
+        owner is NumericUpDown { ShowButtonSpinner: true } box && double.IsNaN(box.Width) && box.MinWidth <= 68
+        && (box.HorizontalAlignment != HorizontalAlignment.Stretch || Writers.MeasureRoom.Unbounded(box, horizontal: true));
+
+    private static string? Placed(TextBox field) => field is { AcceptsReturn: false } ? field.HorizontalContentAlignment switch
+    {
+        HorizontalAlignment.Center => "text-align:center;",
+        HorizontalAlignment.Right => "text-align:end;",
+        _ => null,
+    } : null;
 
     private static string Aligned(TextAlignment alignment) => alignment switch
     {

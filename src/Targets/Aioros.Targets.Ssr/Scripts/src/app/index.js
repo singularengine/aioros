@@ -1113,7 +1113,19 @@ let enterField = null;
 window.addEventListener("keydown", () => enterField = null, true);
 window.addEventListener("keydown", e => {
   const t = e.target;
-  enterField = e.key === "Enter" && !e.defaultPrevented && !e.isComposing && t.matches && t.matches("input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file])") ? t : null;
+  enterField = e.key === "Enter" && !e.defaultPrevented && !e.isComposing && t.matches && t.matches("input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file]),textarea[data-aioros-line]") ? t : null;
+  enterField?.matches("textarea") && (e.preventDefault(), t.form?.requestSubmit());
+});
+document.addEventListener("beforeinput", e => {
+  const t = e.target;
+  if (!t.matches?.("textarea[data-aioros-line]")) return;
+  const text = e.inputType === "insertFromPaste" || e.inputType === "insertFromDrop" ? e.data ?? e.dataTransfer?.getData("text/plain") ?? "" : "",
+    cut = text.split(/[\r\n]/)[0];
+  if (e.inputType !== "insertLineBreak" && e.inputType !== "insertParagraph" && cut === text) return;
+  e.preventDefault();
+  if (!cut) return;
+  t.setRangeText(cut, t.selectionStart, t.selectionEnd, "end");
+  t.dispatchEvent(new Event("input", { bubbles: true }));
 });
 window.addEventListener("keyup", () => enterField = null);
 document.addEventListener("submit", async e => {

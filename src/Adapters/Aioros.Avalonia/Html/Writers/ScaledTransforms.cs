@@ -27,13 +27,55 @@ internal static class ScaledTransforms
     {
         var (x, y) = (CssValues.Num(matrix.M11), CssValues.Num(matrix.M22));
         var inner = child.DesiredSize;
-        style.Append(CultureInfo.InvariantCulture, $"position:relative;min-width:{CssValues.Px(inner.Width * matrix.M11)};min-height:{CssValues.Px(inner.Height * matrix.M22)};");
+        style.Append("position:relative;").Append(Least(control, inner.Width * matrix.M11, horizontal: true)).Append(Least(control, inner.Height * matrix.M22, horizontal: false));
         var mirrored = LayoutWriters.RightToLeft(control);
         var room = new StringBuilder(Room(child, mirrored)).Append(CultureInfo.InvariantCulture, $"width:calc(100% / {x});height:calc(100% / {y});");
         var scaled = new StringBuilder(Scaled(child, mirrored)).Append(Offsets(child, x, y, mirrored)).Append(CultureInfo.InvariantCulture, $"transform:scale({x},{y});");
         context.Plan.Literal($"<div class=\"{context.Classes(control, null, style)}\"><div class=\"{context.Sheet.Class(null, room)}\"><div class=\"{context.Sheet.Class(null, new StringBuilder(Holder(child, mirrored)))}\"><div class=\"{context.Sheet.Class("c", scaled)}\">");
         context.Write(child, ParentKind.Single);
         context.Plan.Literal("</div></div></div></div>");
+    }
+
+    /// <summary>
+    /// The control's size on an axis: its own <c>Width</c> or <c>Height</c>, which Avalonia's <c>MeasureCore</c> takes over the
+    /// scaled child; else at least the scaled child within its limits, the minimum winning over the maximum, and, where the
+    /// control is measured with bounded room across, no wider than its slot, since <c>LayoutTransformControl</c> measures its
+    /// child in the room the transform leaves and wants no more than that (<c>LayoutTransformControl.MeasureOverride</c>).
+    /// </summary>
+    private static string Least(LayoutTransformControl control, double scaled, bool horizontal)
+    {
+        var (name, own, property, least, most) = horizontal
+            ? ("width", control.Width, Layoutable.WidthProperty, control.MinWidth, control.MaxWidth)
+            : ("height", control.Height, Layoutable.HeightProperty, control.MinHeight, control.MaxHeight);
+        if (!double.IsNaN(own) && !LocalBindings.IsBound(control, property))
+        {
+            return $"{name}:{CssValues.Px(own)};";
+        }
+
+        var held = CssValues.Px(Math.Max(Math.Min(scaled, most), least));
+        return horizontal && Measured(control) is { } room
+            ? $"min-width:max({CssValues.Px(least)},min({held},{room}));"
+            : $"min-{name}:{held};";
+    }
+
+    /// <summary>
+    /// The room the control is measured in across: the length of the ancestor that bounds it, less the control's margin, or
+    /// its slot where the room comes from the window; none where it is measured without bounds.
+    /// </summary>
+    private static string? Measured(LayoutTransformControl control)
+    {
+        if (MeasureRoom.Unbounded(control, horizontal: true))
+        {
+            return null;
+        }
+
+        var bound = MeasureRoom.Bound(control, horizontal: true);
+        if (double.IsFinite(bound))
+        {
+            return CssValues.Px(Math.Max(0, bound - control.Margin.Left - control.Margin.Right));
+        }
+
+        return BoxStyles.Slot(control);
     }
 
     /// <summary>The same around a scale the model gives, each size, offset and the transform a slot of the scale.</summary>

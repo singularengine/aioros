@@ -100,7 +100,7 @@ internal static class RangeWriters
         var progress = ProgressClass(context.Sheet, bar);
         if (!bar.ShowProgressText)
         {
-            WriteProgressElement(context, bar, progress, style);
+            WriteProgressElement(context, bar, progress, style.Append(Inset(bar)));
             return;
         }
 
@@ -123,6 +123,24 @@ internal static class RangeWriters
         }
 
         context.Plan.Literal("</span></div>");
+    }
+
+    /// <summary>
+    /// The bar's padding, the margin Fluent's template gives its indicator (<c>ProgressBar.xaml:52-56</c>), inside the track,
+    /// whose indicator is as wide as its value's share of the room it leaves (<c>ProgressBar.UpdateIndicator</c>), as the
+    /// <c>progress</c> element's value fills its content box; a bar with no height of its own is as tall as the padding and
+    /// no less than its minimum height, as the template's root measures the indicator's margin. A bound padding is its
+    /// inline slot (<see cref="BoundStyles.Slots"/>), the border box then no shorter than it.
+    /// </summary>
+    private static string Inset(ProgressBar bar)
+    {
+        if (bar.Padding == default || bar.Orientation != Orientation.Horizontal || LocalBindings.IsBound(bar, TemplatedControl.PaddingProperty))
+        {
+            return string.Empty;
+        }
+
+        var height = double.IsNaN(bar.Height) ? $"height:{CssValues.Px(Math.Max(bar.MinHeight, bar.Padding.Top + bar.Padding.Bottom))};" : string.Empty;
+        return CssValues.Padding(bar.Padding) + height;
     }
 
     /// <summary>The <c>progress</c> element: the control's root when <paramref name="style"/> is given, else inside the root that also holds its text.</summary>

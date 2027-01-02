@@ -70,8 +70,8 @@ public sealed partial class LabRenderTests(EngineFixture fixture)
             </ItemsControl>
             """, await ChartAsync());
 
-        Assert.Contains("style=\"background:linear-gradient(135deg,#ff0000 0%,#0000ff 100%)\"><div class=\"k", html, StringComparison.Ordinal);
-        Assert.Contains("style=\"background:linear-gradient(135deg,#ff0000 0%,#008000 100%)\"><div class=\"k", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"background:linear-gradient(135deg,#ff0000 0%,#0000ff 100%)\"><div class=\"tu k", html, StringComparison.Ordinal);
+        Assert.Contains("style=\"background:linear-gradient(135deg,#ff0000 0%,#008000 100%)\"><div class=\"tu k", html, StringComparison.Ordinal);
     }
 
     [Fact]

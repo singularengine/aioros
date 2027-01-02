@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -133,6 +134,9 @@ internal static class TextWriters
         context.Plan.Text(format.Apply(target.GetValue(property)));
     }
 
+    /// <summary>Whether the control is a text that wraps its lines, whose bound <c>MaxHeight</c> its class holds to whole lines (<see cref="WholeLines"/>).</summary>
+    internal static bool Wraps(Control control) => control is TextBlock { TextWrapping: not TextWrapping.NoWrap };
+
     /// <summary>The text's <see cref="Web.TextWrapProperty"/> as CSS's <c>text-wrap</c>, when it is a value CSS knows.</summary>
     internal static string TextWrap(Control control) => Web.GetTextWrap(control) is "balance" or "pretty" ? $"text-wrap:{Web.GetTextWrap(control)};" : string.Empty;
 
@@ -151,12 +155,34 @@ internal static class TextWriters
     /// The least height of a text, which Avalonia lays out one line tall even with nothing to show
     /// (<c>TextBlock.MeasureOverride</c> measures its text layout, whose empty line keeps the font's line height; Shelf's
     /// empty notice), where an empty element has none: one line of its own line height (<c>1lh</c>) with its padding, for
-    /// every text whose height is not set or capped, so its look is the same whatever text the model gives it.
+    /// every text whose height is not set or capped, so its look is the same whatever text the model gives it. Inside an
+    /// ancestor that holds its height it is the empty text's alone (<c>:empty</c>, a class of its own): a text with
+    /// something to show is arranged there in a smaller slot and clipped at its bounds as Avalonia clips it
+    /// (<c>TextBlock.ArrangeOverride</c>), which a least height would push past the slot.
     /// </summary>
-    private static string Unwritten(TextBlock text) =>
-        double.IsNaN(text.Height) && double.IsPositiveInfinity(text.MaxHeight) && text.MinHeight == 0
-            ? text.Padding.Top + text.Padding.Bottom is var padding and > 0 ? $"min-height:calc(1lh + {CssValues.Px(padding)});" : "min-height:1lh;"
-            : string.Empty;
+    private static (string? Class, string Style) Unwritten(StyleSheet sheet, TextBlock text)
+    {
+        if (!double.IsNaN(text.Height) || !double.IsPositiveInfinity(text.MaxHeight) || text.MinHeight != 0)
+        {
+            return (null, string.Empty);
+        }
+
+        var padding = text.Padding.Top + text.Padding.Bottom;
+        var least = padding > 0 ? $"min-height:calc(1lh + {CssValues.Px(padding)});" : "min-height:1lh;";
+        if (!HeldHigh(text))
+        {
+            return (null, least);
+        }
+
+        var name = padding > 0 ? "tu" + CssValues.Hash(CssValues.Px(padding)) : "tu";
+        sheet.AddRule(name, $".{name}:empty{{{least}}}\n");
+        return (name, string.Empty);
+    }
+
+    private static bool HeldHigh(Control text) =>
+        text.GetVisualAncestors().OfType<Layoutable>().TakeWhile(static ancestor => ancestor is not TopLevel).Any(static ancestor =>
+            !double.IsNaN(ancestor.Height) || double.IsFinite(ancestor.MaxHeight)
+            || LocalBindings.IsBound(ancestor, Layoutable.HeightProperty) || LocalBindings.IsBound(ancestor, Layoutable.MaxHeightProperty));
 
     private static void WriteText(HtmlContext context, TextBlock text, ParentKind parent, string? baseClass, string? extra, Format? format)
     {
@@ -174,12 +200,13 @@ internal static class TextWriters
         style.Append(WholeLines(text));
         style.Append(Aligned(text.TextAlignment));
         style.Append(LineHeight(text));
-        style.Append(Unwritten(text));
+        var least = Unwritten(context.Sheet, text);
+        style.Append(least.Style);
         style.Append(TextDecoration(text));
         style.Append(Features(text));
         style.Append(extra);
         context.Plan.Literal($"<{tag}{AutomationSemantics.Attributes(context, text, tag)}");
-        context.Root(text, Shimmers.Mark(text, context.Sheet, baseClass), style);
+        context.Root(text, CssValues.Join(Shimmers.Mark(text, context.Sheet, baseClass), least.Class), style);
         context.Plan.Literal(Panels.WrappedTexts.Mark(context, text) + ">");
         WriteContent(context, text, format);
         context.Plan.Literal($"</{tag}>");
@@ -264,19 +291,36 @@ internal static class TextWriters
     /// in that height (<c>TextBlock.CreateTextLayout</c>) and the layout stops before the first line that would pass it,
     /// keeping one at least (<c>TextLayout</c>'s height limit), so the box is as tall as those lines and the next line is
     /// not drawn; with trimming, the last line kept ends in an ellipsis. CSS rounds the room down to whole line heights
-    /// and clips the rest (TEXT-234). A bound limit is left to its slot.
+    /// and clips the rest (TEXT-234). A bound limit is its slot's custom property, rounded down the same way. The room is
+    /// the height Avalonia measures the text in, its <c>Height</c> or <c>MaxHeight</c> held to its <c>MinHeight</c>
+    /// (<c>Layoutable.MeasureCore</c>'s <c>MinMax</c>); a box its height or its minimum keeps taller than those lines draws
+    /// no more of them: its bottom padding becomes a transparent border reaching down to its height, which the clip leaves
+    /// out where it would show the next line's top.
     /// </summary>
+    private static bool SizeBound(TextBlock text) =>
+        LocalBindings.IsBound(text, Layoutable.HeightProperty) || LocalBindings.IsBound(text, Layoutable.MinHeightProperty) || LocalBindings.IsBound(text, Layoutable.MaxHeightProperty);
+
     private static string WholeLines(TextBlock text)
     {
-        if (text.TextWrapping == TextWrapping.NoWrap || !double.IsFinite(text.MaxHeight) || LocalBindings.IsBound(text, Layoutable.MaxHeightProperty))
+        var padding = text.Padding.Top + text.Padding.Bottom;
+        if (text.TextWrapping != TextWrapping.NoWrap && LocalBindings.IsBound(text, Layoutable.MaxHeightProperty))
+        {
+            return $"max-height:calc(max(1lh,round(down,calc(var({BoundStyles.WholeLines}) - {CssValues.Px(padding)}),1lh)) + {CssValues.Px(padding)});overflow:hidden;";
+        }
+
+        var most = Math.Max(Math.Min(double.IsNaN(text.Height) ? double.PositiveInfinity : text.Height, text.MaxHeight), text.MinHeight);
+        if (text.TextWrapping == TextWrapping.NoWrap || !double.IsFinite(most) || SizeBound(text))
         {
             return string.Empty;
         }
 
-        var padding = text.Padding.Top + text.Padding.Bottom;
-        var room = Math.Max(0, text.MaxHeight - padding);
+        var room = Math.Max(0, most - padding);
         var lines = $"max(1lh,round(down,{CssValues.Px(room)},1lh))";
-        var height = $"max-height:calc({(text.MaxLines > 0 ? $"min({text.MaxLines}lh,{lines})" : lines)} + {CssValues.Px(padding)});overflow:hidden;";
+        var kept = text.MaxLines > 0 ? $"min({text.MaxLines}lh,{lines})" : lines;
+        var floor = double.IsNaN(text.Height) ? text.MinHeight : most;
+        var height = floor > 0 && !LocalBindings.IsBound(text, TextBlock.PaddingProperty)
+            ? $"max-height:max(calc({kept} + {CssValues.Px(padding)}),{CssValues.Px(floor)});overflow:hidden;padding-bottom:0;border-bottom:max({CssValues.Px(text.Padding.Bottom)},calc({CssValues.Px(floor - text.Padding.Top)} - {kept})) solid transparent;"
+            : $"max-height:calc({kept} + {CssValues.Px(padding)});overflow:hidden;";
         if (text.TextTrimming == TextTrimming.None || (double.IsNaN(text.LineHeight) ? LineSpacing.Line(text, text.FontSize) : text.LineHeight) is not { } line || line <= 0)
         {
             return height;

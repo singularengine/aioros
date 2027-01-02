@@ -348,9 +348,9 @@ public sealed class ButtonControlsTests(EngineFixture fixture)
             </StackPanel>
             """);
 
-        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\"><span class=\"ddt\">Sort</span><svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m1\" class=\"[^\"]+\" style=\"anchor-name:--m1\"><span class=\"ddt k[0-9a-f]+\">Sort</span><svg[^>]*><path d=\"M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z\"/></svg></button><div popover id=\"m1\" role=\"menu\" data-aioros-overlay data-aioros-outside=\"close\" class=\"menu k[0-9a-f]+\"", html);
         Assert.Matches("<a role=\"menuitem\" tabindex=\"-1\" class=\"mi [^\"]+\" href=\"\\?sort=name\"><span class=\"mh olt\">By name</span></a>", html);
-        Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*><span class=\"ddt\">Info</span><svg.*?</button><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
+        Assert.Matches("<button type=\"button\" popovertarget=\"m2\"[^>]*><span class=\"ddt k[0-9a-f]+\">Info</span><svg.*?</button><div popover id=\"m2\" role=\"dialog\" data-aioros-outside=\"close\" class=\"fly [^\"]+\" style=\"[^\"]+\"><div[^>]*>Hello</div></div>", html);
         Assert.Contains("name=\"f0\"", html, StringComparison.Ordinal);
     }
 

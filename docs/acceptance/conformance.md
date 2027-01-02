@@ -66,3 +66,18 @@ The generated, per-control comparison of the desktop and the web (`tests/Aioros.
 - **When** the case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** the text is shown on both, with its box and its visible box as the desktop's.
 
+### CONFORMANCE-08: A text area's text is read as the lines it wraps into
+
+*Precedent: the web reader measured a field's text with a canvas's `measureText`, one line long, as an `<input>` draws it; a `<textarea>` wraps its value inside its content box (HTML, the `textarea` element's `wrap` attribute, soft by default), as Avalonia's `TextPresenter` wraps a box's text by its `TextWrapping`. A text area's text is now read by laying its value out at the text area's inner width with its computed font, spacing and wrapping, each word's rectangle taken and the union placed at the content box's corner.*
+
+- **Given** a 150 px multi-line text box that wraps a text longer than its width, left in a stack at 390 px
+- **When** the case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the box's text is read as the desktop's wrapped lines, its box within 2 px of the desktop's.
+
+### CONFORMANCE-09: A text's lines and box are those its own clip leaves drawn, without its spaces
+
+*Precedent: the desktop reads a text block's lines from its text layout (`TextLayout.TextLines`), which stops before the first line its height would pass (Avalonia 12.2.1 `src/Avalonia.Base/Media/TextFormatting/TextLayout.cs:620-635`), and its box from the glyphs of those lines, without a line's trailing space. Chromium lays every line out and hides those past the element's clip, and a preserved space at a line's end has its own rectangle (CSS Text 3 §4.1.3, hanging white space), so the reader counted hidden lines and a space past the last glyph. A text's words are now measured alone, and a line below the text's own clip is neither counted nor measured.*
+
+- **Given** a wrapping text block and a selectable text block held to 24 px in a vertical stack and a grid at 390 px, one 40 px high with its limits, trimmed with an ellipsis
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text shows the desktop's number of lines, and its box is the desktop's within 2 px.

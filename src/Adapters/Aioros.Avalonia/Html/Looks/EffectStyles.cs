@@ -67,6 +67,20 @@ internal static class EffectStyles
     /// <summary>The custom property a bound blur's deviation is written to in the element's inline style, which its filter reads.</summary>
     public const string BoundBlur = "--aioros-blur";
 
+    /// <summary>A bound clip geometry as its clip path, and a blur's bound radius as the deviation its filter reads (<see cref="BoundBlur"/>).</summary>
+    public static IEnumerable<InlineSlot> Slots(Control control)
+    {
+        if (BoundClip(control))
+        {
+            yield return new InlineSlot("clip-path", Visual.ClipProperty, Plans.ValueFormat.ClipPath, string.Empty);
+        }
+
+        if (control.Effect is BlurEffect blur && Plans.LocalBindings.IsBound(blur, BlurEffect.RadiusProperty))
+        {
+            yield return new InlineSlot(BoundBlur, BlurEffect.RadiusProperty, Plans.ValueFormat.BlurSigma, "px") { Target = blur };
+        }
+    }
+
     /// <summary>The deviation Skia blurs a radius with.</summary>
     public static double Sigma(double radius) => radius <= 0 ? 0 : (0.288675f * (float)radius) + 0.5f;
 

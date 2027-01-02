@@ -4,6 +4,20 @@ Every notable change to Aioros, its packages and its templates. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- More controls are drawn on the web where the desktop draws them (conformance round 12, the matrix's failures from 355 to 109):
+  - a tree view keeps its margin, padding and least width, and scrolls its items within its height;
+  - a split button's part with no padding draws none, and a drop-down button's padding and content alignment are its content's;
+  - a menu bar's height and a layout transform control's size are held by their limits, the transform no wider than its room;
+  - a headered content control places its texts by its content alignment;
+  - inside a box that holds its height, only an empty text keeps a line's height;
+  - a text's bound padding is drawn, and a wrapping text shows only the whole lines of the height it is measured in;
+  - an auto complete box held off its text box's size draws its field centered in its box;
+  - a text box's and a number box's text follows its content alignment;
+  - a one-line text box that wraps its text grows a line at a time, as a text area that takes no line break and submits on Enter;
+  - a progress bar's padding insets its value, a shape is stretched to its slot, and a stretched control under a bound maximum height is centered.
+
 ## [0.1.0-preview.19] - 2027-01-02
 
 This version carries a page's view-model state as a snapshot of its whole graph, runs a page's own event handlers on the web, and brings the controls closer to the desktop, measured by a conformance matrix that compares every done control with Avalonia's render element by element. Read **Breaking** before upgrading: an installed app and its server must both be this version, since the installed app's live stream now watches only keys named with their seals; every templated control clips at its bounds, plain text is no longer selectable, an inline `SplitView` no longer collapses below a width unless the app sets one, and a website refuses a page view model registered as a singleton.

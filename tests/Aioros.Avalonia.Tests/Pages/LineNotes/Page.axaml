@@ -1,0 +1,8 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:m="using:Aioros.Avalonia.Tests.Models" x:DataType="m:MessageBox">
+  <StackPanel>
+    <ItemsControl ItemsSource="{Binding Sent}" />
+    <TextBox TextWrapping="Wrap" Width="160" HorizontalAlignment="Left" Text="{Binding Text}" />
+    <Button Content="Send" IsDefault="True" Command="{Binding SendCommand}" />
+  </StackPanel>
+</UserControl>

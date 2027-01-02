@@ -926,3 +926,19 @@ Buttons, toggles and links (`src/Adapters/Aioros.Avalonia/Html/Families/ButtonsF
 - **Given** button spinners 200 px wide whose text is aligned `Center` and `Right`, and one 150 px wide and 60 px tall whose text is longer than its width
 - **When** the page is written and laid out in Chromium beside Avalonia's render
 - **Then** every text starts where Avalonia places it, within 2 px, the long one on one line in the middle of the spinner.
+
+### BUTTONS-366: A split button's part with no padding draws none
+
+*Precedent: Fluent's `SplitButton` gives its primary button the split button's `Padding` and its secondary button none (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/SplitButton.xaml:160`, `:180`), each part's content presenter drawing exactly that. The web's parts are `<button>`s, whose user agent padding (1 px by 6 px in Chromium) stayed where the part's padding was zero, so a split button with `Padding="0"` was 12 px wider than on the desktop. A part with no padding now writes `padding:0`.*
+
+- **Given** the matrix's split button with a `Padding` of `0` in an automatic column (style), a horizontal stack (bound) and a left-aligned stack (style), at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the split button's box and its text are where the desktop draws them, within 2 px.
+
+### BUTTONS-367: A drop-down button's content presenter carries its padding and alignment
+
+*Precedent: Fluent's `DropDownButton` template puts the button's `Padding` on its `PART_ContentPresenter`, which places the content by the button's content alignment, and its chevron in a `PathIcon` with a right margin of 10 px beside it (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/DropDownButton.xaml:44-62`). The web wrote the padding on the button with the chevron's 10 px in place of its right side, so a bound padding, written inline over the class, replaced the chevron's margin, and its text took the button's centered alignment from the user agent style. The text's box now carries the padding, set or bound, and the content alignment; the button keeps only the chevron's margin.*
+
+- **Given** the matrix's drop-down button 150 px wide with a bound `Padding` of `14,6` aligned right in a grid and 150 px wide in an automatic column at 390 px, 150 px wide with a `Padding` of `0` in an automatic column and with a bound `Padding` of `0` in a horizontal stack at 1600 px, and with a bound `Padding` of `14,6` in a dock panel at 1600 px, stretched and not
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the button's box and its text are where the desktop draws them, within 2 px.

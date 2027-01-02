@@ -26,7 +26,7 @@ internal static class MenuBarWriters
 
         var style = context.Box(menu, parent);
         BoxStyles.Fill(style, menu.Background, menu.BorderBrush, menu.BorderThickness, menu.CornerRadius, menu.Padding);
-        style.Append(double.IsNaN(menu.Height) ? string.Empty : $"min-height:{CssValues.Px(menu.Height)};height:auto;");
+        style.Append(double.IsNaN(menu.Height) ? string.Empty : $"min-height:{CssValues.Px(Math.Max(Math.Min(menu.Height, menu.MaxHeight), menu.MinHeight))};height:auto;");
         BarLayout(style, menu);
         context.Plan.Literal($"<menu role=\"menubar\" data-aioros-overlay{OutsidePresses.Id(context, menu)} class=\"{context.Classes(menu, "mb", style)}\">");
         foreach (var item in menu.Items)

@@ -759,3 +759,61 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** TEXT-235's box (`FormatString="+0;-0;0"`, `Minimum="-50"`, `Maximum="50"`, `Increment="1"`) bound to `-18`, the same box at `50` and with no value, and the same box with `IsReadOnly="True"`, each compiled into a plan
 - **When** the plan and the engine each bind a post carrying the box's text as the page wrote it and the spinner's `increase`, then one carrying `decrease`
 - **Then** the plan answers every post and leaves the value as the engine does: `-17` and `-19` from `-18`, `50` and `49` from `50`, `-50` (the minimum) and `50` (the maximum) from no value, and `-18` for the read-only box, whatever its spinner posts.
+
+## Conformance, texts and fields
+
+### TEXT-252: Only an empty text keeps the height of a line
+
+*Precedent: `TextBlock.MeasureOverride` measures an empty text's layout one line tall (Avalonia 12.2.1 `src/Avalonia.Controls/TextBlock.cs:844-882`), which TEXT-204 keeps with a least height of one line; a text with something to show is measured within the room its parent gives and clipped there (`Layoutable.MeasureCore`). The least height applied to every text, so a headered content control held to 24 px, whose header takes the room, drew its content's text a line below where the desktop clips it to nothing, and a border's or a group box's text grew its box past its limit. It now holds the empty text alone (`:empty`).*
+
+- **Given** the matrix's headered content control and group box held to 24 px, 150 px wide in an automatic column at 390 px, the headered content control 40 px high in a vertical stack and the group box in a grid at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is shown only where the desktop shows it, within 2 px.
+
+### TEXT-253: A text's bound padding is its box's padding
+
+*Precedent: a text block's `Padding` is the decorator's property (Avalonia 12.2.1 `src/Avalonia.Controls/TextBlock.cs:30-31`, `Decorator.PaddingProperty.AddOwner`), the same object, so a binding on it is found as `Decorator.PaddingProperty`. The web read a bound padding on a border or decorator only, so a text's bound padding was not written and its glyphs sat at its box's edge.*
+
+- **Given** the matrix's text block with a bound `Padding` of `14,6` in a wrap panel and a canvas at 1600 px and in a grid at 390 px, and a selectable text block in a left-aligned stack
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is where the desktop draws it, within 2 px.
+
+### TEXT-254: A wrapping text shows the whole lines of the height it is measured in
+
+*Precedent: `Layoutable.MeasureCore` measures a control in its `Height` or `MaxHeight` held to its `MinHeight` (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:562-581`, `MinMax`), and the text layout stops before the first line that would pass that height (`src/Avalonia.Base/Media/TextFormatting/TextLayout.cs:620-635`), so a text 40 px high held to 70 px by its minimum shows two 24 px lines in a 70 px box, the third not drawn. TEXT-234 rounded a `MaxHeight` alone down to whole lines; a box its height or its minimum keeps taller now draws no more lines either: its bottom padding is a transparent border down to its height, which its clip leaves out.*
+
+- **Given** the matrix's wrapping text blocks 40 px high with a 70 px minimum and a 24 px maximum at 20 px, in a horizontal stack and a canvas, and a selectable text block 40 px high held to 70 px in an automatic column
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text shows the desktop's number of lines, and its box and its drawn lines' box are the desktop's within 2 px.
+
+### TEXT-255: An auto complete box held off its text box's size draws its field centered in its box
+
+*Precedent: Fluent's `AutoCompleteBox` template holds its `PART_TextBox` at the box's `Width` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/AutoCompleteBox.xaml:36-42`, a template binding the box's limits do not reach) in a grid, and the text box keeps its own `MinHeight` of 32 px (`src/Avalonia.Themes.Fluent/Controls/TextBox.xaml:105`); a box held to 24 px, or to a width its limits change, is a transparent box with the 32 px field centered in it and running past its edges. The web drew the field at the box's size. A box held so is now a transparent element carrying the box, the framed field inside at the text box's size.*
+
+- **Given** the matrix's auto complete box held to 24 px high in a grid, an automatic column (local and theme) and a 150 px box with a 260 px minimum width in a grid (bound)
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the box and its text are where the desktop draws them, within 2 px.
+
+### TEXT-256: A text box's and a number box's text is placed by its content alignment
+
+*Precedent: Fluent's `TextBox` template aligns its `TextPresenter` by the box's `HorizontalContentAlignment` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TextBox.xaml:180`), and a number box passes its own to its inner text box (`src/Avalonia.Themes.Fluent/Controls/NumericUpDown.xaml:89`); the scroll viewer arranges the presenter no narrower than its viewport, so a centered or right-aligned text is drawn there whatever its `TextAlignment`. The web's `<input>` kept its text at its start. A one-line field now centers or ends its text by its content alignment; a number box as wide as its text and its spinner has no room to place it in and is left as it is.*
+
+- **Given** the matrix's text box with its content aligned right in an automatic column and a border and centered in a wrap panel (bound), and the number box centered in a grid and aligned right at 150 px in an automatic column
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is where the desktop draws it, within 2 px.
+
+### TEXT-257: A one-line text box that wraps its text is a text area on one line
+
+*Precedent: Fluent's `TextPresenter` wraps the text by the box's `TextWrapping` whatever its `AcceptsReturn` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TextBox.xaml:165-181`), so a box that does not accept returns and wraps grows a line at a time, as a multi-line box does; an `<input>` holds one line. Such a box is written as a `<textarea>` marked as one line (`data-aioros-line`), sized by its content and placed by its vertical content alignment as a one-line field is; a container query that makes it wrap in one state writes it as a text area in every state, on one line where it does not wrap. A password or a typed input keeps its `<input>`.*
+
+- **Given** the matrix's wrapping text box in a grid at 390 px, in a grid and an automatic column inside a container query, and 150 px wide in a viewbox inside a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the box and its wrapped text are where the desktop draws them, within 2 px.
+
+### TEXT-258: A one-line text area takes no line break and submits on Enter
+
+*Precedent: a `TextBox` that does not accept returns cuts a typed or pasted text at its first line break (Avalonia 12.2.1 `src/Avalonia.Controls/TextBox.cs:1268-1290`, `SanitizeInputText`) and leaves Enter unhandled (`:1696-1707`), so the window's default button takes it, as an `<input>`'s Enter submits its form by its default button (FOCUS-21). A `<textarea>` inserts a line break on Enter and on paste; the page's script prevents the break, cuts a pasted or dropped text at its first break and submits the form as an input's Enter does.*
+
+- **Given** a page with a wrapping one-line text box bound to a message and a default button whose command sends it
+- **When** the visitor types `uno` and presses Enter, types `dos`, pastes `tres` and `cuatro` on two lines and presses Shift+Enter
+- **Then** the model sends `uno`, then `dostres`, and the text area never holds a line break.

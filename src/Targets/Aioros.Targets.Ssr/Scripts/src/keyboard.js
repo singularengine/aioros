@@ -1,5 +1,5 @@
 const doc = document,
-  singleLine = "input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file],[type=range],[type=color])",
+  singleLine = "input:not([type=checkbox],[type=radio],[type=button],[type=submit],[type=reset],[type=image],[type=file],[type=range],[type=color]),textarea[data-aioros-line]",
   tabSelector = "[role=tab]",
   tabsOf = x => x.closest("[data-aioros-tabs]"),
   tabListOf = x => x.closest("[role=tablist]"),

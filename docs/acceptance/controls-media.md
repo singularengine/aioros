@@ -863,3 +863,13 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** an `Image` whose `ImageLoader.Source` and `AutomationProperties.Name` are bound to a featured poster, beside a list whose item template holds the same image, compiled for a model whose list is empty
 - **When** the plan renders models whose featured poster and items hold addresses the compiled page did not hold, one of them `/art/2.png?a=1&b="x"<`
 - **Then** the page is reusable, the plan renders every model without a miss and writes what Avalonia's render writes for it: each `<img>` with its own address, `&`, `"` and `<` encoded (`/art/2.png?a=1&amp;b=&quot;x&quot;&lt;`).
+
+## Conformance, shapes
+
+### MEDIA-298: A shape is stretched across the slot its parent arranges it in
+
+*Precedent: `Shape.ArrangeOverride` keeps the size its slot gives (Avalonia 12.2.1 `src/Avalonia.Controls/Shapes/Shape.cs:318-335`), and `Layoutable.ArrangeCore` arranges a stretched control without a size of its own at its slot less its margins (`src/Avalonia.Base/Layout/Layoutable.cs:690-737`), so a line, path or polygon in a grid, a dock panel or a stack is as wide as its slot, its geometry drawn from its top left corner. The web's `<svg>` kept its geometry's size. It now takes its slot's width and height where its parent measures it with room and it is stretched, as a `Border` is; a shape in a column sized by its content is not centered by its `MaxWidth`, as the column is as wide as its geometry.*
+
+- **Given** the matrix's line in a grid, path in a horizontal stack (bound) and polygon in a dock panel, at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each shape's box is the desktop's within 2 px.

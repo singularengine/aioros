@@ -789,3 +789,13 @@ Panes, disclosure, menus and flyouts (`src/Adapters/Aioros.Avalonia/Html/Familie
 - **Given** the matrix's expander held to 24 px high, or by its parent's room, in a grid, an automatic column, a vertical and a horizontal stack, and a border, with its content alignments set by a style, a theme, a binding and a local value
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** the content is shown where the desktop shows it and its box is where the desktop draws it, within 2 px.
+
+## Conformance, menus
+
+### NAVIGATION-162: A menu bar's height is held by its limits
+
+*Precedent: Fluent sets a menu's `Height` to `MenuBarHeight`, 32 px (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/Menu.xaml:14`, `:96`), and `Layoutable.MeasureCore` holds a height between the control's `MinHeight` and `MaxHeight`, the minimum winning (`src/Avalonia.Base/Layout/Layoutable.cs:562-581`, `MinMax`). The web wrote the bar's least height as its `Height` alone, so a bar held to 24 px stayed 32 px tall and its items 8 px lower than on the desktop.*
+
+- **Given** the matrix's menu held to 24 px high in a grid, an automatic column and a vertical stack, from the theme, a local value and a binding, at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the menu's box and each item's text are where the desktop draws them, within 2 px.

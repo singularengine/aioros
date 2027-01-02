@@ -34,7 +34,8 @@ internal static class SplitWriters
         BoxStyles.Font(style, button.FontSize, button.FontWeight, button.Foreground);
         var look = ThemeLooks.Of(button, "RootBorder", button.Flyout is not null && button.IsEffectivelyEnabled ? ButtonWriters.FlyoutStates : ThemeLooks.PressStates);
         style.Append(look.Css);
-        style.Append(CssValues.Padding(new(button.Padding.Left, button.Padding.Top, 10, button.Padding.Bottom))).Append(CultureInfo.InvariantCulture, $"display:inline-flex;{ContentPlacements.Items(button, "align-items:center;")}justify-content:space-between;gap:{CssValues.Px(button.Padding.Right)};overflow:clip;");
+        var text = OneLineTexts.Writes(button);
+        style.Append(text ? "padding:0 10px 0 0;" : CssValues.Padding(new(button.Padding.Left, button.Padding.Top, 10, button.Padding.Bottom))).Append(CultureInfo.InvariantCulture, $"display:inline-flex;{ContentPlacements.Items(button, "align-items:center;")}justify-content:space-between;gap:{CssValues.Px(text ? 0 : button.Padding.Right)};overflow:clip;");
         style.Append(OneLineTexts.Of(button));
         style.Append(button.MinHeight > 0 ? $"min-height:{CssValues.Px(button.MinHeight)};" : string.Empty);
         var states = context.Sheet.States(look);
@@ -60,7 +61,9 @@ internal static class SplitWriters
     /// <summary>
     /// A drop-down button's text on one line, in a box that shrinks beside the chevron and clips it there, as Fluent's
     /// template arranges its content in a star column before the chevron's auto one (BUTTONS-353); a bare text would be a
-    /// flex item no narrower than its text, which pushes the chevron out of a narrow button.
+    /// flex item no narrower than its text, which pushes the chevron out of a narrow button. The box is the template's
+    /// <c>PART_ContentPresenter</c>, which carries the button's padding, set or bound, and places its text by the content
+    /// alignment, the chevron keeping its own 10 px margin after it (<c>DropDownButton.xaml:44-62</c>).
     /// </summary>
     private static void DropDownContent(HtmlContext context, DropDownButton button)
     {
@@ -70,8 +73,25 @@ internal static class SplitWriters
             return;
         }
 
-        context.Sheet.AddRule("ddt", ".ddt{flex:1 1 auto;min-width:0;overflow:clip}\n");
-        context.Plan.Literal("<span class=\"ddt\">");
+        context.Sheet.AddRule("ddt", ".ddt{flex:1 1 auto;min-width:0;overflow:clip;overflow-clip-margin:content-box}\n");
+        var bound = LocalBindings.IsBound(button, TemplatedControl.PaddingProperty);
+        var presenter = ContentPlacements.Part(button) as ContentPresenter;
+        var box = new StringBuilder(bound || button.Padding == default ? string.Empty : CssValues.Padding(button.Padding));
+        box.Append(presenter?.HorizontalContentAlignment switch
+        {
+            HorizontalAlignment.Center => "text-align:center;",
+            HorizontalAlignment.Right => "text-align:end;",
+            _ => "text-align:start;",
+        });
+        context.Plan.Literal($"<span class=\"{context.Sheet.Class("ddt", box)}\"");
+        if (bound)
+        {
+            context.Plan.Literal(" style=\"");
+            BoundStyles.Write(context, button, [new("padding", TemplatedControl.PaddingProperty, ValueFormat.Thickness, string.Empty), new("padding-inline", TemplatedControl.PaddingProperty, ValueFormat.InlineThickness, string.Empty)]);
+            context.Plan.Literal("\"");
+        }
+
+        context.Plan.Literal(">");
         ToggleWriters.BoundContent(context, button);
         context.Plan.Literal("</span>");
     }
@@ -270,7 +290,7 @@ internal static class SplitWriters
 
         var look = StateLooks.Resolve(toggle, [new(":checked", string.Empty)], () => ThemeLooks.Snapshot(toggle, presenter));
         var style = new StringBuilder(string.Concat(look.Rest.Select(static declaration => $"{declaration.Key}:{declaration.Value};")));
-        style.Append(presenter.Padding != default ? CssValues.Padding(presenter.Padding) : string.Empty);
+        style.Append(presenter.Padding != default ? CssValues.Padding(presenter.Padding) : "padding:0;");
         style.Append(CultureInfo.InvariantCulture, $"position:relative;display:inline-flex;{Placed(part, secondary)}cursor:pointer;user-select:none;min-width:{CssValues.Px(part.MinWidth)};");
         style.Append(secondary ? "justify-content:center;" : Primary);
         var rules = string.Concat(look.Rules.Select(static rule => string.Concat(rule.Rule.Select(static declaration => $"{declaration.Key}:{declaration.Value};"))));
@@ -285,6 +305,7 @@ internal static class SplitWriters
         if (part.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault(presenter => presenter.Name == "PART_ContentPresenter") is { } presenter)
         {
             BoxStyles.Fill(style, presenter.Background, presenter.BorderBrush, presenter.BorderThickness, presenter.CornerRadius, presenter.Padding);
+            style.Append(presenter.Padding == default ? "padding:0;" : string.Empty);
             style.Append(CssValues.Brush(presenter.Foreground) is { } color ? $"color:{color};" : string.Empty);
         }
 

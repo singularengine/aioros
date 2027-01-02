@@ -19,7 +19,9 @@ namespace Aioros.Avalonia.Html.Writers;
 /// A <c>TreeView</c> as nested lists: items with children are <c>&lt;details&gt;</c> branches, the others rows, each
 /// indented by its level. A tree with a bound <c>ItemsSource</c> is planned as a <see cref="TreeNode"/>: per item
 /// template (its <c>TreeDataTemplate</c>'s type), a branch and a leaf learned from items of the compiled tree, or from
-/// an item whose children are set above their binding, and the branch writes its children with the same body.
+/// an item whose children are set above their binding, and the branch writes its children with the same body. The tree
+/// scrolls its items down as its template's <c>ScrollViewer</c> does (<c>TreeView.xaml:30-40</c>), unless its vertical scroll bar
+/// is disabled, as a list box does.
 /// </summary>
 internal static class TreeWriters
 {
@@ -28,7 +30,8 @@ internal static class TreeWriters
         var style = context.Box(tree, parent);
         BoxStyles.Fill(style, tree.Background, tree.BorderBrush, tree.BorderThickness, tree.CornerRadius, tree.Padding);
         style.Append(ScrollViewer.GetHorizontalScrollBarVisibility(tree) != ScrollBarVisibility.Disabled ? "overflow-x:clip;" : string.Empty);
-        context.Sheet.AddRule("tv", "ul.tv{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}ul.tv summary>.chev{opacity:1}\n");
+        style.Append(ScrollViewer.GetVerticalScrollBarVisibility(tree) != ScrollBarVisibility.Disabled ? "overflow-y:auto;" : string.Empty);
+        context.Sheet.AddRule("tv", ":where(ul.tv){list-style:none;margin:0;padding:0;display:flex;flex-direction:column;min-width:0}ul.tv summary>.chev{opacity:1}\n");
         context.Plan.Literal($"<ul class=\"{context.Classes(tree, "tv", style)}\" role=\"tree\" data-aioros-tree{(Selects(tree) ? " data-change" : string.Empty)}>");
         if (context.Plan.Planning && context.Plan.BoundPath(tree, ItemsControl.ItemsSourceProperty) is { } path)
         {

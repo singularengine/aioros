@@ -20,10 +20,13 @@ internal static class SelfAlignment
     /// <summary>
     /// Whether a stretched control with a <c>MaxWidth</c> is centered in its cell by <c>justify-self</c>, its margins kept
     /// in pixels: a grid item's <c>auto</c> margins add nothing to an auto track, which then holds only the maximum where
-    /// Avalonia's grid sizes the column to the control and its margins (LAYOUT-277).
+    /// Avalonia's grid sizes the column to the control and its margins (LAYOUT-277). A shape in a column sized by its content
+    /// is not: its SVG's percentage width gives the track its <c>max-width</c>, where Avalonia sizes the column to the
+    /// shape's geometry.
     /// </summary>
     public static bool CentersInCell(Control control) =>
-        Horizontal(control) is null && double.IsFinite(control.MaxWidth) && double.IsNaN(control.Width) && !BoundStyles.Margin(control);
+        Horizontal(control) is null && double.IsFinite(control.MaxWidth) && double.IsNaN(control.Width) && !BoundStyles.Margin(control)
+        && !(control is global::Avalonia.Controls.Shapes.Shape && Writers.MeasureRoom.Unbounded(control, horizontal: true));
 
     public static void InCell(StringBuilder style, Control control)
     {
@@ -55,7 +58,7 @@ internal static class SelfAlignment
     /// </summary>
     public static string Capped(Control control)
     {
-        if (control.VerticalAlignment != VerticalAlignment.Stretch || !double.IsFinite(control.MaxHeight) || !double.IsNaN(control.Height) || LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) || BoundStyles.Margin(control))
+        if (control.VerticalAlignment != VerticalAlignment.Stretch || !Capping(control) || !double.IsNaN(control.Height) || BoundStyles.Margin(control))
         {
             return string.Empty;
         }
@@ -127,8 +130,12 @@ internal static class SelfAlignment
     /// centers a stretched control in its slot, where a growing flex item stays at the top (LAYOUT-306).
     /// </summary>
     public static string Held(Control control, bool scrolled) =>
-        double.IsInfinity(control.MaxHeight) || LocalBindings.IsBound(control, Layoutable.MaxHeightProperty) ? string.Empty
+        !Capping(control) ? string.Empty
         : control.Margin.Top == 0 && control.Margin.Bottom == 0 ? "margin-top:auto;margin-bottom:auto;"
         : scrolled ? BoxStyles.CenteredMark
         : string.Empty;
+
+    /// <summary>Whether a <c>MaxHeight</c> may hold the control below its slot: a finite one, or a bound one, whose centering holds for any value the binding gives, a growing item filling its slot where the value is infinite.</summary>
+    private static bool Capping(Control control) =>
+        double.IsFinite(control.MaxHeight) || LocalBindings.IsBound(control, Layoutable.MaxHeightProperty);
 }

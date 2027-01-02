@@ -1366,3 +1366,21 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a list box over a computed list `Shown` of three plants, its `SelectedItem` bound two way to `Picked`, the second plant, a button whose command filters that plant out and raises `Shown`, and a button whose command raises `Shown` with every plant, compiled into a plan
 - **When** each button is pressed, to the engine and to the plan
 - **Then** after the filter the model's `Picked` is `null`, and after the refresh it is still the second plant, for the engine and the plan alike.
+
+## Conformance, trees
+
+### ITEMS-407: A tree view keeps the margin, padding and least width its box gives it
+
+*Precedent: Fluent's `TreeView` template draws its border and padding around an `ItemsPresenter` whose margin is the tree's `Padding` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TreeView.xaml:26-42`), and the tree is arranged inside its own `Margin` like any control (`Layoutable.ArrangeCore`). The tree's list reset, `ul.tv{margin:0;padding:0;min-width:0}`, outranked the box's hashed class, so a tree lost its margin, its padding and its `MinWidth` and was drawn at its slot's edge; the reset now has no weight (`:where(ul.tv)`), as a browser's own list style has none over a class.*
+
+- **Given** the matrix's tree view with a margin in an automatic column and a horizontal stack, and with a padding in a horizontal stack, at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each item's text and the tree's box are where the desktop draws them, within 2 px.
+
+### ITEMS-408: A tree view scrolls its items within its height
+
+*Precedent: the tree's items sit in its template's `ScrollViewer` (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/TreeView.xaml:30-40`), which clips them at the tree's inner edge and scrolls them down; a list box's items scroll the same way (ITEMS-13). The web clipped a tree's items across only (`overflow-x:clip`), so items past a short tree's height were drawn over what follows; the tree now scrolls down unless its vertical scroll bar is disabled.*
+
+- **Given** the matrix's tree view with a padding, 40 px high and held to 24 px, in a grid and a vertical stack, and at the bottom of a 64 px border, at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each item's text is shown only where the desktop shows it, within 2 px.

@@ -1743,3 +1743,29 @@ What the generated per-control comparison found in the box of a control (`tests/
 - **Given** the matrix's toggle switch, calendar and tab control aligned inside a border at 390 and 1600 px, from a style, a local value and a container query
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each control's box is the desktop's within 2 px.
+
+## Conformance, content placement
+
+### LAYOUT-316: A content presenter places its text by its content alignment
+
+*Precedent: both of `HeaderedContentControl`'s template presenters take the control's content alignments (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/HeaderedContentControl.xaml:16-27`), and `ContentPresenter.ArrangeOverrideImpl` arranges a child at its desired width, no wider than the presenter, at the start, the middle or the end of its box (`src/Avalonia.Controls/Presenters/ContentPresenter.cs:690-760`), the text's lines placed inside by its own `TextAlignment`. The web left a headered content control's texts at their presenter's start whatever its `HorizontalContentAlignment`; a presenter holding a text now places it across, held to the presenter's width where the room is bounded.*
+
+- **Given** the matrix's headered content control with its content aligned right (bound) in a grid and centered (local) in an automatic column at 390 px, and a content control aligned right inside a container query
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each text is where the desktop draws it, within 2 px.
+
+### LAYOUT-317: A layout transform control takes its own size within its limits and its room
+
+*Precedent: `Layoutable.MeasureCore` takes a control's own `Width` and `Height` over its content's and holds the result between its minimum and maximum, the minimum winning (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:562-581`), and `LayoutTransformControl.MeasureOverride` measures its child in the largest size the transform leaves of the room it is given (`src/Avalonia.Controls/LayoutTransformControl.cs:117-160`, `ComputeLargestTransformedSize` at `:300`), so a scaled text is no wider than its slot. The web wrote the scaled child's size as the control's least width and height after its box's limits, which overrode them, ignored the control's own size, and let the box grow past its slot.*
+
+- **Given** the matrix's layout transform control 150 px wide in an automatic column and a canvas and 40 px high in a vertical stack at 1600 px, and in a vertical stack at 390 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the control's box and its text's box are the desktop's within 2 px, and the content is shown where the desktop shows it.
+
+### LAYOUT-318: A stretched control held below its slot by a bound maximum height is centered in it
+
+*Precedent: `Layoutable.ArrangeCore` centers a stretched control its `MaxHeight` keeps shorter than its slot (Avalonia 12.2.1 `src/Avalonia.Base/Layout/Layoutable.cs:690-737`); LAYOUT-206 and LAYOUT-306 center it on the web for a maximum set in the markup. A bound maximum was left at the top of its slot, as its value is only known when the model is written; the centering holds for any value, a control whose bound maximum is infinite filling its slot as a stretched one does.*
+
+- **Given** the matrix's headered content control in a dock panel and content control in a grid, each with a bound `MaxHeight` of 24 px, at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** each control's box and its texts are where the desktop draws them, within 2 px.

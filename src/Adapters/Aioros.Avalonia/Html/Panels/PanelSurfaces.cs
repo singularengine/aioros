@@ -27,9 +27,10 @@ internal static class PanelSurfaces
             return Bordered(border, style, sheet);
         }
 
-        if (control is ContentPresenter presenter && Framed(presenter))
+        if (control is ContentPresenter presenter && (Framed(presenter) || Aligns(presenter)))
         {
             Presented(presenter, style);
+            return Aligns(presenter) && !Writers.MeasureRoom.Unbounded(presenter, horizontal: true) ? Held(sheet) : null;
         }
         else if (control is Decorator { Padding: var padding } && padding != default && !BoundStyles.Padding(control))
         {
@@ -81,7 +82,7 @@ internal static class PanelSurfaces
 
         if (control is ContentPresenter presenter)
         {
-            return !Framed(presenter);
+            return !Framed(presenter) && !Aligns(presenter);
         }
 
         if (control is Decorator { Padding: var padding } and not Border && (padding != default || BoundStyles.Padding(control)))
@@ -99,6 +100,22 @@ internal static class PanelSurfaces
         var (thickness, inside) = BoxFloors.Squeezed(presenter, presenter.BorderThickness, presenter.Padding);
         BoxStyles.Fill(style, BoundStyles.Inlined(presenter, ContentPresenter.BackgroundProperty) ? null : presenter.Background, presenter.BorderBrush, thickness, presenter.CornerRadius, inside, resetBorder: thickness != presenter.BorderThickness, size: BoxStyles.Sized(presenter));
         style.Append(presenter.BoxShadow.Count > 0 ? "box-shadow:" + BoxStyles.Shadow(presenter.BoxShadow) + ";" : string.Empty);
+        style.Append(!Aligns(presenter) ? string.Empty : presenter.HorizontalContentAlignment == HorizontalAlignment.Center ? "align-items:safe center;" : "align-items:safe flex-end;");
+    }
+
+    /// <summary>
+    /// Whether a template's content presenter places its text away from its start: <c>ContentPresenter.ArrangeOverride</c>
+    /// arranges its child at its desired width where its <c>HorizontalContentAlignment</c> is not <c>Stretch</c>, centered or
+    /// at the end of its slot, its lines by the text's own <c>TextAlignment</c> inside it (a headered content control's presenters, bound to the control's, HeaderedContentControl.xaml:16-27).
+    /// </summary>
+    private static bool Aligns(ContentPresenter presenter) =>
+        presenter is { Child: TextBlock, HorizontalContentAlignment: HorizontalAlignment.Center or HorizontalAlignment.Right };
+
+    /// <summary>The class that holds an aligned presenter's text to its width, as <c>Layoutable.MeasureCore</c> clamps the text's desired size to the room it is given.</summary>
+    private static string Held(StyleSheet sheet)
+    {
+        sheet.AddRule("pal", ":where(.pal)>*{max-width:100%}\n");
+        return "pal";
     }
 
     /// <summary>

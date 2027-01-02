@@ -30,9 +30,9 @@ internal static class BoundStyles
     /// text, which only a writer whose element is the control's frame writes (<see cref="IControlWriter.Looks"/>).
     /// </summary>
     public static List<InlineSlot> Box(Control control) =>
-        [.. Slots(control).Where(static slot => Array.IndexOf(Boxed, slot.Name) >= 0), .. Effects(control), .. Panels.PanelPlacements.Slots(control)];
+        [.. Slots(control).Where(static slot => Array.IndexOf(Boxed, slot.Name) >= 0), .. EffectStyles.Slots(control), .. Panels.PanelPlacements.Slots(control)];
 
-    private static readonly string[] Boxed = ["height", "width", "min-width", "max-width", "min-height", "max-height", "margin", "margin-inline", "opacity", "z-index", "box-shadow", "transform"];
+    private static readonly string[] Boxed = ["height", "width", "min-width", "max-width", "min-height", "max-height", WholeLines, "margin", "margin-inline", "opacity", "z-index", "box-shadow", "transform"];
 
     /// <summary>
     /// Whether a brush is bound to the model, through a binding or a multi-binding (ENGINE-960), or shown by a template part
@@ -88,6 +88,9 @@ internal static class BoundStyles
     private static string? Painted(Control control) =>
         BoxStyles.Sized(control) is { Width: > 0, Height: > 0 } size ? $"{CssValues.Num(size.Width)},{CssValues.Num(size.Height)}" : null;
 
+    /// <summary>The custom property a wrapping text's bound <c>MaxHeight</c> is written as, which its class holds to whole lines.</summary>
+    public const string WholeLines = "--tmh";
+
     public static List<InlineSlot> Slots(Control control)
     {
         var slots = new List<InlineSlot>();
@@ -104,7 +107,7 @@ internal static class BoundStyles
         Add(LocalBindings.IsBound(control, Layoutable.MinWidthProperty), "min-width", Layoutable.MinWidthProperty, ValueFormat.CssNumber, "px");
         Add(LocalBindings.IsBound(control, Layoutable.MaxWidthProperty), "max-width", Layoutable.MaxWidthProperty, ValueFormat.CssNumber, "px");
         Add(LocalBindings.IsBound(control, Layoutable.MinHeightProperty), "min-height", Layoutable.MinHeightProperty, ValueFormat.CssNumber, "px");
-        Add(LocalBindings.IsBound(control, Layoutable.MaxHeightProperty), "max-height", Layoutable.MaxHeightProperty, ValueFormat.CssNumber, "px");
+        Add(LocalBindings.IsBound(control, Layoutable.MaxHeightProperty), Writers.TextWriters.Wraps(control) ? WholeLines : "max-height", Layoutable.MaxHeightProperty, ValueFormat.CssNumber, "px");
         var background = Background(control);
         if (background is not null && Bound(control, background))
         {
@@ -136,7 +139,7 @@ internal static class BoundStyles
         Add(radius is not null && LocalBindings.IsBound(control, radius), "border-radius", radius, ValueFormat.CornerRadius, string.Empty);
         Add(Transform(control), "transform", null, ValueFormat.Transform, string.Empty);
         slots.AddRange(Texts(control));
-        slots.AddRange(Effects(control));
+        slots.AddRange(EffectStyles.Slots(control));
         slots.AddRange(Panels.PanelPlacements.Slots(control));
         slots.AddRange(Tracks(control));
         return slots;
@@ -160,20 +163,6 @@ internal static class BoundStyles
         if (LocalBindings.IsBound(control, TextBlock.LineHeightProperty))
         {
             yield return new InlineSlot(control is TextBlock ? "line-height" : InheritedText.Name(TextBlock.LineHeightProperty), TextBlock.LineHeightProperty, ValueFormat.CssNumber, "px");
-        }
-    }
-
-    /// <summary>A bound clip geometry as its clip path, and a blur's bound radius as the deviation its filter reads (<see cref="EffectStyles.BoundBlur"/>).</summary>
-    private static IEnumerable<InlineSlot> Effects(Control control)
-    {
-        if (EffectStyles.BoundClip(control))
-        {
-            yield return new InlineSlot("clip-path", Visual.ClipProperty, ValueFormat.ClipPath, string.Empty);
-        }
-
-        if (control.Effect is BlurEffect blur && LocalBindings.IsBound(blur, BlurEffect.RadiusProperty))
-        {
-            yield return new InlineSlot(EffectStyles.BoundBlur, BlurEffect.RadiusProperty, ValueFormat.BlurSigma, "px") { Target = blur };
         }
     }
 
@@ -344,8 +333,9 @@ internal static class BoundStyles
     private static AvaloniaProperty? FramePart(Control control, AvaloniaProperty border, AvaloniaProperty templated) => control switch
     {
         Border => border,
-        Decorator when border == Decorator.PaddingProperty => border,
-        ComboBox when templated == TemplatedControl.PaddingProperty => null,
+        Decorator or TextBlock when border == Decorator.PaddingProperty => border,
+        ComboBox or DropDownButton when templated == TemplatedControl.PaddingProperty => null,
+        ProgressBar { Orientation: Orientation.Horizontal } when templated == TemplatedControl.PaddingProperty => templated,
         TemplatedControl when Frames(control) => templated,
         _ => null,
     };

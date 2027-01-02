@@ -46,7 +46,7 @@ internal static class MeasureRoom
         Visual child = control;
         for (var parent = control.GetVisualParent(); parent is not null; child = parent, parent = parent.GetVisualParent())
         {
-            if (child is Layoutable sized && child != control && Bounds(sized, horizontal))
+            if (child is Layoutable sized and not TopLevel && child != control && Bounds(sized, horizontal))
             {
                 return Length(sized, horizontal);
             }

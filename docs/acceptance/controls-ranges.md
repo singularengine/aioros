@@ -576,3 +576,13 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **Then** its hidden field is the one field over the page's own state (`calendar-local`, the shown month and the selected day), the plan answers both (`Rendered`) and its answers render the page byte for byte as the engine's answers to the same posts: 20 March selected, then May 2026 shown with 20 March still selected.
 - **When** a post's hidden field names the year view, or a day clicked with Ctrl held, or a post presses the header button
 - **Then** the plan leaves it to the engine: the first two as fields whose posted state it does not write, the header as a button it holds no command of.
+
+## Conformance, progress bars
+
+### RANGES-194: A progress bar's padding insets its indicator
+
+*Precedent: Fluent's `ProgressBar` template gives its `PART_Indicator` the bar's `Padding` as its margin (Avalonia 12.2.1 `src/Avalonia.Themes.Fluent/Controls/ProgressBar.xaml:52-56`) and aligns it left (`:96-98`); `ProgressBar.UpdateIndicator` sizes it to the bar's width less that margin times the value's share (`src/Avalonia.Controls/ProgressBar.cs:345-390`), and the template's root measures the margin, so a bar with a 14,6 padding is 12 px tall. The web's `<progress>` ignored the padding and drew its value from the bar's edge. The padding is now the element's own, set or bound, whose content box the value fills.*
+
+- **Given** the matrix's progress bar at 40 with a `Padding` of `14,6` in a grid, a left-aligned stack, a canvas and, bound, in an automatic column with a 70 px minimum height, at 1600 px
+- **When** each case is rendered by Avalonia and by Chromium and compared element by element
+- **Then** the bar's box is the desktop's within 2 px and the point 1 px inside its left edge shows the track's color, as the desktop's does.

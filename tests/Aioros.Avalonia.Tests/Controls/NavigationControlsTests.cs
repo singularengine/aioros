@@ -869,7 +869,7 @@ public sealed class NavigationControlsTests(EngineFixture fixture)
         var html = await fixture.HtmlAsync(Body);
         var laid = (await fixture.CaptureInAsync(Body, new CaptureOptions("light", 300, 200))).Texts;
 
-        Assert.Contains("<div class=\"c\" style=\"flex:1 0 auto;padding:20px 5px 0px 20px\"><div class=\"k", html, StringComparison.Ordinal);
+        Assert.Contains("<div class=\"c\" style=\"flex:1 0 auto;padding:20px 5px 0px 20px\"><div class=\"tu k", html, StringComparison.Ordinal);
         Assert.Matches("<div class=\"c\" style=\"flex:1 0 auto\"><div[^>]*>Plain</div>", html);
         Assert.Equal([(20.0, 20.0), (0.0, 60.0)], laid.Select(text => (text.X, text.Y)));
     }

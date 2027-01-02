@@ -13,6 +13,7 @@ using Avalonia.Layout;
 using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Aioros.Avalonia.Html.Writers;
 
@@ -154,22 +155,34 @@ internal static class TextWriters
     /// The least height of a text, which Avalonia lays out one line tall even with nothing to show
     /// (<c>TextBlock.MeasureOverride</c> measures its text layout, whose empty line keeps the font's line height; Shelf's
     /// empty notice), where an empty element has none: one line of its own line height (<c>1lh</c>) with its padding, for
-    /// every text whose height is not set or capped, so its look is the same whatever text the model gives it. It holds the
-    /// empty text alone (<c>:empty</c>): a text with something to show is arranged in a smaller slot and clipped at its
-    /// bounds as Avalonia clips it (<c>TextBlock.ArrangeOverride</c>), which a least height would push past the slot.
+    /// every text whose height is not set or capped, so its look is the same whatever text the model gives it. Inside an
+    /// ancestor that holds its height it is the empty text's alone (<c>:empty</c>, a class of its own): a text with
+    /// something to show is arranged there in a smaller slot and clipped at its bounds as Avalonia clips it
+    /// (<c>TextBlock.ArrangeOverride</c>), which a least height would push past the slot.
     /// </summary>
-    private static string? Unwritten(StyleSheet sheet, TextBlock text)
+    private static (string? Class, string Style) Unwritten(StyleSheet sheet, TextBlock text)
     {
         if (!double.IsNaN(text.Height) || !double.IsPositiveInfinity(text.MaxHeight) || text.MinHeight != 0)
         {
-            return null;
+            return (null, string.Empty);
         }
 
         var padding = text.Padding.Top + text.Padding.Bottom;
+        var least = padding > 0 ? $"min-height:calc(1lh + {CssValues.Px(padding)});" : "min-height:1lh;";
+        if (!HeldHigh(text))
+        {
+            return (null, least);
+        }
+
         var name = padding > 0 ? "tu" + CssValues.Hash(CssValues.Px(padding)) : "tu";
-        sheet.AddRule(name, $".{name}:empty{{min-height:{(padding > 0 ? $"calc(1lh + {CssValues.Px(padding)})" : "1lh")};}}\n");
-        return name;
+        sheet.AddRule(name, $".{name}:empty{{{least}}}\n");
+        return (name, string.Empty);
     }
+
+    private static bool HeldHigh(Control text) =>
+        text.GetVisualAncestors().OfType<Layoutable>().TakeWhile(static ancestor => ancestor is not TopLevel).Any(static ancestor =>
+            !double.IsNaN(ancestor.Height) || double.IsFinite(ancestor.MaxHeight)
+            || LocalBindings.IsBound(ancestor, Layoutable.HeightProperty) || LocalBindings.IsBound(ancestor, Layoutable.MaxHeightProperty));
 
     private static void WriteText(HtmlContext context, TextBlock text, ParentKind parent, string? baseClass, string? extra, Format? format)
     {
@@ -187,11 +200,13 @@ internal static class TextWriters
         style.Append(WholeLines(text));
         style.Append(Aligned(text.TextAlignment));
         style.Append(LineHeight(text));
+        var least = Unwritten(context.Sheet, text);
+        style.Append(least.Style);
         style.Append(TextDecoration(text));
         style.Append(Features(text));
         style.Append(extra);
         context.Plan.Literal($"<{tag}{AutomationSemantics.Attributes(context, text, tag)}");
-        context.Root(text, CssValues.Join(Shimmers.Mark(text, context.Sheet, baseClass), Unwritten(context.Sheet, text)), style);
+        context.Root(text, CssValues.Join(Shimmers.Mark(text, context.Sheet, baseClass), least.Class), style);
         context.Plan.Literal(Panels.WrappedTexts.Mark(context, text) + ">");
         WriteContent(context, text, format);
         context.Plan.Literal($"</{tag}>");

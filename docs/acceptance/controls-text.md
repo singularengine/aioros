@@ -762,9 +762,9 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 
 ## Conformance, texts and fields
 
-### TEXT-252: Only an empty text keeps the height of a line
+### TEXT-252: Inside a box that holds its height, only an empty text keeps the height of a line
 
-*Precedent: `TextBlock.MeasureOverride` measures an empty text's layout one line tall (Avalonia 12.2.1 `src/Avalonia.Controls/TextBlock.cs:844-882`), which TEXT-204 keeps with a least height of one line; a text with something to show is measured within the room its parent gives and clipped there (`Layoutable.MeasureCore`). The least height applied to every text, so a headered content control held to 24 px, whose header takes the room, drew its content's text a line below where the desktop clips it to nothing, and a border's or a group box's text grew its box past its limit. It now holds the empty text alone (`:empty`).*
+*Precedent: `TextBlock.MeasureOverride` measures an empty text's layout one line tall (Avalonia 12.2.1 `src/Avalonia.Controls/TextBlock.cs:844-882`), which TEXT-204 keeps with a least height of one line; a text with something to show is measured within the room its parent gives and clipped there (`Layoutable.MeasureCore`). The least height applied to every text, so a headered content control held to 24 px, whose header takes the room, drew its content's text a line below where the desktop clips it to nothing, and a border's or a group box's text grew its box past its limit. Inside an ancestor that holds its height, it now holds the empty text alone (`:empty`); elsewhere a text with something to show is at least a line tall anyway.*
 
 - **Given** the matrix's headered content control and group box held to 24 px, 150 px wide in an automatic column at 390 px, the headered content control 40 px high in a vertical stack and the group box in a grid at 1600 px
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element

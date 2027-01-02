@@ -7,7 +7,7 @@ public sealed class TextCaseTests(EngineFixture fixture)
 {
     [Fact]
     [Trait("AC", "TEXT-252")]
-    public Task OnlyAnEmptyTextKeepsTheHeightOfALineAsync() =>
+    public Task InsideABoxThatHoldsItsHeightOnlyAnEmptyTextKeepsTheHeightOfALineAsync() =>
         CaseHolds.HoldsAsync(fixture, [
             """{"control":"HeaderedContentControl","parent":"grid-auto","width":390,"content":"short","source":"theme","sets":["Width=150","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Top","HorizontalContentAlignment=Left","VerticalContentAlignment=Center"]}""",
             """{"control":"HeaderedContentControl","parent":"stack-v","width":1600,"content":"short","source":"bound","sets":["Height=40","MaxHeight=24","HorizontalAlignment=Left","VerticalAlignment=Top","ClipToBounds=False","HorizontalContentAlignment=Center","VerticalContentAlignment=Bottom"]}""",

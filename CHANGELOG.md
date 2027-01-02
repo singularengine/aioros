@@ -128,7 +128,7 @@ This version carries a page's view-model state as a snapshot of its whole graph,
   - a split button's part with no padding draws none, and a drop-down button's padding and content alignment are its content's;
   - a menu bar's height and a layout transform control's size are held by their limits, the transform no wider than its room;
   - a headered content control places its texts by its content alignment;
-  - only an empty text keeps a line's height;
+  - inside a box that holds its height, only an empty text keeps a line's height;
   - a text's bound padding is drawn, and a wrapping text shows only the whole lines of the height it is measured in;
   - an auto complete box held off its text box's size draws its field centered in its box;
   - a text box's and a number box's text follows its content alignment;

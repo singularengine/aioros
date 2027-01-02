@@ -1,3 +1,4 @@
+using System.Globalization;
 using Aioros.Pages;
 using Aioros.Runtime.Rendering;
 using Aioros.Targets.Ssr.Hosting;
@@ -130,12 +131,13 @@ public static class PlanMisses
             Missed(logs.CreateLogger("Aioros.Pages.PlanMisses"), miss.Located, page.Route, answer, miss.Message, null);
         }
 
+        OffPlanLog.Note(http, PlanMiss, miss.At is { } at ? string.Create(CultureInfo.InvariantCulture, $"{Path.GetFileName(at.Source)}({at.Line},{at.Column})") : null);
         Record(http, page, answer, PlanMiss, miss.Message);
     }
 
     internal static void Record(HttpContext http, PageDefinition page, string answer, string reason, string? detail = null)
     {
-        OffPlanLog.Note(http, reason);
+        OffPlanLog.Note(http, reason, detail);
         if (detail is not null && reason != PlanMiss && http.RequestServices.GetService<ILoggerFactory>() is { } logs)
         {
             (reason == UnrestoredState ? Unrestored : Left)(logs.CreateLogger("Aioros.Pages.PlanMisses"), page.Route, answer, reason, detail, null);

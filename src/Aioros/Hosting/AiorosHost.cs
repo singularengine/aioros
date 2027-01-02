@@ -283,12 +283,13 @@ public static partial class AiorosHost
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             WaitingForStart(log);
-            var running = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            await using (lifetime.ApplicationStarted.Register(() => running.TrySetResult()))
+            var running = new TaskCompletionSource();
+            using (stoppingToken.Register(() => running.TrySetCanceled(stoppingToken)))
+            using (lifetime.ApplicationStarted.Register(() => running.TrySetResult()))
             {
                 try
                 {
-                    await running.Task.WaitAsync(stoppingToken);
+                    await running.Task;
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {

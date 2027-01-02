@@ -15,10 +15,22 @@ internal static partial class NumberTexts
 {
     private static readonly decimal[] Probes = [1234.5678m, -0.5m, 0m];
 
+    private static readonly global::Avalonia.AvaloniaProperty[] Limits =
+        [NumericUpDown.FormatStringProperty, NumericUpDown.ParsingNumberStyleProperty, NumericUpDown.MinimumProperty, NumericUpDown.MaximumProperty, NumericUpDown.IncrementProperty, NumericUpDown.ClipValueToMinMaxProperty, NumericUpDown.TextConverterProperty, NumericUpDown.NumberFormatProperty];
+
     /// <summary>Whether the box is written as a text input: its format writes text that is not always an HTML number.</summary>
     public static bool Typed(NumericUpDown number) =>
         number.FormatString is { Length: > 0 } format
         && (format.Contains("{0", StringComparison.Ordinal) || !Array.TrueForAll(Probes, probe => HtmlNumber().IsMatch(probe.ToString(format, CultureInfo.InvariantCulture))));
+
+    /// <summary>
+    /// Whether the plan binds the typed text as Avalonia does (TEXT-250): the box parses it itself, with no text converter,
+    /// its format, parsing style and limits set in the page, and the number format of the request's culture, which a post
+    /// gives it (<see cref="Bind"/>).
+    /// </summary>
+    public static bool Plannable(NumericUpDown number) =>
+        number.TextConverter is null && (!number.IsSet(NumericUpDown.NumberFormatProperty) || ReferenceEquals(number.NumberFormat, NumberFormatInfo.CurrentInfo))
+        && !Array.Exists(Limits, property => LocalBindings.IsBound(number, property));
 
     /// <summary>The format the box's value is written with: Avalonia's text in the request's culture for a text input, its invariant text through the format for a number input.</summary>
     public static Format Format(NumericUpDown number) =>

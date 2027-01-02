@@ -23,6 +23,8 @@ public static class LocalDomain
             "choice-indexes" when spec.Values is [var count, ..] && Enumerable.Range(0, int.Parse(count, CultureInfo.InvariantCulture)).ToList() is var all =>
                 [.. all.Select(static index => index.ToString(CultureInfo.InvariantCulture)), FieldValues.Chosen(all), null],
             "page-step" => ["on"],
+            "number-spin" => ["increase", "decrease"],
+            FluentCalendarFields.LocalStateKind => [posted?.Posted],
             "slider" or "number" when posted?.Values is [var low, var high, ..] => [low, Middle(low, high), high],
             "text" when posted?.Posted is { } date && DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) => ["2025-06-14", "2026-01-31", string.Empty],
             "text" when posted?.Posted is { } time && TimeOnly.TryParseExact(time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) => ["08:15", "23:45"],
@@ -30,8 +32,8 @@ public static class LocalDomain
         };
     }
 
-    /// <summary>The fewest values the field's domain must hold to be walked: a step button posts only when pressed.</summary>
-    public static int Least(SlotSpec spec) => spec?.Kind == "page-step" ? 1 : 2;
+    /// <summary>The fewest values the field's domain must hold to be walked: a step or spinner button posts only when pressed, a calendar's state only as the page wrote it.</summary>
+    public static int Least(SlotSpec spec) => spec?.Kind is "page-step" or "number-spin" or FluentCalendarFields.LocalStateKind ? 1 : 2;
 
     private static string Middle(string low, string high) =>
         ((double.Parse(low, CultureInfo.InvariantCulture) + double.Parse(high, CultureInfo.InvariantCulture)) / 2).ToString(CultureInfo.InvariantCulture);

@@ -29,6 +29,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         "state-value" => new StateValueNode(element.GetProperty("n").GetString()!, Nodes(element.GetProperty("b"))) { At = Position(element) },
         "state" => new StateNode(element.GetProperty("i").GetInt32(), Spec(element, "fd")!) { Modal = element.TryGetProperty("m", out _) },
         "same-id" => new SameIdNode(element.TryGetProperty("k", out var same) ? same.GetString() : null),
+        "kept-open" => new KeptOpenNode(element.GetProperty("k").GetString()!),
         "pop" => new PopoverNode(element.GetProperty("k").GetString()!, element.GetProperty("r").GetBoolean()),
         "shape" or "item-key" => ListMark(element.GetProperty("t").GetString()),
         "keep" => KeepNode.Instance,
@@ -77,6 +78,7 @@ internal sealed class PlanReader(ISlotResolver resolver)
         Fixed = element.TryGetProperty("x", out var fixedId) ? fixedId.GetInt32() : null,
         Optional = element.TryGetProperty("op", out var optional) && optional.GetBoolean(),
         Overlaid = element.TryGetProperty("ov", out var overlaid) && overlaid.GetBoolean(),
+        Overlay = element.TryGetProperty("oy", out var overlay) ? overlay.GetString() : null,
         Shared = element.TryGetProperty("sh", out var shared) && shared.GetBoolean(),
         Reserved = element.TryGetProperty("rs", out var reserved) && reserved.GetBoolean(),
     };

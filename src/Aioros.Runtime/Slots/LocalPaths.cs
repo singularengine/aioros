@@ -21,7 +21,7 @@ public static class LocalPaths
     private static readonly (string Name, Type Type)[] Types =
     [
         ("bool", typeof(bool)), ("bool?", typeof(bool?)), ("int", typeof(int)), ("int?", typeof(int?)), ("double", typeof(double)), ("double?", typeof(double?)),
-        ("decimal", typeof(decimal)), ("decimal?", typeof(decimal?)), ("string", typeof(string)), ("date?", typeof(DateTime?)), ("date-offset?", typeof(DateTimeOffset?)), ("time?", typeof(TimeSpan?)),
+        ("decimal", typeof(decimal)), ("decimal?", typeof(decimal?)), ("string", typeof(string)), ("date", typeof(DateTime)), ("date?", typeof(DateTime?)), ("date-offset?", typeof(DateTimeOffset?)), ("time?", typeof(TimeSpan?)),
     ];
 
     /// <summary>Whether the page's own state can hold a value of this type: a post's text parses to it without Avalonia.</summary>

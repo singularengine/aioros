@@ -1,9 +1,12 @@
 using Aioros.Avalonia.Html.Looks;
+using Aioros.Avalonia.Plans;
 using Aioros.Markup;
+using Aioros.Runtime.Rendering;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -129,20 +132,27 @@ internal static class FlyoutWriters
         var entrance = presenter is null ? null : Entered(context, presenter, Web.GetSwitchOffset(owner));
         var look = presenter is null ? Look(context, owner) : context.Sheet.Class(null, SurfaceLooks.Of(presenter));
         var place = extra is null ? $" style=\"position-anchor:{anchor ?? "--" + id};{Placements.Of(flyout, owner)}\"" : string.Empty;
-        context.Plan.Literal($"<div popover{kind} id=\"{id}\" role=\"dialog\"{OutsidePresses.Of(context, flyout)}{(WrittenOpen(flyout) ? " data-aioros-open" : string.Empty)} class=\"{CssValues.Join(CssValues.Join("fly " + look, extra), entrance)}\"{place}>");
+        var kept = WrittenOpen(flyout) ? null : Kept(context, id, owner);
+        context.Plan.Literal($"<div popover{kind} id=\"{id}\" role=\"dialog\"{OutsidePresses.Of(context, flyout)}{(WrittenOpen(flyout) ? " data-aioros-open" : string.Empty)}");
+        if (kept is not null)
+        {
+            context.Plan.Add(new KeptOpenNode(kept));
+        }
+
+        context.Plan.Literal($" class=\"{CssValues.Join(CssValues.Join("fly " + look, extra), entrance)}\"{place}>");
         if (flyout.Content is Control content)
         {
             Forms.FlyoutPosts.Owns(content, flyout);
             ThemeLooks.ExpandTemplates(content);
-            var opener = context.Opener;
-            context.Opener = owner;
+            var (opener, popover) = (context.Opener, context.Plan.Overlay);
+            (context.Opener, context.Plan.Overlay) = (owner, kept);
             try
             {
                 context.Write(content, ParentKind.Column);
             }
             finally
             {
-                context.Opener = opener;
+                (context.Opener, context.Plan.Overlay) = (opener, popover);
             }
         }
         else
@@ -152,6 +162,16 @@ internal static class FlyoutWriters
 
         context.Plan.Literal("</div>");
     }
+
+    /// <summary>
+    /// The key under which the plan writes the flyout open for a post from its content (ENGINE-1004): its popover's
+    /// number, for a flyout whose target and its ancestors no binding shows or hides, as the engine writes a kept flyout
+    /// whose target a post hid on its own (NAVIGATION-98); nothing otherwise, or when the page is not planned.
+    /// </summary>
+    private static string? Kept(HtmlContext context, string id, Control owner) =>
+        context.Plan.Planning && PopoverMarks.Is(id) && !owner.GetSelfAndVisualAncestors().Concat(owner.GetLogicalAncestors()).OfType<Visual>().Any(static part => LocalBindings.IsBound(part, Visual.IsVisibleProperty))
+            ? id[1..^1]
+            : null;
 
     /// <summary>
     /// Settles the transitions an overlay's surface started as Avalonia showed it, and gives the class of the look it

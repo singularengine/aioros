@@ -1346,3 +1346,13 @@ Avalonia's `TreeViewItem` toggles `IsExpanded` from its chevron and selects on a
 - **Given** a tab control 150 px wide with a `MinWidth` of 260, aligned to the right, the center and the left, in a grid and a vertical stack, from a binding, a local value, a style and a theme
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** its tabs' texts and its content are where the desktop draws them, within 2 px.
+
+## Plan coverage, data grid selection
+
+### ITEMS-405: A data grid's unbound selection is the page's own state
+
+*Precedent: decision "Guaranteed scope, closed per control type": a list box's selection that no binding writes back is the page's own state, which the plan reads and a post writes (`LocalInputs`), as an unbound `<select>`'s choice is the browser's. Avalonia's `DataGrid` is no `SelectingItemsControl`, so when #287 made it post its selected row, a grid whose `SelectedIndex` is set in the page, or not at all, posted a field the plan held no description of, and every post of its page went to the engine: the Gallery's `/controls/items`, where both of its read-only grids are such grids (the 0.1.0-preview.19 release's off-plan crawl).*
+
+- **Given** a read-only data grid over the model's five items with `SelectedIndex="1"` set in the page and its row details shown when selected, beside a check box bound to the model, compiled into a plan
+- **When** a post carries the grid's field as the page wrote it with the check box checked, and another picks the grid's fourth row
+- **Then** the plan describes both posts (no refusal), binds the check box into the model, and its answer to the second marks the fourth row's radio checked, the one whose details the grid's rule shows, and no other, as the engine's answer to the same post does.

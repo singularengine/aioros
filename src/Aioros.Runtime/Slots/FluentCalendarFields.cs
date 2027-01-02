@@ -20,6 +20,12 @@ public static class FluentCalendarFields
     /// <summary>The kind of the hidden field naming what the calendar shows.</summary>
     public const string StateKind = "calendar-state";
 
+    /// <summary>
+    /// The kind of the hidden field of a calendar no binding reaches, whose shown month and selected day are the page's own
+    /// state (RANGES-193): its path the shown month's local path, its argument the selected day's.
+    /// </summary>
+    public const string LocalStateKind = "calendar-local";
+
     /// <summary>The kind of a day button's press.</summary>
     public const string DayKind = "calendar-day";
 
@@ -35,6 +41,35 @@ public static class FluentCalendarFields
     /// <summary>Whether the posted state is the one the plan writes for the calendar in this scope.</summary>
     internal static bool Holds(SlotSpec field, object? scope, string? value, MemberPaths paths) =>
         value is null || value == (field.Argument is null ? field.Values[0] : FluentMonths.Getter(field with { Kind = "calendar" }, paths)(scope) as string);
+
+    /// <summary>
+    /// Whether a local calendar's posted state is one the plan restores as Avalonia's month view does
+    /// (<c>CalendarPosts.Bind</c>): a shown day in month mode, no tapped range waiting, no modifier held, and one selected
+    /// day or none; nothing posted keeps the state as it is.
+    /// </summary>
+    internal static bool Restorable(string? value) => value is null || Restored(value) is not null;
+
+    /// <summary>A local calendar's posted state restored into the page's own state: the selected day, then the shown month, as <c>CalendarPosts.Bind</c> restores them.</summary>
+    internal static FieldBinding Restore(SlotSpec field, MemberPaths paths)
+    {
+        var (display, selected) = (paths.Setter(field.Path!), paths.Setter(field.Argument!));
+        return (scope, value) =>
+        {
+            if (value is not null && Restored(value) is { } state)
+            {
+                selected(scope, state.Selected);
+                display(scope, state.Shown);
+            }
+        };
+    }
+
+    private static (DateTime Shown, DateTime? Selected)? Restored(string value) =>
+        value.Split('|') is [var shown, "Month", "", "", var day] && Date(shown) is { } month && (day.Length == 0 || Date(day) is not null)
+            ? (month, Date(day))
+            : null;
+
+    private static DateTime? Date(string text) =>
+        DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 
     /// <summary>The paths a day's press writes: the shown month's and the selected day's.</summary>
     internal static IEnumerable<string> Written(SlotSpec field) => (field.Path ?? string.Empty).Split('|').Where(static path => path.Length > 0);

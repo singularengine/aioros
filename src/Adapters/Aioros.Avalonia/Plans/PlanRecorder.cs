@@ -133,8 +133,11 @@ internal sealed class PlanRecorder
     public void Id(SlotSpec? field = null, string? key = null, bool button = false, uint command = 0, int? fixedId = null, bool optional = false, bool reserved = false, bool overlaid = false)
     {
         Echo?.Node(nameof(IdNode));
-        _builder.Add(field is null && key is null && !button && fixedId is null && !optional && !reserved && !overlaid ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command, Fixed = fixedId, Optional = optional, Reserved = reserved, Overlaid = overlaid });
+        _builder.Add(field is null && key is null && !button && fixedId is null && !optional && !reserved && !overlaid ? IdNode.Instance : new IdNode { Field = field, Key = key, Button = button, Command = command, Fixed = fixedId, Optional = optional, Reserved = reserved, Overlaid = overlaid, Overlay = Overlay });
     }
+
+    /// <summary>The key of the flyout being written whose popover the plan writes open for a post from its content (<see cref="Runtime.Rendering.KeptOpenNode"/>), which every id written in it carries, or nothing.</summary>
+    public string? Overlay { get; set; }
 
     public void Add(IPlanNode node)
     {
@@ -239,9 +242,10 @@ internal sealed class PlanRecorder
     public ImmutableDictionary<AvaloniaObject, Forms.LocalInput> Locals { get; init; } = ImmutableDictionary<AvaloniaObject, Forms.LocalInput>.Empty;
 
     private string? LocalPath(AvaloniaObject target, AvaloniaProperty property) =>
-        Planning && Locals.TryGetValue(target, out var local) && target is Control control && Forms.LocalInputs.Value(control) == property
-            ? Aioros.Runtime.Slots.LocalPaths.Of(local.Key, Forms.LocalInputs.Type(property), Forms.LocalInputs.Initial(control, property), local.Guaranteed)
-            : null;
+        !Planning || !Locals.TryGetValue(target, out var local) || target is not Control control ? null
+        : Forms.LocalInputs.Value(control) == property ? Aioros.Runtime.Slots.LocalPaths.Of(local.Key, Forms.LocalInputs.Type(property), Forms.LocalInputs.Initial(control, property), local.Guaranteed)
+        : Forms.LocalInputs.Second(control) == property ? Aioros.Runtime.Slots.LocalPaths.Of(local.Key + 1, property.PropertyType, control.GetValue(property), local.Guaranteed)
+        : null;
 
     /// <inheritdoc cref="BindingPaths.AncestorPath"/>
     public string? AncestorPath(AvaloniaObject target, string description) => _paths.AncestorPath(target, description);

@@ -377,6 +377,12 @@ public sealed record IdNode : IPlanNode
     public bool Overlaid { get; init; }
 
     /// <summary>
+    /// The flyout holding the field, whose popover the plan writes open for a post that changes or presses it
+    /// (<see cref="KeptOpenNode"/>); nothing for a field inside a flyout the plan leaves such posts of to the engine.
+    /// </summary>
+    public string? Overlay { get; init; }
+
+    /// <summary>
     /// Whether the first element written under <see cref="Key"/> reserves the id and the others write it again: a radio
     /// group whose members a list's items hold (a <c>GroupName</c> across an items control's items), which Avalonia's
     /// render names after its first member, with that member's item key, wherever the others stand.
@@ -393,7 +399,7 @@ public sealed record IdNode : IPlanNode
             return;
         }
 
-        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed, overlaid: Overlaid) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional, overlaid: Overlaid);
+        var id = Button ? output.ReserveButton(Field, scope.Current, command: Command, fixedId: Fixed, overlaid: Overlaid, overlay: Overlay) : output.ReserveField(Field, scope.Current, fixedId: Fixed, optional: Optional, overlaid: Overlaid, overlay: Overlay);
         if (Key is not null)
         {
             output.Remember(Key, id);
@@ -418,6 +424,21 @@ public sealed record StateNode(int Index, SlotSpec Field) : IPlanNode
     public bool Modal { get; init; }
 
     public void Write(ref HtmlOutput output, RenderScope scope) => output.RecordState(Index, Field, scope.Current, Modal);
+}
+
+/// <summary>
+/// Writes a flyout's popover open (<c> data-aioros-open</c>) for a post that came from its content, as the engine writes
+/// a flyout a post kept open (NAVIGATION-98, ENGINE-1004); nothing for any other request.
+/// </summary>
+public sealed record KeptOpenNode(string Key) : IPlanNode
+{
+    public void Write(ref HtmlOutput output, RenderScope scope)
+    {
+        if (LocalValues.KeepsOpen(Key))
+        {
+            output.WriteUtf8(" data-aioros-open"u8);
+        }
+    }
 }
 
 /// <summary>

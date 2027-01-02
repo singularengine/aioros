@@ -183,7 +183,12 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
         }
     }
 
-    public FieldBinding? Binding(SlotSpec field) => field?.Kind == FluentCalendarFields.StateKind ? FluentCalendarFields.Kept : FieldSlots.Binding(field!, this);
+    public FieldBinding? Binding(SlotSpec field) => field?.Kind switch
+    {
+        FluentCalendarFields.StateKind => FluentCalendarFields.Kept,
+        FluentCalendarFields.LocalStateKind => FluentCalendarFields.Restore(field, Paths),
+        _ => FieldSlots.Binding(field!, this),
+    };
 
     /// <summary>
     /// Looks up, without writing, the setter each field of the plan rendered for these models would write through, so
@@ -214,7 +219,12 @@ public sealed class PlanSlotResolver(ISlotFallback? fallback = null, bool genera
     public bool Holds(SlotSpec field, object? scope, string? value)
     {
         ArgumentNullException.ThrowIfNull(field);
-        return field.Kind != FluentCalendarFields.StateKind || FluentCalendarFields.Holds(field, scope, value, Paths);
+        return field.Kind switch
+        {
+            FluentCalendarFields.StateKind => FluentCalendarFields.Holds(field, scope, value, Paths),
+            FluentCalendarFields.LocalStateKind => FluentCalendarFields.Restorable(value),
+            _ => true,
+        };
     }
 
     /// <summary>Reads the value at each path the field writes, and puts them back through the same setters a post binds through.</summary>

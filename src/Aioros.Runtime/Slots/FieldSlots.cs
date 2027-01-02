@@ -37,7 +37,7 @@ internal static class FieldSlots
             return null;
         }
 
-        if (field.Kind is "text" or "number" or "masked" && field.Argument is { } locked)
+        if (field.Kind is "text" or "number" or "masked" or TypedNumbers.TextKind && field.Argument is { } locked)
         {
             return Unless(Binding(field with { Argument = null }, slots), slots.LogicalFlag(locked, fallback: false));
         }
@@ -57,6 +57,8 @@ internal static class FieldSlots
             "check" => Check(field, set),
             "toggle" or HandledFields.Kind => (scope, value) => SetIf(set, scope, field.Argument == "on", value is not null),
             "number" => Number(field, set),
+            TypedNumbers.TextKind => TypedNumbers.Text(field, get, set),
+            TypedNumbers.SpinKind => TypedNumbers.Spin(field, get, set),
             "masked" => Masked(field, get, set),
             "state" => State(field, get, set),
             "slider" => Slider(field, set),
@@ -155,6 +157,7 @@ internal static class FieldSlots
             CompositeFields.Kind => CompositeFields.Members(field).Select(Written).OfType<string>(),
             RadioFields.Kind => RadioFields.Radios(field).Select(radio => radio.Path).OfType<string>().Select(NegatedFlags.Source).Distinct(StringComparer.Ordinal),
             FluentCalendarFields.DayKind or FluentCalendarFields.StepKind => FluentCalendarFields.Written(field),
+            FluentCalendarFields.LocalStateKind => [field.Path!, field.Argument!],
             _ => Written(field) is { } path ? [path] : [],
         };
 
@@ -163,7 +166,7 @@ internal static class FieldSlots
     {
         { Kind: "check" or "toggle", Argument: not "on" } => null,
         { Kind: "check" or "toggle" or "flip" or "state" or HandledFields.Kind, Path: { } path } => NegatedFlags.Source(path),
-        { Kind: "text" or "choice" or "number" or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "row-item" or "choice-value" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
+        { Kind: "text" or "choice" or "number" or TypedNumbers.TextKind or TypedNumbers.SpinKind or "slider" or "date" or "date-offset" or "time" or "combo" or "choice-index" or "choice-item" or "row-item" or "choice-value" or "choice-indexes" or "page" or "page-step" or "color" } => field.Path,
         _ => null,
     };
 

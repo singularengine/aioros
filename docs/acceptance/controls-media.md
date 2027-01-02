@@ -853,3 +853,13 @@ Images, icons and shapes (`src/Adapters/Aioros.Avalonia/Html/Families/MediaFamil
 - **Given** the matrix's path icon with a width of 150, a minimum width of 260 and a minimum height of 70 set by a style in a grid cell at 390 px, bound to the model in a wrap panel at 390 px, and set on the icon in a horizontal stack at 1600 px
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each icon's box is the desktop's and its drawing is in the middle of the box at the icon's own width and height: the key points' colors are the desktop's.
+
+## Plan coverage, remote images
+
+### MEDIA-297: An image's bound address is a slot wherever it stands
+
+*Precedent: MEDIA-09 writes AsyncImageLoader's `ImageLoader.Source` as the `src` of an `<img>` through an encoded slot, as Next.js's `<Image>` takes any `src` the page gives it. ENGINE-871 (#302) learned an app's or library's attached property bound on one of Avalonia's controls by value, for the changed handler that app code runs; the loader's is not app code the page depends on, since the framework writes the address itself, so learning it left `/games/lab` and `/games/library` without a plan ("Image.Source is bound in the item of a list empty as the page is compiled") and made `/games` and the Gallery's `/parity/{family}` leave their plans at run time for an address the compiled page did not hold (the 0.1.0-preview.19 release's off-plan crawl). The delta security audit before 0.1.0-preview.19 reads every value that reaches HTML: the address stays an escaped attribute value.*
+
+- **Given** an `Image` whose `ImageLoader.Source` and `AutomationProperties.Name` are bound to a featured poster, beside a list whose item template holds the same image, compiled for a model whose list is empty
+- **When** the plan renders models whose featured poster and items hold addresses the compiled page did not hold, one of them `/art/2.png?a=1&b="x"<`
+- **Then** the page is reusable, the plan renders every model without a miss and writes what Avalonia's render writes for it: each `<img>` with its own address, `&`, `"` and `<` encoded (`/art/2.png?a=1&amp;b=&quot;x&quot;&lt;`).

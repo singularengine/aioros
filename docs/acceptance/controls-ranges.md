@@ -565,3 +565,14 @@ A stack sized by its content (in an `Auto` grid column, aligned, or in a horizon
 - **When** the page is rendered by Avalonia and by Chromium
 - **Then** in each the glyph's left edge and the edge the date is aligned to (its left edge left to right, its right edge right to left) are the desktop's, within 3 px.
 
+## Plan coverage, calendars
+
+### RANGES-193: An unbound calendar's month and day are the page's own state
+
+*Precedent: ASP.NET Web Forms keeps a calendar's visible month and selected dates in its view state, not in the page's data, and the plan already keeps an unbound input's value as the page's own state (ENGINE-317, decision "Guaranteed scope, closed per control type"). The off-plan crawl of the 0.1.0-preview.19 release found the Gallery's ranges page sending 20 posts to the engine: the unbound month calendar, whose days #308 made buttons, had every press left to the engine as a button the plan held no command of, where RANGES-177 and RANGES-178 plan the same presses for a bound calendar.*
+
+- **Given** a Fluent `Calendar` in `SingleDate` mode showing 14 March 2026 with that day selected, neither date bound, planned
+- **When** a post carrying the hidden field as the page wrote it presses the button of 20 March, and another, whose hidden field shows April with 20 March selected as the engine's answer left it, presses the next button
+- **Then** its hidden field is the one field over the page's own state (`calendar-local`, the shown month and the selected day), the plan answers both (`Rendered`) and its answers render the page byte for byte as the engine's answers to the same posts: 20 March selected, then May 2026 shown with 20 March still selected.
+- **When** a post's hidden field names the year view, or a day clicked with Ctrl held, or a post presses the header button
+- **Then** the plan leaves it to the engine: the first two as fields whose posted state it does not write, the header as a button it holds no command of.

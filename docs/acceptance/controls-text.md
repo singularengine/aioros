@@ -741,3 +741,21 @@ Text display and text entry (`src/Adapters/Aioros.Avalonia/Html/Families/TextFam
 - **Given** a text box, a masked text box and a number box in a viewbox at 390 px, from the matrix's local and theme cases
 - **When** each case is rendered by Avalonia and by Chromium and compared element by element
 - **Then** each field's text is where the desktop draws it, within 2 px, at the field's scale.
+
+## Plan coverage, typed numbers
+
+### TEXT-250: The plan binds a number box's typed text as Avalonia parses it
+
+*Precedent: Avalonia's `NumericUpDown` turns typed text into its value in `ConvertTextToValue` (Avalonia 12.2.1 `src/Avalonia.Controls/NumericUpDown/NumericUpDown.cs:705-731`, `:1154-1207`): a text equal to the one it shows for its value keeps the value; otherwise `decimal.TryParse` with its `ParsingNumberStyle` and `NumberFormat`, a percent format's sign stripped and the number read as hundredths, or, when the text shown for the value does not parse either, the text's characters other than digits stripped when the shown text holds no other; then `ClipValueToMinMax` clamps and a value past the limits is refused. TEXT-105 wrote such a box as a text input that posts the text, but described no field for it, so since #280 every post of a page holding one went to the engine: Showcase's `/crm/{id}`, whose `FormatString="N0"` revenue box sent 368 of its 403 crawled posts to the engine (the 0.1.0-preview.19 release's off-plan crawl). As a masked box's text is bound by the plan with the mask's own provider (TEXT-60), the typed text is parsed with the framework's copy of Avalonia's steps, off Avalonia's thread.*
+
+- **Given** a `NumericUpDown` with `FormatString="N0"`, `Minimum="0"` and `Maximum="10000"` bound two way to `68`, the same box with `ClipValueToMinMax="True"`, and one with `FormatString="{}{0:N0} kg"`, each compiled into a plan
+- **When** the plan and the engine each bind a post carrying `1,234`, `68` (the text the box shows), `much`, an empty text, `20,000`, and `70 kg` for the last box
+- **Then** the plan answers every post (no refusal) and leaves the value as the engine does: `1234`, `68`, `68` (unchanged), none, `68` (past the maximum, refused) or `10000` when the box clips, and `70`.
+
+### TEXT-251: The plan spins a typed number box's spinner as Avalonia does
+
+*Precedent: Avalonia's `NumericUpDown.OnIncrement` and `OnDecrement` (Avalonia 12.2.1 `src/Avalonia.Controls/NumericUpDown/NumericUpDown.cs:756-795`) add or take the `Increment`, start from `Minimum` (increase) or `Maximum` (decrease) when the box holds no value and those limits are set, clamp to the limits, and `SetValidSpinDirection` (`:797-823`) allows no direction past a limit the value reached, nor any for a read-only box or a zero increment. TEXT-235 writes the spinner of a box whose format the number input cannot show as two submit buttons posting the spinner's field, which the plan held no description of, where the number input's own arrows of 0.1.0-preview.18 changed a text the plan bound.*
+
+- **Given** TEXT-235's box (`FormatString="+0;-0;0"`, `Minimum="-50"`, `Maximum="50"`, `Increment="1"`) bound to `-18`, the same box at `50` and with no value, and the same box with `IsReadOnly="True"`, each compiled into a plan
+- **When** the plan and the engine each bind a post carrying the box's text as the page wrote it and the spinner's `increase`, then one carrying `decrease`
+- **Then** the plan answers every post and leaves the value as the engine does: `-17` and `-19` from `-18`, `50` and `49` from `50`, `-50` (the minimum) and `50` (the maximum) from no value, and `-18` for the read-only box, whatever its spinner posts.

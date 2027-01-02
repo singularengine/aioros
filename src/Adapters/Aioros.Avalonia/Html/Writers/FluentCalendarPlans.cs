@@ -9,7 +9,7 @@ using Calendar = Avalonia.Controls.Calendar;
 namespace Aioros.Avalonia.Html.Writers;
 
 /// <summary>
-/// A Fluent calendar whose shown month or selection is bound, planned as Avalonia lays out its month for each render
+/// A Fluent calendar whose shown month or selection is bound, or the page's own state (RANGES-193), planned as Avalonia lays out its month for each render
 /// (ENGINE-965): its hidden field's state, its header's caption and its six weeks of day buttons are slots computed with
 /// date arithmetic (<see cref="Runtime.Slots.FluentMonths"/>), its navigation buttons and its hidden year view written as
 /// <see cref="CalendarWriters"/> writes them, a display range blanking the days outside it and disabling the buttons that
@@ -27,7 +27,10 @@ internal static class FluentCalendarPlans
         }
 
         context.Plan.Literal($"<div data-aioros-calendar class=\"{look.Classes}\"><input type=\"hidden\" name=\"f");
-        State(context, calendar, spec with { Kind = Runtime.Slots.FluentCalendarFields.StateKind });
+        var parts = spec.Path!.Split('|');
+        State(context, calendar, Runtime.Slots.LocalPaths.TryRead(parts[0], out _)
+            ? new SlotSpec(Runtime.Slots.FluentCalendarFields.LocalStateKind, parts[0], parts[1])
+            : spec with { Kind = Runtime.Slots.FluentCalendarFields.StateKind });
         context.Plan.Literal("\" value=\"");
         context.Plan.Add(Value(spec));
         context.Plan.Literal($"\">{look.Layer}<div class=\"ch\">");
@@ -41,6 +44,14 @@ internal static class FluentCalendarPlans
         CalendarWriters.View(context, views.Year, false, false);
         context.Plan.Literal(CalendarWriters.Layered);
     }
+
+    /// <summary>
+    /// Whether the plan lays out the calendar's month itself: a month view selecting one day or none, with no blackout days,
+    /// the calendar whose shown month and selected day, bound by nothing, are the page's own state (RANGES-193).
+    /// </summary>
+    public static bool Follows(Calendar calendar) =>
+        calendar.DisplayMode == CalendarMode.Month && calendar.SelectionMode == CalendarSelectionMode.SingleDate && calendar.BlackoutDates.Count == 0
+        && calendar.DisplayDateStart is null && calendar.DisplayDateEnd is null;
 
     /// <summary>The slot of the calendar's month, or nothing when the plan cannot follow it, which then fails with its reason.</summary>
     private static SlotSpec? Spec(HtmlContext context, Calendar calendar, List<CalendarDayButton> cells)
@@ -128,7 +139,7 @@ internal static class FluentCalendarPlans
 
     /// <summary>The path a bound date reads from the scope, an empty one for a date the page sets, or nothing for one the plan cannot read.</summary>
     private static string? Path(HtmlContext context, Calendar calendar, global::Avalonia.AvaloniaProperty property) =>
-        !LocalBindings.IsBound(calendar, property) ? string.Empty
+        !LocalBindings.IsBound(calendar, property) ? context.Plan.BoundPath(calendar, property) is { } local && Runtime.Slots.LocalPaths.TryRead(local, out _) ? local : string.Empty
         : context.Plan.BoundPath(calendar, property) is { } path && !path.StartsWith('^') ? path
         : null;
 }

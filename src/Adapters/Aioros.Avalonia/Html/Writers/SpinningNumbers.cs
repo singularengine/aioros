@@ -17,6 +17,8 @@ namespace Aioros.Avalonia.Html.Writers;
 /// </summary>
 internal static class SpinningNumbers
 {
+    private const string SpinKey = "number-spinner";
+
     public static void Write(HtmlContext context, NumericUpDown number, ParentKind parent, TextBox field, Frame frame, string? sized)
     {
         RequireLiteral(context, number, NumericUpDown.AllowSpinProperty, NumericUpDown.ShowButtonSpinnerProperty, NumericUpDown.ButtonSpinnerLocationProperty, NumericUpDown.IsReadOnlyProperty);
@@ -66,7 +68,15 @@ internal static class SpinningNumbers
         foreach (var (value, label, top) in new[] { ("increase", "Increase", true), ("decrease", "Decrease", false) })
         {
             context.Plan.Literal("<button type=\"submit\" name=\"f");
-            context.Field(spinner);
+            if (top)
+            {
+                context.Field(spinner, SpinKey);
+            }
+            else
+            {
+                context.Plan.Add(new SameIdNode(SpinKey));
+            }
+
             context.Plan.Literal($"\" value=\"{value}\" tabindex=\"-1\" aria-label=\"{label}\" class=\"{name}\"");
             context.Plan.Literal(number.ShowButtonSpinner ? string.Empty : " hidden");
             Disabled(context, number, top);

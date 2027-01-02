@@ -36,9 +36,23 @@ public static class LocalValues
         }
     }
 
+    /// <summary>Keeps a flyout's popover open in the answer: the post came from its content (<see cref="KeptOpenNode"/>).</summary>
+    public static void KeepOpen(string flyout)
+    {
+        if (Ambient.Value is { } state)
+        {
+            state.Open = state.Open.Add(flyout);
+        }
+    }
+
+    /// <summary>Whether the request's answer writes the flyout's popover open.</summary>
+    public static bool KeepsOpen(string flyout) => Ambient.Value is { } state && state.Open.Contains(flyout);
+
     private sealed class State
     {
         public ImmutableDictionary<int, object?> Values { get; set; } = ImmutableDictionary<int, object?>.Empty;
+
+        public ImmutableHashSet<string> Open { get; set; } = ImmutableHashSet<string>.Empty;
     }
 
     private sealed class Restore(State? outer) : IDisposable

@@ -43,7 +43,7 @@ internal static class CalendarWriters
         var style = context.Box(calendar, parent);
         var classes = context.Classes(calendar, CalendarClass(context.Sheet, calendar, item, month, header?.IsEffectivelyEnabled ?? true), style);
         var layer = Layer(context, calendar);
-        if (context.Plan.Planning && (LocalBindings.IsBound(calendar, Calendar.SelectedDateProperty) || LocalBindings.IsBound(calendar, Calendar.DisplayDateProperty)))
+        if (context.Plan.Planning && (LocalBindings.IsBound(calendar, Calendar.SelectedDateProperty) || LocalBindings.IsBound(calendar, Calendar.DisplayDateProperty) || context.Plan.Locals.ContainsKey(calendar)))
         {
             FluentCalendarPlans.Write(context, calendar, item, (days, year), (classes, layer));
             return;

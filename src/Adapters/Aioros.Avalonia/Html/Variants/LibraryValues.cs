@@ -40,10 +40,11 @@ internal static partial class LibraryValues
     /// <summary>
     /// Whether the property is an attached property of a library or the app bound one way on one of Avalonia's controls that
     /// has no template (the lab's Helpdesk <c>Sla.Minutes</c> on a border, whose changed handler sets its classes): what its
-    /// handlers change is the app's code, so it is learned by value as a library control's own values are.
+    /// handlers change is the app's code, so it is learned by value as a library control's own values are; not one a writer
+    /// of the framework writes itself as a slot (AsyncImageLoader's <c>ImageLoader.Source</c>, MEDIA-297).
     /// </summary>
     private static bool AppAttached(Control control, AvaloniaProperty property) =>
-        property.IsAttached && control is not TemplatedControl && !FromLibrary(control.GetType()) && FromLibrary(property) && !UnseenProperties.Owned(PropertyOwners.Declaring(property).Assembly)
+        property.IsAttached && control is not TemplatedControl && !FromLibrary(control.GetType()) && FromLibrary(property) && !UnseenProperties.Owned(PropertyOwners.Declaring(property).Assembly) && !Writers.MediaWriters.Writes(property)
         && BindingOperations.GetBindingExpressionBase(control, property) is { } expression && !BindingModes.WritesToSource(expression) && Learnable(control, property);
 
     private static bool Eligible(Control control) =>

@@ -37,7 +37,7 @@ internal static class LocalInputs
                 keys[control] = new LocalInput(key, GuaranteedInputs.Covers(control) && property != ListBox.SelectedItemsProperty);
             }
 
-            key += Value(control) is { } candidate && LocalPaths.Holds(Type(candidate)) && Once(control) ? 1 : 0;
+            key += Value(control) is { } candidate && LocalPaths.Holds(Type(candidate)) && Once(control) ? Second(control) is null ? 1 : 2 : 0;
         }
 
         return keys.ToImmutable();
@@ -101,8 +101,14 @@ internal static class LocalInputs
         ListBox { SelectionMode: var mode } list when mode.HasFlag(SelectionMode.Multiple) => Repeats(list) ? null : Unbound(control, ListBox.SelectedItemsProperty, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, ListBox.SelectionProperty),
         ItemsControl list when Repeats(list) => null,
         SelectingItemsControl => Unbound(control, SelectingItemsControl.SelectedIndexProperty, SelectingItemsControl.SelectedItemProperty, SelectingItemsControl.SelectedValueProperty),
+        DataGrid => Unbound(control, DataGrid.SelectedIndexProperty, DataGrid.SelectedItemProperty),
+        Calendar calendar when Html.Writers.FluentCalendarPlans.Follows(calendar) =>
+            Unbound(control, Calendar.DisplayDateProperty, Calendar.SelectedDateProperty, Calendar.DisplayDateStartProperty, Calendar.DisplayDateEndProperty, Calendar.DisplayModeProperty, Calendar.SelectionModeProperty),
         _ => null,
     };
+
+    /// <summary>The second value property of an input holding two, keyed right after its first: a calendar's selected day beside its shown month (RANGES-193).</summary>
+    public static AvaloniaProperty? Second(Control control) => control is Calendar && Value(control) is not null ? Calendar.SelectedDateProperty : null;
 
     /// <summary>
     /// The type the page's own state holds an input's value as: a multiple selection's indexes as their text
@@ -131,6 +137,7 @@ internal static class LocalInputs
         ListBox { SelectionMode: var mode } list when mode.HasFlag(SelectionMode.Multiple) && list.ItemCount > 0 =>
             FieldValues.Chosen(FieldValues.Holds(current as string, 0) ? FieldValues.Indices(current as string).Where(static index => index != 0) : FieldValues.Indices(current as string).Append(0)),
         SelectingItemsControl list when list.ItemCount > 1 => ((current as int? ?? -1) + 1) % list.ItemCount,
+        DataGrid grid when Html.Writers.DataGridWriters.Items(grid).Count is > 1 and var count => ((current as int? ?? -1) + 1) % count,
         _ => null,
     };
 
